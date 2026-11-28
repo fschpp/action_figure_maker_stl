@@ -187,3 +187,12 @@ def test_without_a_ball_the_build_is_what_it_was():
     assert all(isinstance(m, JT.RevoluteMotion) for m in res.motion.values())
     assert "rotula" not in res.report["limbs"]["brazo"] and "mecanismo" not in res.report["limbs"]["brazo"]
     assert "recorrido_poses" not in P.validate(res, p, limbs)
+
+
+def test_shoulder_relief_frees_the_cone_but_the_flush_doll_arm_cuts_its_own_shoulder_off():
+    """Con `relief_step` el torso se rebaja por donde pasa el cuerpo del brazo al inclinarse: el recorrido queda libre en todo el cono. En el
+    muñeco, de brazo pegado al costado, esa rebaja corta el hombro del resto del torso: la validación lo dice (torso en 3 componentes)."""
+    res, p, limbs = _build(brazo={"mechanism": "ball", "mechanism_params": {"half_angle": 6.0, "relief_step": 5.0}})
+    v = P.validate(res, p, limbs, True, 5.0)
+    assert v["recorrido"]["brazo"] < 1e-4 and not any("cono de giro" in x for x in v["problems"])
+    assert any("3 componentes" in x for x in v["problems"])

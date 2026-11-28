@@ -19,7 +19,7 @@ import numpy as np
 from .. import solids as S
 from ..params import Params, PinSpec
 from ..planes import Plane
-from .base import API_VERSION, ConeMotion, FaceRequirements, JointResult, JointSite
+from .base import API_VERSION, ConeMotion, FaceRequirements, JointResult, JointSite, moved
 
 MIRROR_SLOTS = frozenset({"cadera", "pierna"})
 MIN_LIP_MM = 0.4          # el labio debe agarrar la bola al menos una línea de extrusión (0,4 mm) para que no salte
@@ -35,6 +35,7 @@ class BallSpec:
     neck_len: float = 1.5       # de la cara de contacto al polo cercano de la bola
     half_angle: float = 20.0    # inclinación máxima del cuello, grados
     twist: float = 0.0          # giro propio ± que se valida, grados (0 = solo se valida la inclinación)
+    relief_step: float = 0.0    # paso (°) de la grilla con que se le da al anfitrión el relieve del cuerpo de la hija al inclinarse; 0 = sin relieve
 
 
 def _unit(v) -> np.ndarray:
@@ -119,7 +120,13 @@ class Ball:
         h = reach + _EXIT
         a = jp.neck_d / 2 + c
         cone = S.Manifold.cylinder(h, a, a + h * t, 48).transform(Plane.from_normal(center, -d).matrix()[:3, :])
-        socket = S.union(S.dilate(limb, c, site.segments), cone)
+        grown = S.dilate(limb, c, site.segments)
+        parts = [grown, cone]
+        if jp.relief_step > 0:                               # relieve: la hija ya dilatada, llevada por cada pose del cono (la dilatación conmuta con la rotación)
+            site.say(f"Relieve de {site.slot}…")
+            probe = ConeMotion(limb, center, d, float(jp.half_angle), (-float(jp.twist), float(jp.twist)))
+            parts += [moved(grown, T) for T in probe.poses(float(jp.relief_step))]
+        socket = S.union(*parts)
 
         warnings = []
         if margin < MIN_LIP_MM:

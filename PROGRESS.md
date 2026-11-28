@@ -1,3 +1,20 @@
+## Current Focus — Plugins de articulación, Fase 4 (corte 7): relieve del anfitrión para la rótula (2026-11-28, sobre el corte 6 8729680)
+**Objetivo.** Que el cono declarado de una rótula sea el recorrido real: hasta ahora lo limitaba el cuerpo de la hija contra el anfitrión (≈1–4°, ver corte 3/4).
+**Hecho.**
+- `BallSpec.relief_step` (° ; 0 = sin relieve, por defecto, así que nada cambia salvo que se pida). Con valor > 0, `Ball.build` suma al zócalo la hija ya dilatada llevada por cada pose de `ConeMotion.poses(relief_step)` (la dilatación conmuta con la rotación: una sola dilatación). Se pide por perfil o por brazo: `mechanism_params={"half_angle": …, "relief_step": 5.0}`.
+- `tests/test_joint_ball.py` (+3): sin relieve el cuerpo roza a 12° y con relieve (paso 4°) el cono queda libre; apagado = zócalo igual que antes; el kit pasa con relieve (salvo el chequeo 8, que mira los imports del módulo de la prueba). `tests/test_joint_ball_pipeline.py` (+1).
+**Pruebas.** Pasan 43 (`test_joint_ball_pipeline`, `test_joint_ball`, `test_joint_registry`). Sin tocar `pipeline.py`: sin golden.
+**Medido en el muñeco (brazo de rótula, relieve 5°).** Tiempo de `build` 14 s sin relieve → 42 s (paso 5°) → 155 s (paso 2,5°). Con paso 5° y cono de 20° la validación da 0 mm³ de interferencia incluso con paso de comprobación de 1,5° (658 poses): el paso 5° alcanza. **Pero** el relieve corta el hombro: el torso queda en 3 componentes (sueltos ≈600 mm³ en (±18,4; −0,3; 38,2)) desde 6° en adelante. El muñeco tiene el brazo pegado al costado: inclinarlo hacia el torso exige quitar material por donde el hombro se une al torso. La validación («torso: 3 componentes») lo dice.
+**No hecho.** Aprovechar la validación para recortar solo las direcciones que no cortan (relieve parcial / `tilt` por azimut); relieve por defecto (cuesta +28 s por rótula); ventana de probetas de la GUI y Pyodide con «rótula»; pose sentada de una cadera de rótula; dorados con STL reales.
+
+### Todo List
+- [x] Done: relieve del anfitrión (opt-in)
+- [ ] Todo (cliente): imprimir la probeta de rótula y reportar la celda ganadora (cierra H2)
+- [ ] Todo: decidir hombro de rótula en figuras de brazo pegado (cono por azimut o brazo separado del torso); cadera sentada
+
+### Latest Blockers/Discoveries
+- Una rótula en el hombro de una figura con el brazo pegado al torso es geométricamente incompatible con un cono libre: el relieve que lo permite desconecta el hombro. Con un brazo separado (A-pose) o un cono asimétrico (solo hacia adelante/atrás) sí cabría.
+
 ## Current Focus — Plugins de articulación, Fase 4 (corte 6): probeta de rótula, hilo físico H2 (2026-11-28, sobre el corte 5 305117b)
 **Objetivo.** Poder imprimir la probeta que decide si la rótula va (`docs/PLAN_plugins_articulacion.md` §4.3, R3, H2: holgura radial y Ø de bola con boquilla 0,4) antes de usar `ball` en una figura.
 **Hecho.**

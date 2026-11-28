@@ -99,3 +99,40 @@ def test_tilt_inside_the_cone_is_free_and_the_ball_does_not_leave_the_socket():
     m = r.motion
     worst = max(float(S.intersection(moved(m.limb, T), target).volume()) for T in m.poses(2.0))
     assert worst < 1e-4
+
+
+# --- relieve del anfitrión (Fase 4, corte 7) ---------------------------------------------------------------------------------
+
+def _worst_tilt_overlap(r, parent, step=2.5):
+    target = S.difference(parent, *r.cutters["parent"])
+    m = r.motion
+    return max(float(S.intersection(moved(m.limb, T), target).volume()) for T in m.poses(step))
+
+
+def test_without_relief_the_body_limits_the_tilt_and_with_relief_the_declared_cone_is_free():
+    b = Ball()
+    site, parent = b.test_site()
+    wide = dataclasses.replace(site, jp=BallSpec(half_angle=12.0))
+    assert _worst_tilt_overlap(b.build(wide), parent) > 1e-3                          # sin relieve: el cuerpo de la hija roza antes que el cono
+    relieved = b.build(dataclasses.replace(wide, jp=BallSpec(half_angle=12.0, relief_step=4.0)))
+    assert _worst_tilt_overlap(relieved, parent) < 1e-4                                # con relieve: libre en todo el cono
+    base = b.build(wide)
+    assert S.intersection(relieved.cutters["parent"][0], parent).volume() > S.intersection(base.cutters["parent"][0], parent).volume()
+
+
+def test_relief_is_off_by_default_and_keeps_the_socket_as_it_was():
+    b = Ball()
+    site, parent = b.test_site()
+    assert BallSpec().relief_step == 0.0
+    a = b.build(site).cutters["parent"][0]
+    c = b.build(dataclasses.replace(site, jp=dataclasses.replace(site.jp, relief_step=0.0))).cutters["parent"][0]
+    assert S.intersection(a, parent).volume() == pytest.approx(S.intersection(c, parent).volume())
+
+
+def test_the_conformance_kit_still_passes_with_relief():
+    class WithRelief(Ball):
+        def test_site(self):
+            site, parent = super().test_site()
+            return dataclasses.replace(site, jp=BallSpec(half_angle=4.0, relief_step=4.0)), parent
+    # el chequeo 8 mira los imports del módulo de la clase (acá, el de la prueba): se salta; el resto es el del tipo
+    assert [c for c in failures(check_type(WithRelief())) if c.n != 8] == []
