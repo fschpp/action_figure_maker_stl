@@ -495,7 +495,11 @@
   "eliminar_catalogo_tip": "Manda a la papelera del sistema la carpeta del catálogo abierto con todas sus piezas (pide confirmación). No toca el proyecto.",
   "eliminar_el_catalogo_pregunta": "¿Mandar este catálogo a la papelera?",
   "eliminar_el_catalogo_detalle": "La carpeta %{root} con sus %{total} versiones de piezas va a la papelera del sistema; se puede recuperar desde ahí. El proyecto abierto no se toca.",
-  "eliminar_catalogo_accion": "Eliminar catálogo"
+  "eliminar_catalogo_accion": "Eliminar catálogo",
+  "cortar_el_pie": "Cortar el pie…",
+  "le_corta_el_pie_a_la_pierna": "Le corta el pie a la pierna: tocás 3 puntos del tobillo sobre la vista previa y se guarda una versión nueva de la pierna sin pie más el pie como pieza aparte (la pierna original no se toca).",
+  "elegi_una_sola_pierna": "Elegí una sola pierna.",
+  "id_del_pie": "Id del pie"
  },
  "controller": {
   "arista_de_la_caja_mm": "Arista de la caja (mm)",
@@ -1211,7 +1215,9 @@
   "falta_asiento_para_comprobar": "Falta elegir el caballo y marcar el asiento para comprobar la pose.",
   "bambu_sin_figura": "Para elegir los colores del 3MF primero armá la figura (con color).",
   "bambu_color_desconocido": "%{hex} no es uno de los colores de la figura armada.",
-  "bambu_al_menos_un_color": "Tiene que quedar al menos un color."
+  "bambu_al_menos_un_color": "Tiene que quedar al menos un color.",
+  "pie": "Pie",
+  "el_pie_se_acopla_a_la": "El pie se acopla a la pierna: elegí también una pierna."
  },
  "figure_window": {
   "sin_soportes_altura_del_corte": "Altura del corte sobre la cola (mm)",

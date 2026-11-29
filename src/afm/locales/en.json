@@ -495,7 +495,11 @@
   "eliminar_catalogo_tip": "Moves the open catalog folder and all its parts to the system trash (asks first). The project is not touched.",
   "eliminar_el_catalogo_pregunta": "Move this catalog to the trash?",
   "eliminar_el_catalogo_detalle": "The folder %{root} with its %{total} part versions will go to the system trash, where you can recover it. The open project is not touched.",
-  "eliminar_catalogo_accion": "Delete catalog"
+  "eliminar_catalogo_accion": "Delete catalog",
+  "cortar_el_pie": "Cut off the foot…",
+  "le_corta_el_pie_a_la_pierna": "Cuts the foot off the leg: tap 3 ankle points on the preview and a new footless version of the leg is saved plus the foot as a separate piece (the original leg is not touched).",
+  "elegi_una_sola_pierna": "Pick a single leg.",
+  "id_del_pie": "Foot id"
  },
  "controller": {
   "arista_de_la_caja_mm": "Box edge (mm)",
@@ -1211,7 +1215,9 @@
   "falta_asiento_para_comprobar": "Choose the horse and mark the seat to check the pose.",
   "bambu_sin_figura": "To choose the 3MF colors, build the figure (with color) first.",
   "bambu_color_desconocido": "%{hex} is not one of the colors of the built figure.",
-  "bambu_al_menos_un_color": "At least one color must remain."
+  "bambu_al_menos_un_color": "At least one color must remain.",
+  "pie": "Foot",
+  "el_pie_se_acopla_a_la": "The foot attaches to the leg: pick a leg too."
  },
  "figure_window": {
   "sin_soportes_altura_del_corte": "Cut height above the tail (mm)",

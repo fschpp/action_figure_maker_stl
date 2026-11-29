@@ -17,7 +17,7 @@ from gi.repository import Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 
 from .. import catalog_ops as OPS  # noqa: E402
 from .catalog_manager import (ALL_STATES, ALL_TAGS, ALL_TYPES, COLUMNS, PIN_LEGEND, CatalogManager, JointEditor, PreviewRenderer,  # noqa: E402
-                              WristCutter, can_cut_wrist, can_retouch, can_retune_joint, can_turn_color, detail_text, matches, next_row, row_cells, sort_pieces)
+                              WristCutter, can_cut_ankle, can_cut_wrist, can_retouch, can_retune_joint, can_turn_color, detail_text, matches, next_row, row_cells, sort_pieces)
 from . import catalog_import as CI  # noqa: E402
 from . import import_zip_window as IZW  # noqa: E402
 from .catalog_manager import ZOOM_STEP, zoom_about  # noqa: E402
@@ -237,6 +237,9 @@ class CatalogManagerWindow(Gtk.Window):
         self.btn_wrist = Gtk.Button(label=tr("catalog_window.cortar_la_mano"))
         self.btn_wrist.set_sensitive(False)
         self.btn_wrist.connect("clicked", self._on_wrist_start)
+        self.btn_ankle = Gtk.Button(label=tr("catalog_window.cortar_el_pie"))
+        self.btn_ankle.set_sensitive(False)
+        self.btn_ankle.connect("clicked", self._on_ankle_start)
         self.btn_grip = Gtk.Button(label=tr("catalog_window.taladrar_agarre"))
         self.btn_grip.set_sensitive(False)
         self.btn_grip.connect("clicked", self._on_grip_start)
@@ -379,7 +382,7 @@ class CatalogManagerWindow(Gtk.Window):
             self.btn_undo,
         ])
         self.menu_edit = self._make_menu(tr("catalog_window.menu_editar"), tr("catalog_window.menu_editar_tip"), [
-            self.btn_wrist, self.btn_grip, self.btn_joint,
+            self.btn_wrist, self.btn_ankle, self.btn_grip, self.btn_joint,
         ])
         self.menu_color = self._make_menu(tr("catalog_window.menu_color"), tr("catalog_window.menu_color_tip"), [
             self.btn_retouch, self.btn_turn,
@@ -911,7 +914,8 @@ class CatalogManagerWindow(Gtk.Window):
             row.append(b)
         self.wrist_panel.append(row)
         row2 = WrapRow(spacing=6)
-        row2.append(Gtk.Label(label=tr("catalog_window.id_de_la_mano")))
+        self.lbl_hand_id = Gtk.Label(label=tr("catalog_window.id_de_la_mano"))
+        row2.append(self.lbl_hand_id)
         self.ent_hand_id = Gtk.Entry(hexpand=True)
         self.ent_hand_id.set_tooltip_text(tr("catalog_window.pieza_mano_que_se_guarda_aparte"))
         row2.append(self.ent_hand_id)
@@ -937,10 +941,24 @@ class CatalogManagerWindow(Gtk.Window):
         if ok and self._shown is None:
             ok, why = False, tr("catalog_window.no_hay_vista_previa_de_la")
         self.btn_wrist.set_sensitive(ok and self._cutter is None and self._jeditor is None and self._reditor is None)
+        self._sync_ankle_button(refs)
         self._sync_grip_button(refs)
         self._sync_turn_button(refs)
         self._sync_rename_button(refs)
         self.btn_wrist.set_tooltip_text(tr("catalog_window.le_corta_la_mano_al_brazo") if ok else why)
+
+    def _sync_ankle_button(self, refs: list[str]) -> None:
+        """«Cortar el pie…» se puede usar con UNA pierna elegida que todavía tiene el pie pegado."""
+        ok, why = False, tr("catalog_window.elegi_una_sola_pierna")
+        if len(refs) == 1:
+            meta = next((m for _row, m in self._rows if m.ref == refs[0]), None)
+            ok, why = can_cut_ankle(meta)
+        if ok and self.ctrl.busy:
+            ok, why = False, tr("common.espera_a_que_termine_la_tarea")
+        if ok and self._shown is None:
+            ok, why = False, tr("catalog_window.no_hay_vista_previa_de_la")
+        self.btn_ankle.set_sensitive(ok and self._cutter is None and self._jeditor is None and self._reditor is None)
+        self.btn_ankle.set_tooltip_text(tr("catalog_window.le_corta_el_pie_a_la_pierna") if ok else why)
 
     def _sync_grip_button(self, refs: list[str]) -> None:
         """«Taladrar agarre…» se puede usar con UNA mano elegida y sin otra tarea en curso."""
@@ -973,14 +991,22 @@ class CatalogManagerWindow(Gtk.Window):
             ImportDialog(self, "agarre", self._start_import, initial={"mano": refs[0]}).present()
 
     def _on_wrist_start(self, *_) -> None:
+        self._start_cut("mano")
+
+    def _on_ankle_start(self, *_) -> None:
+        self._start_cut("pie")
+
+    def _start_cut(self, kind: str) -> None:
+        """Entra al modo de 3 clics: «mano» (brazo → mano, muñeca) o «pie» (pierna → pie, tobillo); el panel es el mismo."""
         if self._shown is None or self._cutter is not None:
             return
         meta, mesh = self._shown
-        ok, why = can_cut_wrist(meta)
+        ok, why = (can_cut_ankle if kind == "pie" else can_cut_wrist)(meta)
         if not ok:
             self.lbl_status.set_text(why)
             return
-        self._cutter = WristCutter(self.ctrl, meta, mesh)
+        self._cutter = WristCutter(self.ctrl, meta, mesh, kind=kind)
+        self.lbl_hand_id.set_text(tr("catalog_window.id_del_pie" if kind == "pie" else "catalog_window.id_de_la_mano"))
         self._dyaw = self._dpitch = 0.0
         self._zoom, self._pan = 1.0, (0.0, 0.0)
         self.ent_hand_id.set_text("")
@@ -988,6 +1014,7 @@ class CatalogManagerWindow(Gtk.Window):
         self.chk_hand_new.set_active(False)
         self.wrist_panel.set_visible(True)
         self.btn_wrist.set_sensitive(False)
+        self.btn_ankle.set_sensitive(False)
         self.btn_delete.set_sensitive(False)
         self._sync_ops_buttons()
         self._wrist_refresh()
@@ -1181,6 +1208,7 @@ class CatalogManagerWindow(Gtk.Window):
         self.joint_panel.set_visible(True)
         self.btn_joint.set_sensitive(False)
         self.btn_wrist.set_sensitive(False)
+        self.btn_ankle.set_sensitive(False)
         self.btn_delete.set_sensitive(False)
         self._sync_ops_buttons()
         self._joint_fill()
@@ -1463,7 +1491,7 @@ class CatalogManagerWindow(Gtk.Window):
             self._rupdating = False
         self.retouch_panel.set_visible(True)
         self._rtoolbox.present()
-        for b in (self.btn_retouch, self.btn_turn, self.btn_wrist, self.btn_joint, self.btn_delete):
+        for b in (self.btn_retouch, self.btn_turn, self.btn_wrist, self.btn_ankle, self.btn_joint, self.btn_delete):
             b.set_sensitive(False)
         self._sync_ops_buttons()
         self._retouch_refresh()
