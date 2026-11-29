@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Catálogos en línea — Action Figure Maker</title>
+  <meta name="description" content="Explorá piezas, héroes y líneas publicados por la comunidad para Action Figure Maker.">
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="galeria.css">
+</head>
+<body>
+  <main class="galeria">
+    <p class="volver"><a href="../">← Action Figure Maker en el navegador</a></p>
+    <h1>Catálogos en línea</h1>
+    <p class="hint">Piezas, héroes y líneas que publica la comunidad. Esta página solo muestra y enlaza: la instalación se hace en la app de escritorio, que verifica cada archivo antes de guardarlo.</p>
+    <p class="aviso"><strong>Listado no verificado.</strong> Estar acá significa que alguien pidió listar el paquete y que pasó los controles automáticos, no que una persona haya revisado su contenido. Mirá la licencia y el origen antes de usarlo.</p>
+    <p id="estado" class="aviso" role="status" hidden></p>
+
+    <form id="filtros" class="filtros" role="search" onsubmit="return false">
+      <label class="buscar">Buscar <input id="f-texto" type="search" placeholder="nombre, autor, etiqueta…" autocomplete="off"></label>
+      <label>Tipo <select id="f-tipo"><option value="">Todos</option></select></label>
+      <label>Categoría <select id="f-categoria"><option value="">Todas</option></select></label>
+      <label>Línea <select id="f-linea"><option value="">Todas</option></select></label>
+      <label>Licencia <select id="f-licencia"><option value="">Todas</option></select></label>
+      <label>Ordenar <select id="f-orden">
+        <option value="descargas">Más descargados</option>
+        <option value="reciente">Más recientes</option>
+        <option value="nombre">Nombre</option>
+      </select></label>
+    </form>
+    <p id="cuenta" class="hint" aria-live="polite"></p>
+
+    <div class="cuerpo">
+      <ul id="lista" class="lista" aria-label="Paquetes"></ul>
+      <article id="detalle" class="detalle" aria-live="polite" hidden></article>
+    </div>
+    <p id="pie" class="hint"></p>
+  </main>
+  <script type="module" src="catalogo.js"></script>
+</body>
+</html>

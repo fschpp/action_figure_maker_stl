@@ -51,6 +51,17 @@ Igual, con el workflow **fastsimp-wheel** (versión por defecto `0.2.0`, Release
 - **La reducción puede quedarse corta:** `fast_simplification` pedida a 10 000 dejó la esfera UV de 1,48 M en 47 482 triángulos (igual en nativo y con más pasadas; la esfera icosaédrica de 1,31 M sí llegó a 10 000). `decimate_loaded` lo marca (`reduccion_corta`) y avisa en el log con la cifra real.
 - Si subís estos límites, medilo antes con un STL real (memoria del worker y tiempo de «Cargar»), y cambiá los dos lugares a la vez; hay un test nativo (`test_load_stl_rejects_files_over_the_browser_limits`) y uno de navegador.
 
+## Galería de catálogos en línea (`web/catalogo/`)
+
+Página estática (D27 de `PLAN_catalogos_online.md`) que lee el `data/index.json` del índice y lo muestra con búsqueda, filtros (tipo, categoría, línea, licencia), orden (descargas, recientes, nombre), ficha con portada, enlace de descarga y el comando para instalar en la app. **No instala nada** y no tiene motor: es HTML + JS puro, sin Pyodide ni three.js.
+
+- **Dónde está el índice:** `web/catalogo/config.js` (`DEFAULT_INDEX`). Está **vacío** a propósito: el repo del índice (D12) y su cuenta los decide D00; mientras tanto la página dice que no hay índice. Para probar con otro: `catalogo/?indice=https://…/data/index.json` (https; http solo en `localhost`). Con `python -m http.server` en la carpeta que contiene `data/index.json` sirve para el desarrollo local.
+- **Reglas que copian a la app** (`afm.remoto`): lectura tolerante (claves desconocidas se ignoran; una `schema_version` mayor se rechaza con mensaje), `inaccesible` y bloqueados por `id`/autor se ocultan, un bloqueo por `sha256` es de una versión (no se ofrece su descarga), `descargas: null` ≠ 0 (sin contador va al final), `sha256` del zip obligatorio, solo HTTPS a los hosts de GitHub y al del índice.
+- **Seguridad:** el texto del índice entra siempre con `textContent` (nunca HTML); las portadas y la descripción larga solo se cargan **del origen del índice** (el bot reencoda la portada), no del repo del autor; la descripción larga se muestra como texto plano; `referrerPolicy: no-referrer` y `credentials: omit` en cada petición; tope de tamaño de lo que se descarga.
+- **«Abrir en la app»** no existe (la app de escritorio no registra un esquema de URL): la ficha da el comando `afm catalogo remoto instalar Autor@id --indice URL` con un botón para copiarlo.
+- **Pendiente:** espejar los `.zip` en Pages si D01 mide que los Releases no se pueden bajar desde el navegador por CORS (la galería enlaza hoy a la URL del Release); orden y filtros guardados en la URL; el ayudante de alta (D32) en el repo del índice.
+- **Pruebas:** `node web/tests/galeria_node.mjs` (lógica siempre; la interfaz con `jsdom`, que la instala `web-browser.yml` y que se omite con aviso si no está: `npm install --no-save jsdom`).
+
 ## Verificación mínima antes de mergear algo web
 
 `node --check web/*.js web/tests/*.mjs`; `pytest tests/test_webapi.py`; `node web/tests/browser_dom.mjs` (Chrome headless; necesita acceso al CDN de three.js o `THREE_DIR`); `engine_node.mjs` lo corre CI. Navegadores: se probó Chrome y Firefox de escritorio; Safari y móviles no.
