@@ -15,14 +15,15 @@
     "mano",
     "ok",
     "pieces",
+    "piezas",
     "problems",
     "recorrido"
   ],
   "gaps": {
-    "brazo_der": 0.4772,
-    "brazo_izq": 0.4772,
-    "pierna_der": 0.4772,
-    "pierna_izq": 0.4772
+    "brazo_der": 0.465,
+    "brazo_izq": 0.465,
+    "pierna_der": 0.462,
+    "pierna_izq": 0.4716
   },
   "ok": true,
   "piezas": {
@@ -44,7 +45,7 @@
     },
     "torso": {
       "componentes": 1,
-      "volumen": 14565.2422
+      "volumen": 14565.9336
     }
   },
   "problems": []
