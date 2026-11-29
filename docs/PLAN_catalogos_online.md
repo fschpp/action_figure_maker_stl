@@ -335,7 +335,7 @@ Estados de cada tarjeta: no instalado · instalado · actualización disponible 
 Hoy la web no tiene catálogo ni «armar desde catálogo» [V]; llevarlo a Pyodide es un plan propio (memoria, tiempos, almacenamiento). Para este plan:
 
 1. **Galería estática en Pages** generada desde `index.json`: la gente la ve sin instalar nada y obtiene el enlace de descarga y el botón «Abrir en la app» (D27). La misma página puede ordenar por descargas y alojar el ayudante de alta (D32).
-2. **El índice y las fichas se sirven desde Pages** (CORS abierto **[I]**); los `.zip` también se **espejan en Pages** en el deploy, como `pages.yml` ya hace con los wheels [V], porque descargar assets de Releases desde un navegador puede estar bloqueado por CORS **[P]**: D01 lo mide y decide si hace falta el campo `espejo` en el índice.
+2. **El índice y las fichas se sirven desde Pages** (CORS abierto **[I]**); los `.zip` también se **espejan en Pages** en el deploy, como `pages.yml` ya hace con los wheels [V], porque descargar assets de Releases desde un navegador puede estar bloqueado por CORS **[V]**: D01 lo midió (2026-11-29, `docs/MEDIDAS_catalogo_red.md`): ni `github.com/…/releases/download` ni `release-assets.githubusercontent.com` mandan `Access-Control-Allow-Origin`, así que un `fetch()` desde Pages no puede leer el zip. **La galería no lo necesita** (baja con un enlace `<a href>`, que no pasa por CORS), y el espejo solo haría falta para instalar dentro del navegador (D-11, fuera de v1): **v1 no lleva campo `espejo`**; si se necesita, entra como clave opcional (§5.1 punto 8).
 3. Instalar paquetes **dentro** de la web queda fuera de v1 (D-11 en §8).
 
 ### 5.11 Piezas por referencia (recomendada, D26)
@@ -441,7 +441,7 @@ Además, todo Release que el bot adopta pasa `afm catalogo paquete validar --est
 | D-3 | Ids repetidos entre autores | En el **índice** `Autor@id` ya los separa; en el **catálogo** dos autores pueden crear `pierna-guemes-01@1` distintas | v1: conflicto ⇒ línea nueva; luego, renombrado con prefijo |
 | D-4 | Una sola `AFM_CATALOGO` | Con esa variable, `default_root` devuelve la misma ruta para todas las líneas | El instalador usa rutas explícitas `…/catalogos/<linea>` y avisa si la variable está puesta |
 | D-5 | Tamaño | Sin medir un catálogo real (`proceres-127`), los topes son supuestos | D01 mide peso por pieza y por línea |
-| D-6 | CORS en la web | Releases desde el navegador **[P]** | Espejo en Pages (D01) |
+| D-6 | CORS en la web | Releases desde el navegador **[V]**: bloqueado (D01) | La galería baja con un enlace y no lo necesita; sin espejo en v1 (solo haría falta para instalar en el navegador, D-11) |
 | D-7 | CI del índice | El bot necesita instalar `afm` con sus dependencias (scipy, manifold3d…) | `pip install` desde el repo; probar en D12 |
 | D-8 | Mantenimiento | Un solo mantenedor | Todo automatizado; alta por PR con checklist |
 | D-9 | Huecos de versión y archivo extra en el catálogo | **[P]** si `Catalog.versions` y `verify` los toleran | D05 lo comprueba y, si no, ajusta |
@@ -472,7 +472,7 @@ Además, todo Release que el bot adopta pasa `afm catalogo paquete validar --est
 
 **Estado (2026-11-28, D34):** [x] **D34** hecha: `coleccion.py` (`comprobar_pines` = CK402 contra el índice: el pin existe, es de ese repo, la versión existe, su `sha256` coincide con el del Release y no está retirado, bloqueado ni inaccesible; los pines son de una sola línea; se informan todos los problemas, no el primero), `resolver`/`plan` que arman un `DepPlan` con un paso por pin y reutilizan `dependencias.plan_chain`/`install_chain` (un plan, una confirmación, todo o nada con el mismo diario de reversión de D16), `afm catalogo remoto instalar ID` reconoce `tipo: coleccion` (destino por defecto: la carpeta de la línea de los pines) y `afm catalogo coleccion comprobar ZIP --indice index.json` para el CI del índice (D12). La colección no figura en `paquetes.json`: queda lo que fija. **Corregido de paso:** CK403 saltaba con cualquier entrada de `archivos`, y una colección armada con `paquete init`+`empaquetar` lleva README/LICENSE/CREDITOS; ahora solo cuentan piezas, fichas, recetas, color y paleta. Pendiente: la ventana «Explorar» todavía no instala colecciones (avisa que es una colección y manda a la consola); la plantilla del repo del índice (D12) tiene que llamar a `coleccion comprobar`.
 
-**Estado (2026-11-29, D27):** [x] **D27** hecha en este repo: `web/catalogo/` (`galeria.js` lógica pura, `catalogo.js` interfaz, `config.js`, `index.html`, `galeria.css`), enlazada desde `web/index.html`; lee `data/index.json` con las mismas reglas que `afm.remoto` (ver `docs/WEB_mantenimiento.md`). `DEFAULT_INDEX` queda vacío hasta que D00 fije dónde vive el índice y D12 lo publique; «Abrir en la app» pasa a ser el comando `afm catalogo remoto instalar … --indice URL` (la app no tiene esquema de URL). Pendiente: espejo de zips si D01 lo pide, orden/filtros en la URL, y el ayudante de alta (D32).
+**Estado (2026-11-29, D27):** [x] **D27** hecha en este repo: `web/catalogo/` (`galeria.js` lógica pura, `catalogo.js` interfaz, `config.js`, `index.html`, `galeria.css`), enlazada desde `web/index.html`; lee `data/index.json` con las mismas reglas que `afm.remoto` (ver `docs/WEB_mantenimiento.md`). `DEFAULT_INDEX` queda vacío hasta que D00 fije dónde vive el índice y D12 lo publique; «Abrir en la app» pasa a ser el comando `afm catalogo remoto instalar … --indice URL` (la app no tiene esquema de URL). Probada en Chrome real con un `index.json` de prueba (`web/tests/galeria_browser.mjs`, 9 pruebas; `GALERIA_SERVIR=1` la deja servida para probar a mano). Espejo de zips: **no** (D01, ver arriba). Pendiente: orden/filtros en la URL y el ayudante de alta (D32).
 
 ### Orden y paralelismo
 
@@ -502,6 +502,7 @@ todo ─► D28 ─► D29 ─► D30
 - Leer: `proceres-127.zip` del cliente (o un catálogo real), `docs/WEB_mantenimiento.md`, `pages.yml`.
 - Hacer: `tools/medir_catalogo_red.py`: peso y triángulos por pieza, por tipo y por línea (con y sin `.color.npz`/`.fbx`); prueba de descarga con `urllib` de un asset de Release y de un archivo de Pages (redirecciones, hosts reales); prueba en un navegador (CORS) de Pages, `raw.githubusercontent.com` y Releases.
 - Listo cuando: hay una tabla con los pesos reales, los topes propuestos (por archivo, total, por pieza) y la decisión sobre el campo `espejo` (§5.10).
+- **Hecho (2026-11-29):** `tools/medir_catalogo_red.py` (+ `tests/test_medir_catalogo_red.py`) e informe en `docs/MEDIDAS_catalogo_red.md`: topes propuestos 5 MB por archivo y por pieza, 100 000 triángulos por pieza, 25 MB de zip, 50 MB descomprimidos, 300 archivos (≈ 2× lo medido en `proceres-127`); CORS de Releases bloqueado ⇒ **sin `espejo` en v1**. Falta medir el CORS de Pages con el índice real (D12).
 
 ### Fase 1 — Paquete (motor puro, sin red)
 

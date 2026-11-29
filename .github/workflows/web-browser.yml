@@ -22,6 +22,8 @@ jobs:
       - name: Galería de catálogos en línea (lógica y interfaz con jsdom)
         run: node web/tests/galeria_node.mjs
       - run: node web/tests/polygon_node.mjs
+      - name: Galería de catálogos en Chrome real (índice de prueba local)
+        run: node web/tests/galeria_browser.mjs
       - name: Prueba de navegador (Chrome del runner, three servido desde node_modules)
         env: { THREE_DIR: node_modules/three }
         run: node web/tests/browser_dom.mjs
