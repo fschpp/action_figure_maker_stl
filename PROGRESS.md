@@ -1,3 +1,15 @@
+## Current Focus — Plugins de articulación, Fase 3 (corte 8): ejemplo de `swivel` en `examples/` (2026-11-29, sobre main 538a183)
+**Objetivo.** Cerrar el pendiente «ejemplo en `examples/`» de la Fase 3 y re-correr lo que había quedado sin correr desde el corte 4.
+**Hecho.** `examples/muneco_giro.py` (sin STL: usa `afm.testfigure.make_doll`): giro libre en el muslo + rodilla en la misma pierna, tres piezas del torso a la punta; `python examples/muneco_giro.py out/muneco_giro` da «OK» (holgura giro 0,48 mm, recorrido 0 mm³). `tests/test_example_muneco_giro.py`.
+**Pruebas.** `test_joints.py` y `test_joint_ball_pipeline.py` re-corridos: 41 pasan (los dos que decía «sin re-correr»).
+**Hallazgo.** Con el giro en el muslo el informe avisa «aristas con != 2 caras» en `muslo_alto` (1) y `muslo_bajo` (12); sin el giro, `muslo_bajo` ya tenía 2 (la rodilla sola). Aviso, no problema, pero el slicer puede quejarse: revisar de dónde salen las aristas (soldado por posición de vértices en la cabeza/vástago del giro) antes de imprimir la probeta H1.
+**No hecho.** Ventana GTK; tobillo del camino A (espera al cliente); dorados con STL reales; suite completa.
+
+### Todo List
+- [x] Done: ejemplo de `swivel` en `examples/`; re-correr `test_joints` y `test_joint_ball_pipeline`
+- [ ] Todo: aristas no-manifold del giro en el muslo (hallazgo); bíceps + codo + muñeca (criterio de la Fase 3)
+- [ ] Todo (cliente): A, B o A y después B para el pie; imprimir probetas H1 y H2
+
 ## Current Focus — Plugins de articulación, Fase 3 (corte 7): vista previa y edición del giro por el registro (2026-11-29, sobre main 6474766)
 **Objetivo.** Que `joint_preview` y `joint_edit` (criterio de la Fase 3) sirvan también para el giro (`swivel`), no solo para la bisagra.
 **Hecho.**
