@@ -13,7 +13,7 @@ import trimesh
 from . import solids as S
 from . import detent as DT
 from . import joint_types as JT
-from .hand import (HAND_MIN_SHAFT_D, HAND_NAME, HandError, HandSpec, WristFrame, WristSplit, apply_hand, attach_hand,
+from .hand import (HAND_MIN_SHAFT_D, HAND_NAME, EndSpec, end_words, HandError, HandSpec, WristFrame, WristSplit, apply_hand, attach_hand,
                    load_standard_hand)
 from .head import HEAD_NAME, MIN_BASE_IOU, HeadSpec, below_neck, build_head, neck_plane, split_head
 from .joints import JOINT_KIND_BY_LIMB, SWIVEL_KINDS, JointBuild, JointSpec, build_joint, flex_range, hinge_for, print_flex
@@ -45,7 +45,7 @@ class BuildResult:
     joints: dict = field(default_factory=dict)   # nombre de la articulación -> JointBuild (rodilla, codo)
     detent: dict = field(default_factory=dict)   # nombre del miembro -> DetentLimb (mecanismo de clic)
     detent_ref: S.Manifold | None = None         # torso SIN lengüetas ni puntas: referencia para el giro libre del clic
-    hand: dict | None = None                     # mano articulada: {"limb", "piece0" (mano de pie, sin girar), "center", "axis" (de la pose impresa), "pin"}
+    ends: dict = field(default_factory=dict)     # extremidades articuladas por tipo («mano», «pie»): {"limb", "piece0" (de pie, sin girar), "center", "axis" (de la pose impresa), "pin"}
     waist: WaistBuild | None = None              # cintura: `pieces["torso"]` es el pecho (arriba) y `pieces["pelvis"]` la pelvis
     joint_specs: list = field(default_factory=list)   # todas las articulaciones usadas (las del modelo y las que traen las piezas de catálogo)
     torso_half: S.Manifold | None = None         # mitad +X del torso ya tallada, antes de espejar (la usa el lado derecho de una figura asimétrica)
@@ -54,6 +54,14 @@ class BuildResult:
     placed: dict = field(default_factory=dict)   # nombre -> assembly.PlacedPart de las piezas de catálogo (con su `T`); lo usa el color (T36)
     mounts: dict = field(default_factory=dict)   # nombre -> mount.MountBuild: monturas de armas ya unidas a su pieza (M05)
     host_bare: dict = field(default_factory=dict)   # pieza huésped -> la misma pieza SIN las monturas (M06: el plano de «sin soportes» se mide sin ellas)
+
+
+def _end_prop(kind: str):
+    return property(lambda self: self.ends.get(kind), doc=f"La extremidad «{kind}» articulada (o None): {{\"limb\", \"piece0\", \"center\", \"axis\", \"pin\"}}.")
+
+
+BuildResult.hand = _end_prop("mano")        # lectura: el código de la mano sigue diciendo `res.hand`
+BuildResult.foot = _end_prop("pie")
 
 
 def align_to_symmetry(mesh: trimesh.Trimesh, sym: Plane | None) -> trimesh.Trimesh:
@@ -115,8 +123,12 @@ def build(body: S.Manifold, limbs: list[LimbSpec], p: Params, sym: Plane | None 
           head: HeadSpec | None = None, joints: list[JointSpec] | None = None,
           waist: WaistSpec | None = None, hand: HandSpec | None = None,
           parts: dict[str, PartChoice] | None = None, host_faces: dict | None = None,
-          limbs_right: list[LimbSpec] | None = None, mounts: list | None = None) -> BuildResult:
+          limbs_right: list[LimbSpec] | None = None, mounts: list | None = None,
+          foot: EndSpec | None = None) -> BuildResult:
     """Construye las piezas. `body` debe estar normalizado y con el plano de simetría en x = 0.
+
+    `foot`: pie estándar (`EndSpec` de `kind = "pie"`), la misma mecánica que la mano sobre el plano del tobillo; viaja con la
+    pierna (o con la canilla, si hay rodilla). Solo con el plano del tobillo del modelo (`foot.points`): todavía no hay pie de catálogo.
 
     `hand`: mano estándar (STL) que reemplaza a la del modelo; se pega en el lado +X antes de cortar los miembros, así
     viaja con el brazo (o con el antebrazo, si hay codo) y el otro lado sale por espejo.
@@ -133,7 +145,7 @@ def build(body: S.Manifold, limbs: list[LimbSpec], p: Params, sym: Plane | None 
     right_limbs: list[LimbSpec] = []
     if limbs_right is not None:
         right_limbs, right_res = _build_right_side(body, limbs, limbs_right, p, sym, sit, say, trims, head, joints, hand, parts,
-                                                   host_faces)
+                                                   host_faces, foot)
     by_limb: dict[str, JointSpec] = {}                    # la primera articulación de cada miembro (la que sale del torso)
     chains = group_by_limb(joints, (l.name for l in limbs))     # {miembro: [articulaciones]}; se ordenan al armar (`_order_chain`)
     model_chains = dict(chains)                           # las del modelo (las de piezas de catálogo se suman a `chains` más abajo)
@@ -185,11 +197,28 @@ def build(body: S.Manifold, limbs: list[LimbSpec], p: Params, sym: Plane | None 
         say("Pegando la mano estándar…")
         hand_build = apply_hand(half, host_hand, p.ref_height, p, source=hand_source)
         half = hand_build.body                                # la mano nueva viaja con el brazo que se corta abajo
+    foot_build = None
+    foot_cover: dict[str, float] = {}
+    foot_pocket_in_body = 0.0
+    if foot is not None:
+        if foot.kind != "pie":
+            raise ValueError(f"`foot` tiene que ser una extremidad «pie» (es «{foot.kind}»)")
+        if not foot.points:
+            raise ValueError("el pie estándar necesita el plano del tobillo del modelo (EndSpec.points)")
+        if any("pie" in j.names() for j in joints):
+            raise ValueError("el pie estándar y la articulación de tobillo que llama «pie» a su pieza distal se llaman igual: "
+                             "renombrá la pieza del tobillo (dist_name) o usá solo uno de los dos")
+        say("Pegando el pie estándar…")
+        foot_build = apply_hand(half, foot, p.ref_height, p)
+        half = foot_build.body                                # el pie nuevo viaja con la pierna que se corta abajo
     half_nocav = half                                         # con «giro» la cavidad del pasador se talla aparte (ver abajo)
     pocket_in_body = 0.0
     if hand_build is not None and hand_build.pocket is not None:
         pocket_in_body = float(S.intersection(half_nocav, hand_build.pocket).volume())
         half = S.difference(half_nocav, hand_build.pocket)
+    if foot_build is not None and foot_build.pocket is not None:
+        foot_pocket_in_body = float(S.intersection(half_nocav, foot_build.pocket).volume())
+        half = S.difference(half, foot_build.pocket)
     torso_half = half
     cutters: list[S.Manifold] = []        # lo que se resta del torso: se repite sobre el lado −X si el torso no se espeja
     built: dict[str, dict] = {}
@@ -255,6 +284,13 @@ def build(body: S.Manifold, limbs: list[LimbSpec], p: Params, sym: Plane | None 
                 hand_cover[spec.name] = (float(S.intersection(limb_raw, hand_build.pocket).volume()) / pocket_in_body
                                          if pocket_in_body > 0 else 0.0)
                 limb_raw = S.difference(limb_raw, hand_build.pocket)
+        if foot_build is not None and spec.kind == "leg":
+            if foot_build.pocket is None:
+                foot_cover[spec.name] = _hand_coverage(limb_raw, foot_build.hand)
+            else:
+                foot_cover[spec.name] = (float(S.intersection(limb_raw, foot_build.pocket).volume()) / foot_pocket_in_body
+                                         if foot_pocket_in_body > 0 else 0.0)
+                limb_raw = S.difference(limb_raw, foot_build.pocket)
         axis = _rotation_axis(face)
         if JT.resolve.limb_type_id(spec, p) == "ball":
             # Rótula: no hay un eje de giro. El zócalo (hija dilatada + cono del cuello) se resta del torso y el movimiento es un
@@ -343,6 +379,10 @@ def build(body: S.Manifold, limbs: list[LimbSpec], p: Params, sym: Plane | None 
     if hand_build is not None and hand_build.pocket is not None and hand_cover:
         carrier = max(hand_cover, key=hand_cover.get)
     hand_res = None
+    foot_res = None
+    foot_carrier = None
+    if foot_build is not None and foot_build.pocket is not None and foot_cover:
+        foot_carrier = max(foot_cover, key=foot_cover.get)
     for name, b in built.items():
         limb = b["limb"]
         hip_sit = sit and b["spec"].kind == "leg"
@@ -377,6 +417,8 @@ def build(body: S.Manifold, limbs: list[LimbSpec], p: Params, sym: Plane | None 
                     report["joints"][j.name]["torso_tallado_mm3"] = round(2 * carved[id(jb)], 3)     # ambos lados (espejo)
         if carrier == name:
             hand_res = _place_hand_piece(hand_build, jbs or [], chains.get(name, []), b, th, p, pieces)
+        if foot_carrier == name:
+            foot_res = _place_hand_piece(foot_build, jbs or [], chains.get(name, []), b, th, p, pieces, "pie")
         report["limbs"][name] = {
             "pin_center": b["face"].center.tolist(), "pin_dir": b["face"].outward.tolist(),
             "contact_area": b["face"].area, "sweep": [b["angles"][0], b["angles"][-1]],
@@ -409,7 +451,7 @@ def build(body: S.Manifold, limbs: list[LimbSpec], p: Params, sym: Plane | None 
         report["derecha"] = right_res.report
     elif not p.torso_mirror:
         say("Torso sin espejar: lado −X…")
-        other, why = _other_side_half(body, p, head, host_hand, hand_source)
+        other, why = _other_side_half(body, p, head, host_hand, hand_source, foot)
         if other is None:
             log.warning("Torso sin espejar: %s; se espeja el lado +X", why)
             report["torso"] = {"espejado": True, "aviso": why}
@@ -437,6 +479,11 @@ def build(body: S.Manifold, limbs: list[LimbSpec], p: Params, sym: Plane | None 
         report["hand"] = {**hand_build.info, "miembro": best, "cobertura": None if best is None else round(hand_cover[best], 4)}
         if hand_res is not None:
             report["hand"]["pieza"] = HAND_NAME
+    if foot_build is not None:
+        best = max(foot_cover, key=foot_cover.get) if foot_cover else None
+        report["pie"] = {**foot_build.info, "miembro": best, "cobertura": None if best is None else round(foot_cover[best], 4)}
+        if foot_res is not None:
+            report["pie"]["pieza"] = "pie"
     if head_build is not None:
         pieces[HEAD_NAME] = head_build.head
         report["head"] = {"pin_center": head_build.face.center.tolist(), "pin_dir": head_build.face.outward.tolist(),
@@ -499,7 +546,7 @@ def build(body: S.Manifold, limbs: list[LimbSpec], p: Params, sym: Plane | None 
         host_bare = {mb.host: pre_mounts[mb.host] for mb in mounts_built.values()}
         report["monturas"] = {n: mb.info for n, mb in mounts_built.items()}
     return BuildResult(pieces=pieces, report=report, motion=res_motion, joints=res_joints, detent=detents, detent_ref=ref,
-                       waist=waist_build, hand=hand_res, joint_specs=list(joints), torso_half=torso_half,
+                       waist=waist_build, ends={k: v for k, v in (("mano", hand_res), ("pie", foot_res)) if v is not None}, joint_specs=list(joints), torso_half=torso_half,
                        right=right_res, right_limbs=right_limbs, placed=placed, mounts=mounts_built,
                        host_bare=host_bare)
 
@@ -513,7 +560,7 @@ def check_asymmetric(limbs: list[LimbSpec], limbs_right: list[LimbSpec]) -> None
                          f"(izquierdo: {', '.join(sorted(left)) or 'ninguno'}; derecho: {', '.join(sorted(right)) or 'ninguno'})")
 
 
-def _build_right_side(body, limbs, limbs_right, p, sym, sit, say, trims, head, joints, hand, parts, host_faces):
+def _build_right_side(body, limbs, limbs_right, p, sym, sit, say, trims, head, joints, hand, parts, host_faces, foot=None):
     """Lado derecho (−X) de una figura asimétrica: la misma construcción de siempre sobre el cuerpo espejado, con los miembros del
     lado derecho espejados al lado de trabajo. Sin decimar ni cintura (eso se hace una sola vez sobre el torso completo)."""
     if parts or host_faces:
@@ -522,7 +569,7 @@ def _build_right_side(body, limbs, limbs_right, p, sym, sit, say, trims, head, j
     mirrored = [l.mirrored() for l in limbs_right]
     say("Lado derecho (cortes propios)…")
     res = build(S.mirror_x(body), mirrored, dataclasses.replace(p, decimate=0.0), sym, sit,
-                (lambda m: say(f"Lado derecho: {m}")), trims, head, joints, None, hand)
+                (lambda m: say(f"Lado derecho: {m}")), trims, head, joints, None, hand, foot=foot)
     return mirrored, res
 
 
@@ -547,7 +594,7 @@ def _print_posed(b: dict, mf: S.Manifold, th: float) -> S.Manifold:
     return S.rotate_about_axis(mf, b["face"].center, b["axis"], th) if th else mf
 
 
-def _place_hand_piece(hb, jbs, joints, b: dict, th: float, p: Params, pieces: dict) -> dict:
+def _place_hand_piece(hb, jbs, joints, b: dict, th: float, p: Params, pieces: dict, name: str = HAND_NAME) -> dict:
     """Mano articulada: la pieza `mano` viaja con el miembro que la lleva (con articulaciones, con cada una a la flexión de la
     pose impresa, de la punta al torso; luego con el giro de la pose impresa del miembro). Devuelve lo que necesita la validación y la pose."""
     center = np.asarray(hb.pin_origin, float)
@@ -561,8 +608,8 @@ def _place_hand_piece(hb, jbs, joints, b: dict, th: float, p: Params, pieces: di
     if th:
         mano = S.rotate_about_axis(mano, b["face"].center, b["axis"], th)
         ends = _rotate_pts(ends, b["face"].center, b["axis"], th)
-    pieces[f"{HAND_NAME}_izq"] = mano
-    pieces[f"{HAND_NAME}_der"] = S.mirror_x(mano)
+    pieces[f"{name}_izq"] = mano
+    pieces[f"{name}_der"] = S.mirror_x(mano)
     return {"limb": b["spec"].name, "piece0": hb.hand, "center": ends[0], "axis": (ends[1] - ends[0]), "pin": hb.pin}
 
 
@@ -591,7 +638,8 @@ def _chain_pieces(pieces: list, jbs: list, flexes: list) -> list:
     return out
 
 
-def _other_side_half(body: S.Manifold, p: Params, head: HeadSpec | None, hand: HandSpec | None, hand_source=None):
+def _other_side_half(body: S.Manifold, p: Params, head: HeadSpec | None, hand: HandSpec | None, hand_source=None,
+                     foot: EndSpec | None = None):
     """Lado −X real del cuerpo llevado a +X (espejado), con la misma cabeza cortada y la misma mano que el lado de
     trabajo, para tallarlo con los mismos barridos y volver a espejarlo: el torso conserva su diseño asimétrico.
     Devuelve (mitad, None) o (None, motivo) si no se pudo armar y hay que espejar el lado +X."""
@@ -606,6 +654,11 @@ def _other_side_half(body: S.Manifold, p: Params, head: HeadSpec | None, hand: H
             half = apply_hand(half, hand, p.ref_height, source=hand_source).body
         except HandError as exc:
             return None, f"no se pudo pegar la mano estándar en el lado −X ({exc})"
+    if foot is not None:
+        try:
+            half = apply_hand(half, foot, p.ref_height).body
+        except HandError as exc:
+            return None, f"no se pudo pegar el pie estándar en el lado −X ({exc})"
     return half, None
 
 
@@ -788,20 +841,29 @@ def validate(res: BuildResult, p: Params, limbs: list[LimbSpec], sit: bool = Tru
     if rep is not None and rep["coincidencia_base"] < MIN_BASE_IOU:
         out["avisos"].append(f"{HEAD_NAME}: la base de la cabeza importada coincide solo un {100 * rep['coincidencia_base']:.0f} % "
                              f"con la del cuello (escala ×{rep['escala']:.3f}): puede quedar desalineada; probá otro giro o «arriba»")
-    hrep = res.report.get("hand")
-    if hrep is not None:
-        out["avisos"].extend(f"mano: {a}" for a in hrep.get("avisos", []))
+    for kind, key, art, limb in (("mano", "hand", "la mano", "brazo"), ("pie", "pie", "el pie", "pierna")):
+        hrep = res.report.get(key)
+        if hrep is None:
+            continue
+        out["avisos"].extend(f"{kind}: {a}" for a in hrep.get("avisos", []))
         cov = hrep.get("cobertura")
         if cov is None and hrep.get("union") == "giro":
-            out["problems"].append("mano: la mano articulada es una pieza aparte y no hay ningún brazo que la lleve: "
+            out["problems"].append(f"{kind}: {art} articulad{'a' if kind == 'mano' else 'o'} es una pieza aparte y no hay ninguna {limb} que lo lleve: "
+                                   f"definí la {limb} con un plano de miembro" if kind == "pie" else
+                                   "mano: la mano articulada es una pieza aparte y no hay ningún brazo que la lleve: "
                                    "definí el brazo con un plano de miembro")
         elif cov is None:
-            out["avisos"].append("mano: no hay ningún brazo que la lleve (la mano queda pegada al torso): "
+            out["avisos"].append(f"pie: no hay ninguna pierna que lo lleve (el pie queda pegado al torso): "
+                                 "definí la pierna con un plano de miembro" if kind == "pie" else
+                                 "mano: no hay ningún brazo que la lleve (la mano queda pegada al torso): "
                                  "definí el brazo con un plano de miembro")
         elif hrep.get("union") == "giro":
             pass                       # la cobertura de la cavidad del pasador la valida `_validate_hand`
         elif cov < MIN_HAND_COVER:
-            out["avisos"].append(f"mano: solo el {100 * cov:.0f} % de la mano queda dentro del corte de «{hrep['miembro']}»; "
+            out["avisos"].append(f"{kind}: solo el {100 * cov:.0f} % de {art} queda dentro del corte de «{hrep['miembro']}»; "
+                                 f"el resto no sale en ninguna pieza. Ampliá la silueta (o el espesor) de la {limb} para que la incluya"
+                                 if kind == "pie" else
+                                 f"mano: solo el {100 * cov:.0f} % de la mano queda dentro del corte de «{hrep['miembro']}»; "
                                  "el resto no sale en ninguna pieza. Ampliá la silueta (o el espesor) del brazo para que la incluya")
     if HEAD_NAME in res.pieces and p.neck_pin.shaft_d < p.min_pin_d:
         out["problems"].append(f"{HEAD_NAME}: vástago Ø{p.neck_pin.shaft_d} < {p.min_pin_d}")
@@ -872,6 +934,8 @@ def validate(res: BuildResult, p: Params, limbs: list[LimbSpec], sit: bool = Tru
     if res.mounts:
         out["montura"] = _validate_mount(res, p, out, limbs)
     out["mano"] = _validate_hand(res, p, out)
+    if res.foot is not None:
+        out["pie"] = _validate_hand(res, p, out, "pie")
     out["piezas"] = _validate_parts(res, out)
     if res.right is not None:
         rv = validate(res.right, p, res.right_limbs, sit, sweep_check_step, joints, detent_free_step)
@@ -1071,15 +1135,17 @@ def posed_pieces(res: BuildResult, hip_angle: float, flex: dict | None = None,
             fl = [float(flex.get(jn, r["print_flex"])) for jn, r in links]
             names = [links[0][1]["piezas"][0]] + [r["piezas"][1] for _jn, r in links]
             parts = dict(zip(names, _chain_pieces([jbs[0].proximal] + [jb.proximal for jb in jbs[1:]] + [jbs[-1].distal], jbs, fl)))
-            if res.hand is not None and res.hand["limb"] == name:
-                hand = res.hand["piece0"]
-                for jb, f in zip(reversed(jbs), reversed(fl)):
-                    hand = jb.rotate_distal(f, hand)
-                parts[HAND_NAME] = hand
+            for kind, h in res.ends.items():
+                if h["limb"] == name:
+                    hand = h["piece0"]
+                    for jb, f in zip(reversed(jbs), reversed(fl)):
+                        hand = jb.rotate_distal(f, hand)
+                    parts[kind] = hand
         else:
             parts = {name: limb0}
-            if res.hand is not None and res.hand["limb"] == name:
-                parts[HAND_NAME] = res.hand["piece0"]
+            for kind, h in res.ends.items():
+                if h["limb"] == name:
+                    parts[kind] = h["piece0"]
         for nm, mf in parts.items():
             if turns:
                 mf = S.rotate_about_axis(mf, center, axis, hip_angle)
@@ -1132,7 +1198,7 @@ HAND_SPIN_STEP_DEG = 30.0
 HAND_PULL_MM = 1.0          # cuánto se tira de la mano hacia afuera para comprobar que el pasador la retiene
 
 
-def _validate_hand(res: BuildResult, p: Params, out: dict) -> dict:
+def _validate_hand(res: BuildResult, p: Params, out: dict, kind: str = "mano") -> dict:
     """Mano articulada (`join = "giro"`): pasador que entra, giro libre de 360° y mano cautiva.
 
     * pasador: entra en el brazo con `min_wall` de pared (se achica solo; si ni así entra, es un problema) y el vástago
@@ -1140,22 +1206,26 @@ def _validate_hand(res: BuildResult, p: Params, out: dict) -> dict:
     * giro libre: la mano gira alrededor del eje de la muñeca cada `HAND_SPIN_STEP_DEG`° sin tocar las piezas del miembro
       ni el torso;
     * cautiva: tirar 1 mm de la mano hacia afuera hace que la cabeza del pasador choque con el labio del brazo."""
-    h = res.hand
+    h = res.ends.get(kind)
     if h is None:
         return {}
     info: dict = {}
-    rep = res.report.get("hand", {})
+    rep = res.report.get("hand" if kind == "mano" else kind, {})
+    HAND_NAME = kind                       # el nombre de la pieza es el del tipo: «mano» o «pie» (los textos de la mano no cambian)
+    W = end_words(kind)
+    the_limb = "el brazo" if kind == "mano" else "la pierna"
+    ends = set(res.ends)
     pin = rep.get("pasador", {})
     if not pin.get("entra", True):
-        out["problems"].append(f"{HAND_NAME}: el pasador no entra en el brazo con {p.min_wall:g} mm de pared (muñeca muy fina)")
+        out["problems"].append(f"{HAND_NAME}: el pasador no entra en {the_limb} con {p.min_wall:g} mm de pared ({W['plane']} muy fina)")
     if pin and pin["vastago_mm"] < HAND_MIN_SHAFT_D:
         out["problems"].append(f"{HAND_NAME}: vástago Ø{pin['vastago_mm']:.1f} < {HAND_MIN_SHAFT_D:g} mm: no se imprime")
     cov = rep.get("cobertura")
     if cov is not None and cov < 0.98:
         out["problems"].append(f"{HAND_NAME}: la silueta de «{h['limb']}» solo contiene el {100 * cov:.0f} % de la cavidad del "
-                               "pasador: ampliala para que el pasador quede dentro del brazo")
+                               f"pasador: ampliala para que el pasador quede dentro de{'l brazo' if kind == 'mano' else ' la pierna'}")
     mano = res.pieces[f"{HAND_NAME}_izq"]
-    mates = [res.pieces[f"{pn}_izq"] for pn in _limb_piece_names(res, h["limb"]) if pn != HAND_NAME]
+    mates = [res.pieces[f"{pn}_izq"] for pn in _limb_piece_names(res, h["limb"]) if pn not in ends]
     mates.append(body_ref(res))
     center, axis = np.asarray(h["center"], float), np.asarray(h["axis"], float)
     worst = 0.0
@@ -1165,17 +1235,17 @@ def _validate_hand(res: BuildResult, p: Params, out: dict) -> dict:
     info["giro_libre_peor_mm3"] = round(worst, 5)
     info["giro_libre"] = worst <= 1e-4
     if worst > 1e-4:
-        out["problems"].append(f"{HAND_NAME}: no gira libre alrededor de la muñeca ({worst:.4f} mm³ de interferencia)")
+        out["problems"].append(f"{HAND_NAME}: no gira libre alrededor {W['of_plane']} ({worst:.4f} mm³ de interferencia)")
     gap = min(float(mano.min_gap(m, 5.0)) for m in mates[:-1])
     info["holgura_mm"] = round(gap, 4)
     if gap < 0.9 * p.clearance - 1e-6:
-        out["problems"].append(f"{HAND_NAME}: holgura con el brazo {gap:.3f} mm < {p.clearance:.2f} mm (la mano toca el brazo)")
+        out["problems"].append(f"{HAND_NAME}: holgura con {the_limb} {gap:.3f} mm < {p.clearance:.2f} mm ({W['the']} toca {the_limb})")
     pulled = mano.translate(tuple(float(x) for x in -axis / np.linalg.norm(axis) * HAND_PULL_MM))
     bite = max(float((pulled ^ m).volume()) for m in mates[:-1])
     info["cautiva"] = bite > 1e-6
     info["cautiva_mm3"] = round(bite, 5)
     if not info["cautiva"]:
-        out["problems"].append(f"{HAND_NAME}: no queda cautiva (tirar {HAND_PULL_MM:g} mm de la mano no choca con el brazo)")
+        out["problems"].append(f"{HAND_NAME}: no queda cautiva (tirar {HAND_PULL_MM:g} mm {W['of']} no choca con {the_limb})")
     return info
 
 
@@ -1617,8 +1687,9 @@ def _limb_piece_names(res: BuildResult, limb: str) -> list[str]:
         if r["limb"] == limb:
             names = list(r["piezas"]) if first else names + [r["piezas"][1]]
             first = False
-    if res.hand is not None and res.hand["limb"] == limb:
-        names.append(HAND_NAME)
+    for kind, h in res.ends.items():
+        if h["limb"] == limb:
+            names.append(kind)                                   # la pieza de cada extremidad se llama como su tipo («mano», «pie»)
     return names
 
 
