@@ -1,3 +1,14 @@
+## Current Focus — Camino B del pie, etapa 5: `Project.foot` y la CLI (2026-11-29, sobre main c5736aa)
+**Hecho.** `Project.foot` (`EndSpec` de `kind = "pie"`): `to_dict` lo escribe solo si hay (los proyectos sin pie no cambian ni un byte) y entonces guarda la versión 2, para que un motor anterior se niegue a abrirlo en vez de perder el pie; `scale_geometry` escala sus puntos. `hand.extract_standard_hand(..., kind=)`. CLI: `afm extraer-pie STL PROYECTO --puntos …` (guarda `pie.stl` + `pie.mano.json`) y, en `afm build`, `--pie`, `--pie-puntos`, `--pie-giro`, `--pie-invertir`, `--pie-union solape|giro`, `--pie-solape`; `run` pasa `foot=` a `P.build` y el pie queda en el `.proyecto` guardado. Con piezas de catálogo el pie se rechaza con un mensaje claro (etapa 4).
+**Verificado.** `test_end_cli` (6, nuevos), `test_end_spec`, `test_end_pipeline`, `test_hand_place`, `test_extract`/`test_parts_cli`/`test_cli_joint_type`/`test_project_*`, `test_golden`: pasan; `golden comparar muneco`: idéntica. Falla `test_color_cli::test_colorize_hook_gets_full_res_with_right` (el `Spy.write` del test no acepta `extras=`): **ya fallaba en main limpio**, no es de esta etapa. No corrí la suite completa ni los dorados de las figuras reales.
+**No hecho.** Pose de impresión del pie (a decidir, ver abajo); catálogo (etapa 4, `cut_ankle`); GUI (etapa 6) y `foot_pin` en la GUI; `golden` con un pie; `catalogo agregar --tobillo`; arreglar el `Spy` de `test_color_cli`.
+
+### Todo List
+- [x] Done: etapa 5 del camino B (`Project.foot`, `extraer-pie`, `build --pie*`)
+- [ ] Todo (cliente): decidir la pose de impresión del pie (opciones a/b/c en la entrada siguiente)
+- [ ] Todo: etapa 4 (catálogo, `cut_ankle`) y etapa 6 (GUI)
+- [ ] Todo: arreglar `test_color_cli::test_colorize_hook_gets_full_res_with_right` (falla en main)
+
 ## Current Focus — Camino B del pie: la arista ≠2 caras de la pierna con el pie `giro` (2026-11-29, sobre main db618cb)
 **Hecho.** Diagnosticado y arreglado. La malla de manifold de `pierna_izq/der` está sana (0 aristas malas); la que falla es la conversión a STL: `solids.to_printable_trimesh` hace `simplify(1e-3)` y en la pierna con el pie en `giro` ese `simplify` deja 1 arista de 4 caras (en un punto de la pierna ajeno al pasador; con `tol` de 1e-4 a 1e-3 pasa igual, con 0 no). Arreglo: si tras los dos intentos que ya había quedan aristas malas, se prueba la malla sin simplificar (solo soldar y descartar triángulos degenerados) y se conserva si mejora. Solo corre cuando ya había un problema: las piezas sanas salen idénticas. Test de regresión en `test_end_pipeline`.
 **Verificado.** `test_end_pipeline` (8), `test_export_clean`, `test_accessories`, `test_color_joints`, `test_golden`: pasan; `golden comparar muneco`: idéntica a la dorada. No corrí la suite completa ni los dorados de las figuras reales.

@@ -266,9 +266,10 @@ def place_hand(hand_local: S.Manifold, frame: WristFrame) -> S.Manifold:
     return hand_local.transform(frame.matrix()[:3, :])
 
 
-def extract_standard_hand(body: S.Manifold, points, invert: bool = False) -> tuple[S.Manifold, WristSplit]:
-    """Corta la mano de `body` por los 3 puntos y la devuelve en el marco local (lista para guardar como estándar)."""
-    split = split_at_wrist(body, WristFrame.from_points(points), invert=invert)
+def extract_standard_hand(body: S.Manifold, points, invert: bool = False, kind: str = "mano") -> tuple[S.Manifold, WristSplit]:
+    """Corta la mano de `body` por los 3 puntos y la devuelve en el marco local (lista para guardar como estándar).
+    `kind = "pie"`: el plano es el del tobillo (solo cambian las palabras de los errores)."""
+    split = split_at_wrist(body, WristFrame.from_points(points, kind), invert=invert, kind=kind)
     return to_local(split.hand, split.frame), split
 
 

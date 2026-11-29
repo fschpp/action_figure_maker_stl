@@ -43,6 +43,7 @@ Cuánto está cableado (referencias a «hand/mano/muneca/wrist» por archivo, `g
    > **Hecha 2026-11-29.** `Params.foot_pin` = `PinSpec(4.0, 3.2, 6.1, 1.6)` (`hand_pin` × 4/3 **[I]**: confirmar con probeta); no se escribe en `to_dict` mientras sea el valor por defecto. `end_pin(p, "pie")` lo usa y `mushroom` admite `tobillo`. Falta mostrarlo en la GUI (etapa 6).
 4. **Catálogo.** Clase de puerto `tobillo`, tipo de pieza `pie` (reglas de `parts.py`), `Catalog.cut_ankle` (el equivalente de `cut_wrist`), `extract`, contrato de talles (`HARD_CLASSES`), `capacity`/`ports` para la compatibilidad, claves es/en/pt. **5–8 d.**
 5. **CLI.** `afm extraer-pie`, `--pie`, `catalogo agregar --tobillo`. **1–2 d.**
+   > **Hecha 2026-11-29 (sin `catalogo agregar --tobillo`, que va con la etapa 4).** `Project.foot` (se escribe solo si hay y fuerza la versión 2), `afm extraer-pie` y `afm build --pie`, `--pie-puntos`, `--pie-giro`, `--pie-invertir`, `--pie-union`, `--pie-solape`. Con piezas de catálogo se rechaza. `tests/test_end_cli.py` (6).
 6. **GUI.** Ventanas del pie espejo de las de la mano (la GUI GTK no se puede probar en el entorno de desarrollo, R6). **6–10 d.**
 
 Total B: 21–34 d si se suma todo; 19–30 d con los solapes habituales. Las etapas 1–3 y 5 (motor y CLI, sin catálogo ni GUI) son un primer hito usable: **10–16 d**.

@@ -181,13 +181,16 @@ def run(stl_path: str, project: Project, outdir: str, name: str, progress=print,
     body = S.to_manifold(mesh)
     from .customize import needed, build_model
     if needed(project):
+        if project.foot is not None:
+            raise ValueError("el pie estándar todavía no se combina con piezas de catálogo (etapa 4 del plan del pie): "
+                             "sacá --pie o las piezas de catálogo")
         res, limbs = build_model(body, project, parts, progress)
         progress("Validando la figura…")
         val = P.validate(res, project.params, limbs, joints=res.joint_specs)
     else:
         res = P.build(body, project.limbs, project.params, project.symmetry, progress=progress,
                       trims=project.trims, head=project.head, joints=project.joints, waist=project.waist,
-                      hand=project.hand, parts=parts, limbs_right=project.limbs_right)
+                      hand=project.hand, parts=parts, limbs_right=project.limbs_right, foot=project.foot)
         progress("Validando la figura…")
         val = P.validate(res, project.params, project.limbs, joints=project.joints)
     if keep is not None:
@@ -469,7 +472,7 @@ def run_simular_arma(catalog_root: str, arma: str, hand_ref: str | None = None, 
 
 
 def run_extract_hand(stl_path: str, project: Project, points, out_dir: str, name: str = "mano",
-                     invert: bool = False, progress=print) -> dict:
+                     invert: bool = False, progress=print, kind: str = "mano") -> dict:
     """Corta la mano de la figura por el plano de muñeca (3 puntos en el marco de trabajo de la GUI) y la guarda
     como mano estándar (`<out>/<name>.stl` + `<name>.mano.json`). Usa la misma carga que `run`: altura, frente y
     simetría del proyecto, así los puntos elegidos en la GUI valen tal cual."""
@@ -481,7 +484,7 @@ def run_extract_hand(stl_path: str, project: Project, points, out_dir: str, name
     if project.front == "-Y":
         mesh.apply_transform([[-1, 0, 0, 0], [0, -1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]])
     mesh = P.align_to_symmetry(mesh, project.symmetry)
-    hand, split = H.extract_standard_hand(S.to_manifold(mesh), points, invert=invert)
+    hand, split = H.extract_standard_hand(S.to_manifold(mesh), points, invert=invert, kind=kind)
     meta = H.hand_meta(split, height_mm=project.params.ref_height, source=os.path.basename(stl_path))
     path = os.path.join(out_dir, f"{name}.stl")
     H.save_standard_hand(path, hand, meta)
@@ -614,6 +617,18 @@ def main(argv=None) -> int:
                    help="solape = la mano queda soldada al brazo (por defecto); giro = pieza aparte con pasador que gira libre dentro del brazo")
     b.add_argument("--mano-solape", type=float, default=None, metavar="MM",
                    help="cuánto se hunde la base de la mano en el brazo (por defecto 0,5 mm)")
+    b.add_argument("--pie", default=None, metavar="STL",
+                   help="pie estándar (guardado con `afm extraer-pie`) que reemplaza al pie del modelo; usa los puntos de "
+                        "--pie-puntos o, si no se dan, los que ya tenga el proyecto")
+    b.add_argument("--pie-puntos", type=float, nargs=9, default=None, metavar="N",
+                   help="plano del tobillo del modelo: x1 y1 z1 x2 y2 z2 x3 y3 z3 (marco de la GUI, cualquiera de las dos piernas). "
+                        "El punto 1 va en el mismo lugar anatómico que al extraer el pie")
+    b.add_argument("--pie-giro", type=float, default=None, metavar="GRADOS", help="giro extra del pie alrededor del tobillo")
+    b.add_argument("--pie-invertir", action="store_true", help="el pie del modelo es el lado grande del corte")
+    b.add_argument("--pie-union", default=None, choices=("solape", "giro"),
+                   help="solape = el pie queda soldado a la pierna (por defecto); giro = pieza aparte con pasador que gira libre dentro de la pierna")
+    b.add_argument("--pie-solape", type=float, default=None, metavar="MM",
+                   help="cuánto se hunde la base del pie en la pierna (por defecto 0,5 mm)")
     b.add_argument("--cadera-referencia", action="store_true",
                    help="usar el pasador de cadera de la figura de referencia (Ø4,8 / cabeza Ø9,25 × 2,44, mm absolutos)")
     b.add_argument("--catalogo", default=None, metavar="RUTA",
@@ -689,6 +704,15 @@ def main(argv=None) -> int:
     e.add_argument("--out", default="out/mano")
     e.add_argument("--name", default="mano")
     e.add_argument("--invertir", action="store_true", help="la mano es el lado grande del corte (por defecto es el chico)")
+    ep = sub.add_parser("extraer-pie", help="cortar el pie de una figura por un plano de tobillo de 3 puntos y guardarlo como pie estándar")
+    ep.add_argument("stl")
+    ep.add_argument("proyecto", help="proyecto de la figura (altura, frente y simetría: los puntos se miden en ese marco)")
+    ep.add_argument("--puntos", type=float, nargs=9, required=True, metavar="N",
+                    help="x1 y1 z1 x2 y2 z2 x3 y3 z3 del tobillo izquierdo (+X). El punto 1 es la referencia de giro: "
+                         "marcalo siempre en el mismo lugar (p. ej. el lado interno del tobillo)")
+    ep.add_argument("--out", default="out/pie")
+    ep.add_argument("--name", default="pie")
+    ep.add_argument("--invertir", action="store_true", help="el pie es el lado grande del corte (por defecto es el chico)")
     jt = sub.add_parser("joint-type", help="tipos de articulación: listar y correr el kit de conformidad (plan de plugins, Fase 5)")
     jts = jt.add_subparsers(dest="jt_cmd", required=True)
     jts.add_parser("list", help="tipos registrados, con sus lugares y parámetros")
@@ -918,6 +942,20 @@ def main(argv=None) -> int:
         if meta.get("aviso_altura"):
             print("  AVISO:", meta["aviso_altura"])
         return 0
+    if args.cmd == "extraer-pie":
+        from .hand import HandError
+        try:
+            meta = run_extract_hand(args.stl, Project.load(args.proyecto), tuple(tuple(args.puntos[i:i + 3]) for i in (0, 3, 6)),
+                                    args.out, args.name, invert=args.invertir, kind="pie")
+        except HandError as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return 2
+        print(f"Pie estándar guardado en {meta['archivo']}")
+        print(f"  lado de origen: {meta['lado_origen']} · tobillo Ø{2 * meta['radio_muneca_mm']:.2f} mm · "
+              f"largo {meta['largo_mm']:.1f} mm · figura a {meta['altura_figura_mm']:g} mm")
+        if meta.get("aviso_altura"):
+            print("  AVISO:", meta["aviso_altura"].replace("la mano estándar", "el pie estándar"))
+        return 0
     if args.cmd == "agarre":
         from .hand import HandError
         from .props import GripError, GripSpec, compute_grip, run_grip
@@ -1038,6 +1076,21 @@ def main(argv=None) -> int:
             project.hand = HandSpec(path=path, points=pts, yaw=yaw, overlap=overlap,
                                     invert=bool(args.mano_invertir or (cur.invert if cur else False)),
                                     join=args.mano_union or (cur.join if cur else "solape"))
+        foot_opts = (args.pie, args.pie_puntos, args.pie_giro, args.pie_solape, args.pie_union)
+        if any(o is not None for o in foot_opts) or args.pie_invertir:
+            from .hand import DEFAULT_OVERLAP_MM, EndSpec
+            cur = project.foot
+            path = os.path.abspath(args.pie) if args.pie else (cur.path if cur else None)
+            pts = (tuple(tuple(args.pie_puntos[i:i + 3]) for i in (0, 3, 6)) if args.pie_puntos is not None
+                   else (cur.points if cur else None))
+            if path is None:
+                ap.error("el proyecto no tiene pie estándar: pasá --pie STL")
+            if pts is None:
+                ap.error("falta el plano del tobillo del modelo: pasá --pie-puntos x1 y1 z1 x2 y2 z2 x3 y3 z3")
+            project.foot = EndSpec(path=path, points=pts, yaw=args.pie_giro if args.pie_giro is not None else (cur.yaw if cur else 0.0),
+                                   overlap=args.pie_solape if args.pie_solape is not None else (cur.overlap if cur else DEFAULT_OVERLAP_MM),
+                                   invert=bool(args.pie_invertir or (cur.invert if cur else False)),
+                                   join=args.pie_union or (cur.join if cur else "solape"), kind="pie")
         if args.escala_pieza:
             from .assembly import AssemblyError
             from .customize import normalize_scale
@@ -1127,7 +1180,7 @@ def main(argv=None) -> int:
             print(tr("color.error_fbx", err=str(exc)), file=sys.stderr)
             return 2
         except HandError as exc:
-            print(f"ERROR (mano): {exc}", file=sys.stderr)
+            print(f"ERROR ({'pie' if project.foot is not None and project.hand is None else 'mano'}): {exc}", file=sys.stderr)
             return 2
         except AssemblyError as exc:
             print(f"ERROR (pieza de catálogo): {exc}", file=sys.stderr)

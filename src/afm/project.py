@@ -5,7 +5,7 @@ import hashlib
 import json
 from dataclasses import dataclass, field
 
-from .hand import HandSpec
+from .hand import EndSpec, HandSpec
 from .head import HeadSpec
 from .joints import JointSpec
 from .limbs import LimbSpec
@@ -124,6 +124,7 @@ class Project:
     head: HeadSpec | None = None          # cabeza articulada (plano del cuello + pasador); None = cabeza fija al torso
     waist: WaistSpec | None = None        # cintura articulada (plano de corte + pasador robusto); None = torso de una pieza
     hand: HandSpec | None = None          # mano estándar (STL) pegada en la muñeca; None = la mano original del modelo
+    foot: EndSpec | None = None           # pie estándar (STL, `kind = "pie"`) pegado en el tobillo; None = el pie original del modelo
     parts: dict[str, PartRef] = field(default_factory=dict)  # pieza de catálogo por nombre de miembro (LimbSpec.name)
     accesorios: list = field(default_factory=list)          # accesorios.AccessoryRef: armas/accesorios del catálogo que viajan con la figura
 
@@ -137,6 +138,8 @@ class Project:
             d["version"] = 2
         if self.accesorios:                                   # solo si hay: los proyectos anteriores no cambian
             d["accesorios"] = [a.to_dict() for a in self.accesorios]
+        if self.foot is not None:                             # solo si hay: los proyectos anteriores no cambian ni un byte
+            d["foot"] = self.foot.to_dict()
         if self.limbs_right is not None:
             d["limbs_right"] = [l.to_dict() for l in self.limbs_right]
         if self.color is not None:                            # solo si hay: los proyectos anteriores no cambian
@@ -145,9 +148,9 @@ class Project:
 
     def _uses_v2(self) -> bool:
         """Versión 2 (plan de plugins §3.6): tipos de articulación elegidos (`mechanism_params`, `JointSpec.type`/`type_params`,
-        `Params.joints`). Un proyecto sin nada de eso se guarda como versión 1 y se lee igual que siempre."""
+        `Params.joints`) y el pie estándar (`foot`: un motor anterior lo ignoraría sin avisar). Un proyecto sin nada de eso se guarda como versión 1 y se lee igual que siempre."""
         limbs = list(self.limbs) + list(self.limbs_right or [])
-        return bool(self.params.joints) or any(l.mechanism_params for l in limbs) or any(
+        return bool(self.params.joints) or self.foot is not None or any(l.mechanism_params for l in limbs) or any(
             j.type != "hinge" or j.type_params for j in self.joints)
 
     def _to_dict_base(self) -> dict:
@@ -182,6 +185,7 @@ class Project:
             head=None if d.get("head") is None else HeadSpec.from_dict(d["head"]),
             waist=None if d.get("waist") is None else WaistSpec.from_dict(d["waist"]),
             hand=None if d.get("hand") is None else HandSpec.from_dict(d["hand"]),
+            foot=None if d.get("foot") is None else EndSpec.from_dict(d["foot"]),
             joints=[JointSpec.from_dict(x) for x in d.get("joints", [])],
             parts={k: PartRef.from_dict(v) for k, v in (d.get("parts") or {}).items()},
             part_scales={k: _scale_from_json(v) for k, v in (d.get("part_scales") or {}).items()},
@@ -235,6 +239,8 @@ class Project:
             self.waist.pin_center = pt(self.waist.pin_center)
         if self.hand is not None:
             self.hand.points = tuple(pt(q) for q in self.hand.points)       # el STL de la mano y el solape son mm reales
+        if self.foot is not None:
+            self.foot.points = tuple(pt(q) for q in self.foot.points)       # ídem el pie
 
     def save(self, path: str) -> None:
         with open(path, "w") as f:
