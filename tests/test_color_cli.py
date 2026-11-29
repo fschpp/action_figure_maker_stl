@@ -77,7 +77,7 @@ def test_colorize_hook_gets_full_res_with_right(res, params, tmp_path):
             seen[name] = r
             return {}
 
-        def write(self, outdir, name, T=None, accesorios_sin_color=0):
+        def write(self, outdir, name, T=None, accesorios_sin_color=0, **_kw):      # el motor también pasa extras= (accesorios de la figura)
             seen["write"] = accesorios_sin_color
             return {}
 

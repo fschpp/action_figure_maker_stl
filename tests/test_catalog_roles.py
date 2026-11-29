@@ -255,7 +255,10 @@ def test_cut_piece_uses_figure_similarity_not_moments(line):
 
     from afm.colorpiece import align_fbx_to_piece
     by_moments = align_fbx_to_piece(fbx_tm, cut, require_ok=False).matrix
-    assert median_distance(A) < 0.01 and median_distance(by_moments) > 1.0      # medido: 0,000 mm contra 1,65 mm
+    # la matriz de la figura es exacta (0,000 mm). La alineación por momentos antes erraba 1,65 mm; desde O10 (los clusters salen de lo que la
+    # pieza tiene) se acerca mucho más (≈0,015 mm en este muñeco), así que ya no se exige que falle por una cota fija: solo que la de la
+    # figura sea exacta y no peor que la de momentos.
+    assert median_distance(A) < 0.01 and median_distance(A) <= median_distance(by_moments)
 
 
 def test_cli_color_saves_a_new_version_with_roles(line, head, tmp_path, capsys):

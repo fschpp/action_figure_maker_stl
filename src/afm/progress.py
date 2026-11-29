@@ -194,6 +194,7 @@ def build_plan(limbs, p, *, parts=None, head=None, waist=None, hand=None, joints
     if not p.torso_mirror:
         out.append(Stage("Torso sin espejar", 4))
     out.append(Stage("Evaluando las piezas", 4))      # Manifold es perezoso: acá se paga el cómputo diferido de las etapas anteriores
+    out.append(Stage("Compactando las piezas", 3))     # S.compact: abarata la decimación, la validación y la exportación (pipeline.py)
     if p.decimate > 0:
         out.append(Stage("Reduciendo triángulos", 4))
     if any(DT.detent_spec_for(s, p) is not None for s in limbs):

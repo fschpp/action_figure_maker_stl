@@ -58,7 +58,7 @@ def test_parse_builds_the_arguments_of_catalog_ops():
     assert p["args"] == (((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0)),)
     assert p["kwargs"] == {"scale": None, "length": 54.5, "flip": True, "roll": 30.0, "hand": None, "piece_id": "espada-01", "description": "", "new_version": False}
     p = CI.parse("accesorio", {"stl": "a.stl", "largo_canal": "10", "juego": "0,5"})
-    assert p["args"] == (10.0,) and p["kwargs"]["play"] == 0.5 and p["kwargs"]["bore_d"] == 2.4
+    assert p["args"] == (10.0,) and p["kwargs"]["play"] == 0.5 and "bore_d" not in p["kwargs"]      # lo no escrito se omite: manda el valor por defecto de import_accessory
     p = CI.parse("pieza", {"stl": "a.stl", "tipo": "brazo", "puertos": _ports("hombro") + "\n\n", "etiquetas": "estandar, propia", "espejable": False})
     assert p["args"][0] == "brazo" and list(p["args"][1]) == ["hombro"] and p["kwargs"]["tags"] == ["estandar", "propia"] and p["kwargs"]["mirrorable"] is False
     assert CI.parse_ports("a 0,0,0, 1,0,0, 0,1,0") == {"a": [[0, 0, 0], [1, 0, 0], [0, 1, 0]]}

@@ -32,7 +32,10 @@ COMMANDS: dict[str, tuple[str, bool, bool]] = {
     "agregar-stl": (GUI, False, True),         # «Importar ▾ → Pieza suelta…» (archivo + 3 puntos por puerto, escritos; elegirlos con clics queda pendiente)
     "agregar": (GUI, True, True),              # «Catalogar esta figura…» de la ventana principal
     "cortar-muneca": (GUI, False, True),
-    "cortar-tobillo": (CONSOLE, False, True),  # camino B del pie, etapa 4; la ventana del pie es la etapa 6 (PLAN_pie_tobillo.md)
+    "cortar-tobillo": (GUI, False, True),      # camino B del pie: botón «Cortar el pie…» de la ventana (mismo panel de 3 clics que la mano)
+    "guardar-montura": (CONSOLE, False, True), # hornea el puente de una montura de arma en la malla de un torso/pelvis y lo guarda como pieza
+    "bloqueados": (CONSOLE, False, True),      # bloqueados.json: validar, rechazar altas bloqueadas (IX106) y retirar lo listado del índice
+    "retoque": (GUI, False, True),             # R01–R10: ventana «Retocar color» de la pestaña Catálogo (`gui/retouch_editor.py`)
     "compat": (GUI, True, False),
     "certificar": (GUI, True, False),
     "matriz": (GUI, True, True),
