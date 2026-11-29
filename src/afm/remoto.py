@@ -188,6 +188,88 @@ def _with_retries(fn, url: str, *, retries: int, sleep):
     raise NetworkError(f"no se pudo conectar con {host}: {reason}") from None
 
 
+# ------------------------------------------------------------------------------------------------------------------------ índices propios (D33)
+
+_REPO_REF = re.compile(r"^([A-Za-z0-9](?:[A-Za-z0-9-]{0,38}))/([A-Za-z0-9._-]{1,100})$")
+
+
+def resolve_index_ref(text: str) -> str:
+    """`owner/repo` o una URL → la URL del `index.json` (§5.5, «Agregar índice…»).
+
+    `owner/repo` se resuelve a la URL de Pages del repo **[I]**: `https://owner.github.io/repo/data/index.json` (y a la raíz si el repo es `owner.github.io`).
+    Una URL tiene que ser https (http solo hacia localhost, para desarrollo), sin usuario, clave, consulta ni fragmento; puede ser la de Pages o la del `.json`.
+    """
+    text = (text or "").strip()
+    if not text:
+        raise IndexInvalid("falta el índice: pasá owner/repo o la URL de su Pages")
+    if "://" not in text:
+        m = _REPO_REF.match(text)
+        if not m:
+            raise IndexInvalid(f"«{text}» no es owner/repo ni una URL")
+        owner, repo = m.group(1).lower(), m.group(2)
+        repo = repo[:-4] if repo.endswith(".git") else repo
+        if repo in (".", "..") or not repo:
+            raise IndexInvalid(f"«{text}» no es un repositorio válido")
+        if repo.lower() == f"{owner}.github.io":
+            return index_url(f"https://{owner}.github.io/")
+        return index_url(f"https://{owner}.github.io/{repo}/")
+    u = urllib.parse.urlsplit(text)
+    host = (u.hostname or "").lower()
+    if u.scheme != "https" and not (u.scheme == "http" and host in LOOPBACK):
+        raise IndexInvalid(f"«{text}» no es HTTPS: los índices se leen solo por conexiones cifradas")
+    if not host or (host not in LOOPBACK and "." not in host):
+        raise IndexInvalid(f"«{text}» no tiene un host válido")
+    if u.username or u.password or u.query or u.fragment:
+        raise IndexInvalid("la URL del índice no puede llevar usuario, clave, consulta ni fragmento")
+    return index_url(urllib.parse.urlunsplit((u.scheme, u.netloc.lower().rsplit("@", 1)[-1], u.path, "", "")))
+
+
+def add_index(url: str, path: str | None = None) -> bool:
+    """Agrega `url` (ya resuelta) a la configuración. `False` si ya estaba. No toca la red."""
+    urls = load_config(path)
+    if url in [index_url(u) for u in urls]:
+        return False
+    save_config([*urls, url], path)
+    return True
+
+
+def remove_index(ref: str, path: str | None = None, cache: str | None = None) -> str:
+    """Saca un índice de la configuración y borra SOLO su copia en la caché. Lo ya instalado y su registro (`paquetes.json`) no se tocan.
+
+    Devuelve la URL quitada; `IndexInvalid` si no estaba configurado.
+    """
+    url = resolve_index_ref(ref)
+    urls = load_config(path)
+    keep = [u for u in urls if index_url(u) != url]
+    if len(keep) == len(urls):
+        raise IndexInvalid(f"el índice {url} no está configurado (mirá `afm catalogo remoto indice listar`)")
+    save_config(keep, path)
+    data_path, meta_path = _index_cache_paths(url, cache or cache_dir())
+    for f in (data_path, meta_path):
+        try:
+            os.remove(f)
+        except OSError:
+            pass
+    try:
+        os.rmdir(os.path.dirname(data_path))
+    except OSError:
+        pass
+    return url
+
+
+def installed_from(url: str, roots: list[str]) -> list[str]:
+    """Ids de los paquetes que `paquetes.json` de esos catálogos dice haber bajado de este índice (para avisar al quitarlo)."""
+    out = []
+    for root in roots:
+        try:
+            for pid, got in I.load_registry(root)["paquetes"].items():
+                if isinstance(got, dict) and got.get("indice") and index_url(got["indice"]) == url:
+                    out.append(pid)
+        except (I.InstallError, OSError):
+            continue
+    return sorted(set(out))
+
+
 # ------------------------------------------------------------------------------------------------------------------------ caché y config
 
 def cache_dir() -> str:

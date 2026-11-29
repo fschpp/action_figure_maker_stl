@@ -2,7 +2,8 @@
 
 Solo lee argumentos e imprime; la lógica está en `remoto.py` (red, búsqueda, resolución) y `instalar.py` (plan y aplicación atómica). Instalar y
 actualizar pasan por el **mismo** `paquete_cli._install_plan` que `afm catalogo instalar`: se muestra el plan, se pide confirmación y todo o nada.
-Los índices salen de `--indice URL` (repetible) o de `~/.config/afm/remoto.json`; el alta por `owner/repo` es D33.
+Los índices salen de `--indice URL` (repetible) o de `~/.config/afm/remoto.json`. D33: `indice agregar|quitar|listar` los administra (acepta `owner/repo`
+o la URL de Pages); quitar uno no toca lo ya instalado.
 
 D16: `instalar` y `actualizar` resuelven `requiere` por el índice (`dependencias.resolve`) y, si hay que instalar más de un paquete, muestran **un único plan** y
 lo aplican todo o nada (`dependencias.install_chain`); `--sin-dependencias` instala solo el pedido (queda el aviso de lo que falta). `auditar` avisa de lo ya
@@ -67,6 +68,15 @@ def add_parsers(cs) -> None:
     _install_flags(a)
     a.set_defaults(como_linea=False)
     common(a)
+    ix = rs.add_parser("indice", help="administrar los índices (agregar por owner/repo o URL, quitar, listar); el oficial no es el único: cualquiera puede alojar el suyo")
+    xs = ix.add_subparsers(dest="idxcmd", required=True)
+    xa = xs.add_parser("agregar", help="agregar un índice: owner/repo (se resuelve a su Pages) o la URL de Pages / del index.json")
+    xa.add_argument("ref", metavar="owner/repo|URL")
+    xa.add_argument("--si", action="store_true", help="no pedir confirmación")
+    xa.add_argument("--sin-verificar", action="store_true", help="no leerlo antes de agregarlo (sin conexión)")
+    xq = xs.add_parser("quitar", help="quitar un índice y su copia guardada; lo ya instalado no se toca")
+    xq.add_argument("ref", metavar="owner/repo|URL")
+    xs.add_parser("listar", help="los índices configurados, con su copia guardada y lo instalado de cada uno (no usa la red)")
     au = rs.add_parser("auditar", help="avisar de lo instalado que el índice retiró o bloqueó (no borra nada)")
     au.add_argument("--en", default=None, metavar="RUTA", help="catálogo (por defecto, todos los de ~/.local/share/afm/catalogos con paquetes)")
     common(au)
@@ -118,6 +128,8 @@ def run_remoto(args) -> int:
 
 
 def _run(args) -> int:
+    if args.remcmd == "indice":                  # administrar la configuración no necesita leer ningún índice
+        return _indice(args)
     indexes = _load(args)
     if indexes is None:
         return 2
@@ -357,3 +369,52 @@ def _auditar(args, indexes) -> int:
         return 0
     print(f"{found} alerta(s). No se borró nada: decidí vos qué hacer con cada paquete.")
     return 1
+
+
+# ------------------------------------------------------------------------------------------------------------------------ índices propios (D33)
+
+TRUST_WARNING = ("AVISO: un índice de terceros lista lo que su dueño quiere. Listar no es verificar: nadie revisó a mano estos paquetes. Solo se descarga de su\n"
+                 "propio sitio y de GitHub, nada de lo que trae se ejecuta, y antes de instalar cualquier paquete vas a ver su plan y tenés que confirmarlo.")
+
+
+def _indice(args) -> int:
+    cmd = args.idxcmd
+    if cmd == "listar":
+        urls = R.load_config()
+        if not urls:
+            print(f"No hay índices configurados ({R.config_path()}). Agregá uno: afm catalogo remoto indice agregar owner/repo")
+            return 0
+        roots = R.catalog_roots()
+        for res in R.fetch_indexes(urls, offline=True):
+            n = len(R.installed_from(R.index_url(res.url), roots))
+            if res.index is not None:
+                print(f"{res.url}\n    {len(res.index.entries)} paquete(s); copia guardada el {res.index.obtenido or 'en una fecha desconocida'}; {n} instalado(s) de acá")
+            else:
+                print(f"{res.url}\n    sin copia guardada (se baja la primera vez que lo uses); {n} instalado(s) de acá")
+        return 0
+    url = R.resolve_index_ref(args.ref)
+    if cmd == "quitar":
+        roots = R.catalog_roots()
+        ids = R.installed_from(url, roots)
+        R.remove_index(url)
+        print(f"Índice quitado: {url} (también se borró su copia guardada).")
+        if ids:
+            print(f"Lo ya instalado no se tocó ({', '.join(ids)}), pero sin este índice no se van a encontrar sus actualizaciones ni sus avisos de retiro.")
+        return 0
+    if url in [R.index_url(u) for u in R.load_config()]:
+        print(f"El índice ya estaba configurado: {url}")
+        return 0
+    print(f"Índice: {url}")
+    if not args.sin_verificar:
+        res = R.fetch_indexes([url])[0]
+        if res.error:
+            print(f"ERROR: no se pudo leer el índice ({res.error}). Si no hay conexión, usá --sin-verificar.", file=sys.stderr)
+            return 2
+        print(f"Se leyó bien: {len(res.index.entries)} paquete(s)" + (f", generado {res.index.generado}" if getattr(res.index, "generado", "") else "") + ".")
+    print(TRUST_WARNING)
+    if not args.si and _ask("¿Agregarlo? [s/N] ").lower() not in ("s", "si", "sí", "y", "yes"):
+        print("No se agregó.")
+        return 1
+    R.add_index(url)
+    print(f"Índice agregado. Probá: afm catalogo remoto buscar --indice {url}")
+    return 0
