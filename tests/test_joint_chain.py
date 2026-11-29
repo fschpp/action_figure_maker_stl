@@ -142,3 +142,21 @@ def test_order_chain_tie_error_explains_the_limb_direction():
                                         axis_center=(18.0, 0, z + 3), prox_name=pn, dist_name=dn)
     with pytest.raises(ValueError, match="no sigue el miembro"):
         P._order_chain([mk("a", 68.0, "x", "y"), mk("b", 51.0, "y", "z")], {"limb": _Box(), "face": _Face()})
+
+
+def test_order_chain_from_the_shoulder_pin_orders_a_vertical_arm():
+    """Brazo de Güemes: con la cara en el hombro (`pin_center`, arriba) la cadena sale del hombro a la mano, pase lo que pase con el orden de entrada."""
+    from afm import pipeline as P
+
+    class _Box:
+        def bounding_box(self):
+            return (15.0, -4.0, 43.0, 26.0, 4.0, 76.0)
+
+    class _Face:
+        center = (20.0, 0.0, 74.0)
+
+    mk = lambda n, z, pn, dn: JointSpec(name=n, limb="brazo", kind="elbow", plane=Plane.from_normal((18.0, 0, z), (0, 0, 1), "p"),
+                                        axis_center=(18.0, 0, z + 3), prox_name=pn, dist_name=dn)
+    a, b = mk("biceps", 68.0, "x", "y"), mk("codo", 55.0, "y", "z")
+    for given in ([a, b], [b, a]):
+        assert [j.name for j in P._order_chain(given, {"limb": _Box(), "face": _Face()})] == ["biceps", "codo"]

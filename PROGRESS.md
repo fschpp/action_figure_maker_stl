@@ -1,3 +1,17 @@
+## Current Focus — Plugins de articulación, Fase 3 (corte 10): Güemes con giro en el bíceps y orden de cadena desde el hombro (2026-11-29, sobre main 540d3ff)
+**Objetivo.** Probar el criterio de la Fase 3 (varias articulaciones en un brazo) con un brazo real (Güemes), no con el del muñeco.
+**Hecho.** `examples/guemes_giro.py`: giro libre en el bíceps de Güemes (13 cm), `pin_center` en el hombro. Corre con el STL real: «OK», pared 1,20 mm, holgura 0,48 mm, recorrido 0 mm³. `tests/test_joint_chain.py` (+1: con la cara en el hombro la cadena sale ordenada en cualquier orden de entrada).
+**Hallazgos.**
+- La cadena bíceps (giro) + codo **arma y se ordena bien** en Güemes cuando el brazo tiene `pin_center` en el hombro (3 piezas, «codo se arma sobre la distal de giro_biceps»). Sin `pin_center`/`auto` el orden empata (ya documentado en el corte 9).
+- El brazo de Güemes es fino (~7 mm a 13 cm): el giro entra con vástago Ø2,2 y cabeza Ø3,6 (`type_params`), pero la bisagra del codo no tiene pared (0,55 mm < 0,8 mm) ni con bulón Ø1,8 (que además baja de los mínimos de 2,0 mm): no es un problema de la cadena sino del brazo. Por eso el ejemplo lleva solo el giro.
+- Ojo: el orden en una pierna (`demo_project` sin `pin_center`) depende de una componente pequeña de la dirección cara→centro; sin pin definido es frágil. No se tocó.
+**No hecho.** Bíceps + codo + muñeca con un brazo más grueso; aristas de 4 caras de giro + rodilla; ventana GTK; tobillo (cliente); dorados con STL reales (los de Güemes tardan minutos); suite completa.
+
+### Todo List
+- [x] Done: cadena bíceps + codo ordenada con `pin_center`; ejemplo de Güemes con giro
+- [ ] Todo: decidir si `_order_chain` debe exigir `pin_center`/`auto` en cadenas (hoy depende de la cara de contacto); aristas de 4 caras giro + rodilla
+- [ ] Todo (cliente): A, B o A y después B para el pie; imprimir probetas H1 y H2
+
 ## Current Focus — Plugins de articulación, Fase 3 (corte 9): diagnóstico de la cadena bíceps + codo y de las aristas del giro (2026-11-29, sobre main b940394)
 **Objetivo.** Probar el criterio de la Fase 3 (varias articulaciones en un brazo) y entender el aviso de aristas del corte 8.
 **Hecho.** `pipeline._order_chain`: el error de empate («en el mismo lugar») ahora explica que el orden se mide de la cara de contacto al centro del miembro, y qué hacer. `tests/test_joint_chain.py` (+1).
