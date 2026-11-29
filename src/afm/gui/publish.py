@@ -11,6 +11,7 @@ La ventana (`publish_window`) solo dibuja lo que sale de acá, así que todo el 
     flow.export_zip(destino)                          # el .zip (solo si la validación no tiene errores)
     flow.prepare_repo(carpeta, "owner/repo")          # la carpeta del repo de GitHub con el workflow que publica el Release
     flow.prepare_alta(carpeta)                        # `<Autor>@<id>/` con `meta.json` y `descripcion.md` para pedir el alta en el índice
+    flow.task_send_repo(carpeta).start().join()        # prepara la carpeta del repo y la sube: `git init` + `gh repo create --public --push` (el workflow publica el Release)
     flow.task_send_alta("owner/indice").start().join() # lo mismo + bifurcar el índice y abrir el Pull Request con `gh` (como `afm catalogo paquete enviar --indice`)
 
 Nada de esto escribe en el catálogo: el paquete se arma en una carpeta temporal y recién se copia adonde la persona elige. Quien decide qué contenido
@@ -415,6 +416,48 @@ class PublishFlow:
             if ext in (".png", ".jpg", ".jpeg"):
                 shutil.copyfile(self.form.portada, os.path.join(target, "portada" + (".jpg" if ext == ".jpeg" else ext)))
         return target, [tr("publish.alta_paso1", folder=folder), tr("publish.alta_paso2"), tr("publish.alta_paso3", version=pkg.version)]
+
+    # ---- crear el repo del paquete en GitHub y subirlo (lo que se haría a mano con `git init` + `gh repo create`)
+    def send_repo(self, parent: str, *, run=subprocess.run, which=shutil.which) -> tuple:
+        """Deja la carpeta del repo en `parent/<id>` (como `prepare_repo`), hace `git init`, un commit y `gh repo create <github> --public --push`.
+        El workflow que trae la carpeta arma el zip y crea el Release solo con ese primer push. Devuelve (carpeta, URL del repo).
+        **Toca GitHub**: la ventana pide confirmación antes. Si el repositorio ya existe no lo toca (`PublishError`): las versiones nuevas se suben a
+        mano o con `git push`. `run` y `which` se inyectan para probar sin red."""
+        self._need_valid()
+        repo = self.form.github.strip()
+        if not Q._REPO_RE.match(repo):
+            raise PublishError(tr("publish.github_invalido"))
+        if not AL.gh_available(which):
+            raise PublishError(tr("publish.enviar_sin_gh"))
+
+        def call(cmd, cwd, check=True):
+            try:
+                return run(cmd, cwd=cwd, check=check, capture_output=True, text=True)
+            except subprocess.CalledProcessError as exc:
+                msg = (exc.stderr or exc.stdout or "").strip().splitlines()
+                raise PublishError(tr("publish.repo_fallo_cmd", cmd=" ".join(cmd[:3]), detalle=" / ".join(msg[-3:]) if msg else "-")) from None
+            except OSError as exc:
+                raise PublishError(tr("publish.repo_fallo_cmd", cmd=cmd[0], detalle=str(exc))) from None
+
+        probe = run(["gh", "repo", "view", repo], cwd=parent if os.path.isdir(parent) else None, check=False, capture_output=True, text=True)
+        if getattr(probe, "returncode", 1) == 0:
+            raise PublishError(tr("publish.repo_existe", repo=repo))
+        folder = os.path.join(parent, self.form.effective_id())
+        self.prepare_repo(folder, repo)
+        p = self.report.paquete
+        call(["git", "init", "-b", "main"], folder)
+        call(["git", "add", "-A"], folder)                        # -A: sin esto no entra la carpeta oculta .github (el workflow)
+        call(["git", "commit", "-m", f"{p.id} {p.version}"], folder)
+        call(["gh", "repo", "create", repo, "--public", "--source=.", "--push"], folder)
+        return folder, f"https://github.com/{repo}"
+
+    def task_send_repo(self, parent: str, *, notify=None, run=subprocess.run, which=shutil.which) -> CO.Task:
+        """`send_repo` en un hilo. `task.result` es (carpeta, URL). No se cancela una vez que empezó."""
+        def work(task: CO.Task):
+            task.progress(0, 0, tr("publish.creando_repo"))
+            task.lock_cancel()
+            return self.send_repo(parent, run=run, which=which)
+        return CO.Task(work, notify=notify, name="afm-crear-repo")
 
     # ---- alta con Pull Request (lo mismo que `afm catalogo paquete enviar --indice`)
     @staticmethod

@@ -2849,14 +2849,17 @@
   "carpeta_no_vacia": "«%{ruta}» já existe e não está vazia: escolha uma pasta nova.",
   "zip_raro": "O pacote traz um caminho estranho («%{nombre}») e não é descompactado.",
   "repo_paso1": "1. Crie o repositório «%{repo}» no GitHub e envie o conteúdo da pasta %{dir} (por exemplo com o GitHub Desktop).",
-  "repo_paso2": "2. Para publicar a versão %{version}, crie no GitHub um Release com a tag v%{version}.",
-  "repo_paso3": "3. O workflow incluído monta e anexa %{id}-%{version}.zip ao Release sozinho.",
+  "repo_paso2": "2. Ao enviar o conteúdo para a branch main, o workflow já incluído monta %{id}-%{version}.zip e cria sozinho o Release v%{version}. Não o crie manualmente: se já existir, o workflow não anexa o zip.",
+  "repo_paso3": "3. Quando o workflow terminar (aba Actions), o Release v%{version} tem %{id}-%{version}.zip anexado e só então se pode pedir a inclusão no índice.",
   "alta_pide_github": "Para pedir a inclusão é preciso o repositório do GitHub (usuário/repositório): é o que permite ao índice acompanhar suas versões novas.",
   "alta_paso1": "1. Envie a pasta %{folder} como Pull Request ao repositório do índice (ou use o assistente web).",
   "alta_paso2": "2. A inclusão é pedida uma única vez: as versões novas o índice pega sozinho.",
   "alta_paso3": "3. Antes, publique a versão %{version} como Release no seu repositório: o índice instala o que estiver lá.",
   "enviar_sin_gh": "`gh` (GitHub CLI) não está instalado: prepare a inclusão e abra o Pull Request manualmente.",
-  "enviando": "Enviando a inclusão ao índice…"
+  "enviando": "Enviando a inclusão ao índice…",
+  "repo_existe": "O repositório %{repo} já existe, então não vou mexer nele. Para uma versão nova, envie a mudança a esse repo (git push) com a versão nova em paquete.json.",
+  "repo_fallo_cmd": "falhou `%{cmd}`: %{detalle}",
+  "creando_repo": "Criando o repositório no GitHub e enviando o pacote…"
  },
  "publish_window": {
   "titulo": "Publicar um pacote",
@@ -2933,7 +2936,13 @@
   "enviar_confirmar": "Vou fazer um fork de %{repo} na sua conta do GitHub e abrir um Pull Request com esta inclusão. Antes publique a versão como Release no seu repositório: o índice instala o que estiver lá.",
   "enviar_hecho": "Pull Request aberto: %{url}",
   "enviar_hecho_sin_url": "Pull Request aberto (o gh não devolveu a URL: veja seus Pull Requests no GitHub).",
-  "enviar_fallo": "Não foi possível enviar a inclusão: %{error}"
+  "enviar_fallo": "Não foi possível enviar a inclusão: %{error}",
+  "crear_repo": "Criar o repo no GitHub e enviá-lo…",
+  "crear_repo_tip": "Deixa a pasta do repositório, faz git init e um commit, cria o repositório público com gh e o envia; o workflow publica o Release sozinho",
+  "crear_repo_confirmar_titulo": "Criar o repositório no GitHub?",
+  "crear_repo_confirmar": "Vou deixar a pasta do repositório dentro de %{dir}, criar o repositório público %{repo} na sua conta do GitHub e enviar o pacote. O workflow incluído publicará o Release sozinho; não o crie manualmente.",
+  "crear_repo_hecho": "Repositório criado e enviado: %{url}\\nPasta: %{dir}\\nO workflow monta o .zip e cria o Release sozinho: espere terminar na aba Actions e só depois envie a inclusão ao índice.",
+  "crear_repo_fallo": "Não foi possível criar o repositório: %{error}"
  },
  "import_zip": {
   "no_es_archivo": "“%{ruta}” não é um arquivo.",

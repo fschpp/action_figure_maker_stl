@@ -2849,14 +2849,17 @@
   "carpeta_no_vacia": "«%{ruta}» already exists and is not empty: pick a new folder.",
   "zip_raro": "The package has an odd path («%{nombre}») and is not unpacked.",
   "repo_paso1": "1. Create the repository «%{repo}» on GitHub and upload the contents of the folder %{dir} (for example with GitHub Desktop).",
-  "repo_paso2": "2. To publish version %{version}, create a Release on GitHub with the tag v%{version}.",
-  "repo_paso3": "3. The included workflow builds and attaches %{id}-%{version}.zip to the Release by itself.",
+  "repo_paso2": "2. When the content is pushed to the main branch, the included workflow builds %{id}-%{version}.zip and creates the v%{version} Release by itself. Do not create it by hand: if it already exists, the workflow does not attach the zip.",
+  "repo_paso3": "3. When the workflow finishes (Actions tab), the v%{version} Release has %{id}-%{version}.zip attached and only then can you request the listing in the index.",
   "alta_pide_github": "To request the listing you need the GitHub repository (user/repository): it lets the index follow your new versions.",
   "alta_paso1": "1. Send the folder %{folder} as a Pull Request to the index repository (or use the web helper).",
   "alta_paso2": "2. The listing is requested once: the index picks up new versions by itself.",
   "alta_paso3": "3. First, publish version %{version} as a Release in your repository: the index installs whatever is there.",
   "enviar_sin_gh": "`gh` (GitHub CLI) is not installed: prepare the listing and open the Pull Request by hand.",
-  "enviando": "Sending the listing to the index…"
+  "enviando": "Sending the listing to the index…",
+  "repo_existe": "The repository %{repo} already exists, so I will not touch it. For a new version, push the change to that repo (git push) with the new version in paquete.json.",
+  "repo_fallo_cmd": "`%{cmd}` failed: %{detalle}",
+  "creando_repo": "Creating the repository on GitHub and uploading the package…"
  },
  "publish_window": {
   "titulo": "Publish a package",
@@ -2933,7 +2936,13 @@
   "enviar_confirmar": "I will fork %{repo} into your GitHub account and open a Pull Request with this listing. First publish the version as a Release in your repository: the index installs what is there.",
   "enviar_hecho": "Pull Request opened: %{url}",
   "enviar_hecho_sin_url": "Pull Request opened (gh did not return the URL: check your Pull Requests on GitHub).",
-  "enviar_fallo": "Could not send the listing: %{error}"
+  "enviar_fallo": "Could not send the listing: %{error}",
+  "crear_repo": "Create the repo on GitHub and upload it…",
+  "crear_repo_tip": "Leaves the repository folder, runs git init and a commit, creates the public repository with gh and pushes it; the workflow publishes the Release by itself",
+  "crear_repo_confirmar_titulo": "Create the repository on GitHub?",
+  "crear_repo_confirmar": "I will leave the repository folder inside %{dir}, create the public repository %{repo} in your GitHub account and upload the package. The included workflow will publish the Release by itself; do not create it by hand.",
+  "crear_repo_hecho": "Repository created and uploaded: %{url}\\nFolder: %{dir}\\nThe workflow builds the .zip and creates the Release by itself: wait for it to finish in the Actions tab and only then send the listing to the index.",
+  "crear_repo_fallo": "Could not create the repository: %{error}"
  },
  "import_zip": {
   "no_es_archivo": "“%{ruta}” is not a file.",

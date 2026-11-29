@@ -2849,14 +2849,17 @@
   "carpeta_no_vacia": "«%{ruta}» ya existe y no está vacía: elegí una carpeta nueva.",
   "zip_raro": "El paquete trae una ruta rara («%{nombre}») y no se desempaqueta.",
   "repo_paso1": "1. Creá el repositorio «%{repo}» en GitHub y subí el contenido de la carpeta %{dir} (por ejemplo con GitHub Desktop).",
-  "repo_paso2": "2. Para publicar la versión %{version}, creá en GitHub un Release con la etiqueta v%{version}.",
-  "repo_paso3": "3. El workflow ya incluido arma y adjunta %{id}-%{version}.zip al Release solo.",
+  "repo_paso2": "2. Al subir el contenido a la rama main, el workflow ya incluido arma %{id}-%{version}.zip y crea solo el Release v%{version}. No lo crees a mano: si ya existe, el workflow no adjunta el zip.",
+  "repo_paso3": "3. Cuando el workflow termine (pestaña Actions), el Release v%{version} tiene adjunto %{id}-%{version}.zip y recién ahí se puede pedir el alta en el índice.",
   "alta_pide_github": "Para pedir el alta hace falta el repositorio de GitHub (usuario/repositorio): es lo que permite que el índice siga tus versiones nuevas.",
   "alta_paso1": "1. Mandá la carpeta %{folder} como Pull Request al repositorio del índice (o con el ayudante web de alta).",
   "alta_paso2": "2. Se pide el alta una sola vez: las versiones nuevas las toma el índice solas.",
   "alta_paso3": "3. Antes, publicá la versión %{version} como Release en tu repositorio: el índice instala lo que haya ahí.",
   "enviar_sin_gh": "`gh` (GitHub CLI) no está instalado: preparar el alta y abrir el Pull Request a mano.",
-  "enviando": "Enviando el alta al índice…"
+  "enviando": "Enviando el alta al índice…",
+  "repo_existe": "El repositorio %{repo} ya existe, así que no lo toco. Para una versión nueva, subí el cambio a ese repo (git push) con la versión nueva en paquete.json.",
+  "repo_fallo_cmd": "falló `%{cmd}`: %{detalle}",
+  "creando_repo": "Creando el repositorio en GitHub y subiendo el paquete…"
  },
  "publish_window": {
   "titulo": "Publicar un paquete",
@@ -2933,7 +2936,13 @@
   "enviar_confirmar": "Voy a bifurcar %{repo} en tu cuenta de GitHub y abrir un Pull Request con esta alta. Antes publicá la versión como Release en tu repositorio: el índice instala lo que haya ahí.",
   "enviar_hecho": "Pull Request abierto: %{url}",
   "enviar_hecho_sin_url": "Pull Request abierto (gh no devolvió la URL: mirá tus Pull Requests en GitHub).",
-  "enviar_fallo": "No se pudo enviar el alta: %{error}"
+  "enviar_fallo": "No se pudo enviar el alta: %{error}",
+  "crear_repo": "Crear el repo en GitHub y subirlo…",
+  "crear_repo_tip": "Deja la carpeta del repositorio, hace git init y un commit, crea el repositorio público con gh y lo sube; el workflow publica el Release solo",
+  "crear_repo_confirmar_titulo": "¿Crear el repositorio en GitHub?",
+  "crear_repo_confirmar": "Voy a dejar la carpeta del repositorio dentro de %{dir}, crear el repositorio público %{repo} en tu cuenta de GitHub y subir el paquete. El workflow incluido publicará el Release solo; no lo crees a mano.",
+  "crear_repo_hecho": "Repositorio creado y subido: %{url}\\nCarpeta: %{dir}\\nEl workflow arma el .zip y crea el Release solo: esperá a que termine en la pestaña Actions y recién después enviá el alta al índice.",
+  "crear_repo_fallo": "No se pudo crear el repositorio: %{error}"
  },
  "import_zip": {
   "no_es_archivo": "«%{ruta}» no es un archivo.",

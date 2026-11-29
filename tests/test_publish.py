@@ -3,6 +3,7 @@ import json
 import os
 import py_compile
 import re
+import subprocess
 import tempfile
 import types
 
@@ -234,6 +235,7 @@ def validated(flow, tmp_path, monkeypatch):
     out = str(tmp_path / "p.zip")
     res = X.export_package(flow.catalog(), out, **flow._export_args(out))
     flow.report = types.SimpleNamespace(paquete=res.paquete, ok=True)
+    flow._zip = out                                           # prepare_repo desempaqueta este zip
     monkeypatch.setattr(PB.PublishFlow, "_need_valid", lambda self: None)
 
 
@@ -282,6 +284,66 @@ def test_enviar_el_alta_en_un_hilo(flow, tmp_path, monkeypatch):
     assert t.join(30) and t.status == CO.DONE and t.result.endswith("/pull/7")
     t = flow.task_send_alta("idx/indice", run=FakeGh(), which=lambda n: None).start()
     assert t.join(30) and t.status == CO.FAILED and "gh" in t.error_text
+
+
+class FakeRepoRun:
+    """`gh repo view` dice si el repo existe (returncode); lo demás se anota. `fail_on` hace fallar ese comando."""
+
+    def __init__(self, exists=False, fail_on=None):
+        self.calls, self.exists, self.fail_on = [], exists, fail_on
+
+    def __call__(self, cmd, cwd=None, check=False, **kw):
+        self.calls.append((cmd, cwd))
+        if cmd[:3] == ["gh", "repo", "view"]:
+            return subprocess.CompletedProcess(cmd, 0 if self.exists else 1, "", "")
+        if self.fail_on and cmd[:2] == self.fail_on:
+            raise subprocess.CalledProcessError(1, cmd, "", "fatal: sin identidad\nfalló")
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+
+def test_crear_el_repo_en_github_y_subirlo(flow, tmp_path, monkeypatch):
+    validated(flow, tmp_path, monkeypatch)
+    run = FakeRepoRun()
+    folder, url = flow.send_repo(str(tmp_path / "repos"), run=run, which=lambda n: "gh")
+    assert url == "https://github.com/owner/brazo-de-prueba" and folder == str(tmp_path / "repos" / "brazo-de-prueba")
+    cmds = [c for c, _ in run.calls]
+    assert cmds[0] == ["gh", "repo", "view", "owner/brazo-de-prueba"]
+    assert cmds[1:4] == [["git", "init", "-b", "main"], ["git", "add", "-A"], ["git", "commit", "-m", "brazo-de-prueba 1.0.0"]]
+    assert cmds[4] == ["gh", "repo", "create", "owner/brazo-de-prueba", "--public", "--source=.", "--push"]
+    assert all(cwd == folder for c, cwd in run.calls[1:])                  # todo corre dentro de la carpeta del repo
+    assert os.path.isfile(os.path.join(folder, "paquete.json")) and os.path.isfile(os.path.join(folder, ".github", "workflows", "publicar-paquete.yml"))
+    assert json.load(open(os.path.join(folder, "paquete.json"), encoding="utf-8"))["github"] == "owner/brazo-de-prueba"
+
+
+def test_crear_el_repo_no_toca_uno_que_ya_existe_ni_sin_gh(flow, tmp_path, monkeypatch):
+    validated(flow, tmp_path, monkeypatch)
+    run = FakeRepoRun(exists=True)
+    with pytest.raises(PB.PublishError, match="ya existe"):
+        flow.send_repo(str(tmp_path / "repos"), run=run, which=lambda n: "gh")
+    assert [c[0][:2] for c in run.calls] == [["gh", "repo"]] and not (tmp_path / "repos").exists()      # solo miró; no dejó nada
+    with pytest.raises(PB.PublishError, match="gh"):
+        flow.send_repo(str(tmp_path / "repos"), run=FakeRepoRun(), which=lambda n: None)
+    flow.form.github = ""
+    with pytest.raises(PB.PublishError, match="usuario/repositorio"):
+        flow.send_repo(str(tmp_path / "repos"), run=FakeRepoRun(), which=lambda n: "gh")
+
+
+def test_crear_el_repo_muestra_lo_que_dijo_git(flow, tmp_path, monkeypatch):
+    validated(flow, tmp_path, monkeypatch)
+    with pytest.raises(PB.PublishError, match="sin identidad"):
+        flow.send_repo(str(tmp_path / "repos"), run=FakeRepoRun(fail_on=["git", "commit"]), which=lambda n: "gh")
+
+
+def test_crear_el_repo_en_un_hilo(flow, tmp_path, monkeypatch):
+    validated(flow, tmp_path, monkeypatch)
+    t = flow.task_send_repo(str(tmp_path / "repos"), run=FakeRepoRun(), which=lambda n: "gh").start()
+    assert t.join(30) and t.status == CO.DONE and t.result[1].endswith("/owner/brazo-de-prueba")
+
+
+def test_los_pasos_del_repo_no_mandan_a_crear_el_release_a_mano():
+    for lang in ("es", "en", "pt"):
+        loc = json.load(open(os.path.join(os.path.dirname(i18n.__file__), "locales", f"{lang}.json"), encoding="utf-8"))
+        assert "main" in loc["publish"]["repo_paso2"] and "Actions" in loc["publish"]["repo_paso3"]
 
 
 def test_publicar_una_receta_con_sus_piezas(cat, tmp_path):

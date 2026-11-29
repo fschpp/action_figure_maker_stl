@@ -240,9 +240,11 @@ class PublishWindow(Gtk.Window):
         self.btn_zip.connect("clicked", self._on_save_zip)
         self.btn_repo = Gtk.Button(label=tr("publish_window.preparar_repo"), tooltip_text=tr("publish_window.preparar_repo_tip"), halign=Gtk.Align.START)
         self.btn_repo.connect("clicked", self._on_prepare_repo)
+        self.btn_repo_gh = Gtk.Button(label=tr("publish_window.crear_repo"), tooltip_text=tr("publish_window.crear_repo_tip"), halign=Gtk.Align.START)
+        self.btn_repo_gh.connect("clicked", self._on_send_repo)
         self.btn_alta = Gtk.Button(label=tr("publish_window.preparar_alta"), tooltip_text=tr("publish_window.preparar_alta_tip"), halign=Gtk.Align.START)
         self.btn_alta.connect("clicked", self._on_prepare_alta)
-        for b in (self.btn_zip, self.btn_repo, self.btn_alta):
+        for b in (self.btn_zip, self.btn_repo, self.btn_repo_gh, self.btn_alta):
             self.out_row.append(b)
         # Enviar al índice con `gh` (lo mismo que `afm catalogo paquete enviar --indice`): bifurca el índice y abre el Pull Request, con confirmación.
         self.out_row.append(_label(tr("publish_window.indice_repo"), css=("heading",), selectable=False))
@@ -374,6 +376,7 @@ class PublishWindow(Gtk.Window):
         self.out_row.set_visible(rep.ok)
         has_gh = self.flow.gh_available()
         self.btn_pr.set_sensitive(has_gh)
+        self.btn_repo_gh.set_sensitive(has_gh)
         self.lbl_gh.set_visible(not has_gh)
 
     @staticmethod
@@ -426,6 +429,50 @@ class PublishWindow(Gtk.Window):
             target, steps = self.flow.prepare_alta(path)
             return tr("publish_window.alta_lista", ruta=target) + "\n" + "\n".join(steps)
         self._pick(tr("publish_window.preparar_alta"), make, folder=True)
+
+    def _on_send_repo(self, *_) -> None:
+        """«Crear el repo en GitHub y subirlo…»: elige la carpeta donde dejar el repo, **pide confirmación** (crea un repositorio público en la cuenta de
+        la persona) y recién entonces corre `git` y `gh` en un hilo."""
+        repo = self.flow.form.github.strip()
+        if not repo:
+            self._show_out(tr("publish.github_invalido"), error=True)
+            return
+        dlg = Gtk.FileDialog(title=tr("publish_window.crear_repo"))
+
+        def picked(d, res):
+            try:
+                f = d.select_folder_finish(res)
+            except GLib.Error:
+                return                                            # cancelado
+            path = f.get_path() if isinstance(f, Gio.File) else None
+            if path:
+                self._confirm_repo(repo, path)
+
+        dlg.select_folder(self, None, picked)
+
+    def _confirm_repo(self, repo: str, parent: str) -> None:
+        dlg = Gtk.AlertDialog(message=tr("publish_window.crear_repo_confirmar_titulo"), detail=tr("publish_window.crear_repo_confirmar", repo=repo, dir=parent),
+                              buttons=[tr("common.cancelar"), tr("publish_window.crear_repo")], cancel_button=0, default_button=0)
+
+        def answered(d, res):
+            try:
+                choice = d.choose_finish(res)
+            except GLib.Error:
+                return
+            if choice == 1:
+                self._show_out("")
+                self.btn_repo_gh.set_sensitive(False)
+                self._start(self.flow.task_send_repo(parent, notify=self._notify), self._after_send_repo)
+
+        dlg.choose(self, None, answered)
+
+    def _after_send_repo(self, t: CO.Task) -> None:
+        self.btn_repo_gh.set_sensitive(self.flow.gh_available())
+        if t.status == CO.FAILED:
+            self._show_out(tr("publish_window.crear_repo_fallo", error=t.error_text), error=True)
+        elif t.status == CO.DONE:
+            folder, url = t.result
+            self._show_out(tr("publish_window.crear_repo_hecho", url=url, dir=folder))
 
     def _on_send_pr(self, *_) -> None:
         """«Enviar al índice con gh…»: valida el `owner/repo`, **pide confirmación** (se va a tocar GitHub) y recién entonces corre el envío en un hilo."""
