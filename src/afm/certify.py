@@ -22,8 +22,8 @@ from .catalog import Catalog, CatalogError
 from .recipe import PLACES, Recipe, RecipeError
 
 MAX_HOSTS = 4
-PLACE_OF_TIPO = {"brazo": "brazo", "pierna": "pierna", "cabeza": "cabeza", "pelvis": "pelvis", "mano": "mano"}
-CLASS_OF_TIPO = {"brazo": "hombro", "pierna": "cadera", "cabeza": "cuello", "pelvis": "cintura", "mano": "muneca"}
+PLACE_OF_TIPO = {"brazo": "brazo", "pierna": "pierna", "cabeza": "cabeza", "pelvis": "pelvis", "mano": "mano", "pie": "pie"}
+CLASS_OF_TIPO = {"brazo": "hombro", "pierna": "cadera", "cabeza": "cuello", "pelvis": "cintura", "mano": "muneca", "pie": "tobillo"}
 TORSO_TIPOS = ("torso", "torso_sup")           # con cintura el torso del catálogo es solo la parte de arriba
 CERT_KEY = "certificaciones"
 
@@ -45,6 +45,8 @@ def host_tipos_of(tipo: str) -> tuple:
     la pelvis y no en el torso); la mano se acopla a un brazo, no a un torso."""
     if tipo == "mano":
         return ("brazo",)
+    if tipo == "pie":
+        return ("pierna", "pantorrilla")
     return TORSO_TIPOS + (("pelvis",) if tipo == "pierna" else ())
 
 

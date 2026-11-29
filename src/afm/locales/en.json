@@ -217,7 +217,13 @@
   "ninguna_figura_ni_receta_que_se": "no known figure or recipe",
   "sin_vista_previa": "no preview",
   "agarre_para_taladro_taladro_mm_mm": "Grip: for bore Ø%{taladro_mm} mm · shaft Ø%{get} · teeth Ø%{get2} · tab %{get3} mm · channel %{get4} mm",
-  "sin_certificar": "not certified"
+  "sin_certificar": "not certified",
+  "elegi_una_pierna": "Pick a leg from the list.",
+  "ref_ya_esta_sin_pie_tiene": "“%{ref}” is already footless (it has the “tobillo” port): choose the version with the foot attached.",
+  "pie_punto_1_de_3": "Point 1 of 3: tap the INNER side of the ankle (always in the same place: it sets how the foot is rotated).",
+  "pie_punto_2_de_3": "Point 2 of 3: tap one side of the ankle, on the other side of the leg.",
+  "pie_punto_3_de_3": "Point 3 of 3: tap the third ankle point (the 3 must form a triangle, not a line).",
+  "pie_cortado_verde_tobillo": "Foot cut off (green): ankle Ø%{v} mm, %{hand_volume_mm3} mm³. If green is not the foot, use “Flip side”; if it is right, check the foot id and “Save”."
  },
  "catalog_window": {
   "solo_recoloca_la_pieza_distal_en": "It only repositions the distal part in the preview: it does not change what is saved.",
@@ -1132,7 +1138,9 @@
   "pie_articulado_vastago_mm_se_achica": "Articulated foot: shaft Ø (mm; it shrinks only if it does not fit in the ankle)",
   "pie_articulado_largo_vastago_mm_labio": "Articulated foot: shaft length (mm; lip behind the head = length − 2·clearance)",
   "pie_articulado_cabeza_mm": "Articulated foot: head Ø (mm)",
-  "pie_articulado_alto_cabeza_mm": "Articulated foot: head height (mm)"
+  "pie_articulado_alto_cabeza_mm": "Articulated foot: head height (mm)",
+  "pierna_sin_pie_ref_pie_ref2": "Footless leg: %{ref}; foot: %{ref2} (ankle Ø%{v} mm). %{from_ref} was not touched.",
+  "no_se_corto_el_pie_e": "The foot was not cut off: %{e}"
  },
  "figure_builder": {
   "sin_soportes_resumen": "No supports: cut %{corte} mm above the tail; arms rotated forward: %{giro}",

@@ -19,7 +19,7 @@ from .customize import scale_choice
 from .params import Params
 
 RECIPE_FORMAT = "afm-receta-1"
-PLACES = ("cabeza", "torso", "pelvis", "brazo", "pierna", "mano")
+PLACES = ("cabeza", "torso", "pelvis", "brazo", "pierna", "mano", "pie")
 OPTIONS = {"cintura": False, "clic_hombro": False, "clic_cadera": False, "torso_mirror": True}
 # Codo y rodilla: True (defecto) = el miembro usa la articulación que trae su pieza de catálogo (si la trae); False = el
 # miembro se arma rígido. Aparte de `OPTIONS` a propósito: `options()` solo las incluye cuando valen False, así las recetas
@@ -27,7 +27,7 @@ OPTIONS = {"cintura": False, "clic_hombro": False, "clic_cadera": False, "torso_
 JOINT_OPTIONS = {"codo": True, "rodilla": True}
 JOINT_OF_PLACE = {"brazo": "codo", "pierna": "rodilla"}
 HAND_ADJUSTS = ("yaw", "union", "solape")
-AJUSTES = ("mano", "escalas", "monturas")
+AJUSTES = ("mano", "pie", "escalas", "monturas")
 SCALE_PLACES = ("torso", "pelvis", "cabeza", "brazo", "pierna")     # la mano no se reescala (mm reales)
 
 
@@ -140,6 +140,11 @@ class Recipe:
         un = (self.ajustes.get("mano") or {}).get("union")
         if un is not None and un not in ("solape", "giro"):
             out.append(f"ajuste de mano: union «{un}» (hay solape, giro)")
+        out += [f"ajuste de pie desconocido «{k}» (hay {', '.join(HAND_ADJUSTS)})" for k in (self.ajustes.get("pie") or {})
+                if k not in HAND_ADJUSTS]
+        un = (self.ajustes.get("pie") or {}).get("union")
+        if un is not None and un not in ("solape", "giro"):
+            out.append(f"ajuste de pie: union «{un}» (hay solape, giro)")
         for k, v in self.lugares.items():
             if v is not None:
                 try:
@@ -317,6 +322,16 @@ def hand_spec(recipe: Recipe):
                     overlap=float(a.get("solape", DEFAULT_OVERLAP_MM)))
 
 
+def foot_spec(recipe: Recipe):
+    """`EndSpec` de `kind = "pie"` desde `ajustes["pie"]` de la receta; None si no hay pie de catálogo (lugar «pie»)."""
+    from .hand import DEFAULT_OVERLAP_MM, EndSpec
+    a = recipe.ajustes.get("pie")
+    if not a or not recipe.lugares.get("pie"):
+        return None
+    return EndSpec(path="", yaw=float(a.get("yaw", 0.0)), join=a.get("union", "solape"),
+                   overlap=float(a.get("solape", DEFAULT_OVERLAP_MM)), kind="pie")
+
+
 def progress_stages(recipe: Recipe, catalog_root: str | None = None) -> list:
     """Pasos de «Armar y exportar» para esta receta (porcentaje y pendientes de la barra de progreso)."""
     from .progress import EXPORT, SAVE_PROJECT, VALIDATE, catalog_plan
@@ -432,7 +447,7 @@ def assemble(recipe: Recipe, catalog_root: str | None = None, progress=None, sit
                               "armá con torso_mirror = false")
         mounts = load_mounts(recipe, cat) or None
         res = P.build(host.body, host.limbs, p, None, sit, progress, None, host.head, None, host.waist, hand_spec(recipe),
-                      host.parts, host_faces=host.faces, mounts=mounts)
+                      host.parts, host_faces=host.faces, mounts=mounts, foot=foot_spec(recipe))
         if baked:
             res = _with_baked_mounts(res, cat, host, baked)
     except AssemblyError as exc:

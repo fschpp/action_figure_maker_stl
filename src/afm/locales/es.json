@@ -217,7 +217,13 @@
   "ninguna_figura_ni_receta_que_se": "ninguna figura ni receta que se conozca",
   "sin_vista_previa": "sin vista previa",
   "agarre_para_taladro_taladro_mm_mm": "Agarre: para taladro Ø%{taladro_mm} mm · vástago Ø%{get} · dentado Ø%{get2} · lengüeta %{get3} mm · canal %{get4} mm",
-  "sin_certificar": "sin certificar"
+  "sin_certificar": "sin certificar",
+  "elegi_una_pierna": "Elegí una pierna de la lista.",
+  "ref_ya_esta_sin_pie_tiene": "«%{ref}» ya está sin pie (tiene el puerto «tobillo»): elegí la versión con el pie pegado.",
+  "pie_punto_1_de_3": "Punto 1 de 3: tocá el lado INTERNO del tobillo (siempre en el mismo lugar: fija cómo queda girado el pie).",
+  "pie_punto_2_de_3": "Punto 2 de 3: tocá un lado del tobillo, del otro costado de la pierna.",
+  "pie_punto_3_de_3": "Punto 3 de 3: tocá el tercer punto del tobillo (los 3 tienen que formar un triángulo, no una línea).",
+  "pie_cortado_verde_tobillo": "Pie cortado (verde): tobillo Ø%{v} mm, %{hand_volume_mm3} mm³. Si lo verde no es el pie, «Invertir lado»; si está bien, revisá el id del pie y «Guardar»."
  },
  "catalog_window": {
   "solo_recoloca_la_pieza_distal_en": "Solo recoloca la pieza distal en la vista previa: no cambia lo que se guarda.",
@@ -1132,7 +1138,9 @@
   "pie_articulado_vastago_mm_se_achica": "Pie articulado: Ø vástago (mm; se achica solo si no entra en el tobillo)",
   "pie_articulado_largo_vastago_mm_labio": "Pie articulado: largo vástago (mm; labio tras la cabeza = largo − 2·holgura)",
   "pie_articulado_cabeza_mm": "Pie articulado: Ø cabeza (mm)",
-  "pie_articulado_alto_cabeza_mm": "Pie articulado: alto cabeza (mm)"
+  "pie_articulado_alto_cabeza_mm": "Pie articulado: alto cabeza (mm)",
+  "pierna_sin_pie_ref_pie_ref2": "Pierna sin pie: %{ref}; pie: %{ref2} (tobillo Ø%{v} mm). %{from_ref} no se tocó.",
+  "no_se_corto_el_pie_e": "No se cortó el pie: %{e}"
  },
  "figure_builder": {
   "sin_soportes_resumen": "Sin soportes: corte a %{corte} mm sobre la cola; brazos girados hacia adelante: %{giro}",

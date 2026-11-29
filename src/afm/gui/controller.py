@@ -5142,6 +5142,23 @@ class Controller:
         self._changed(msg, scene=False)
         return res
 
+    def catalog_cut_ankle(self, ref: str, points, invert: bool = False, foot_id: str | None = None, new_foot_version: bool = False):
+        """«Cortar el pie…» del gestor del catálogo: guarda la pierna `ref` sin pie (versión nueva) y el pie como pieza aparte.
+        Devuelve el `WristCut` (`kind = "pie"`) o None si no se pudo (el motivo queda en el mensaje). No toca la figura abierta."""
+        if self.busy:
+            self._changed(tr("controller.espera_a_que_termine_la_tarea_5"), scene=False)
+            return None
+        try:
+            res = self.session.catalog_ankle_cut(ref, points, invert, foot_id, new_foot_version)
+        except ValueError as e:
+            self._changed(tr("controller.no_se_corto_el_pie_e", e=e), scene=False)
+            return None
+        msg = tr("controller.pierna_sin_pie_ref_pie_ref2", ref=res.arm.ref, ref2=res.hand.ref, v=f"{2 * res.wrist_radius_mm:.1f}", from_ref=res.from_ref)
+        if res.warnings:
+            msg += (' ' + tr("common.avisos") + ' ') + "; ".join(res.warnings)
+        self._changed(msg, scene=False)
+        return res
+
     def catalog_save_joint(self, ref: str, joint):
         """«Reajustar articulación…» del gestor del catálogo: guarda la articulación `joint` de la pieza `ref` como versión nueva.
         Devuelve la meta nueva o None (el motivo queda en el mensaje). La versión original y la figura abierta no se tocan."""

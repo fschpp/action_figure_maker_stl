@@ -40,7 +40,7 @@ from .project import Project
 from .waist import pin_point_on_plane, waist_plane
 
 KIND_PORT = {"arm": "hombro", "leg": "cadera"}
-PLACES = ("cabeza", "torso", "brazo", "pierna", "mano")
+PLACES = ("cabeza", "torso", "brazo", "pierna", "mano", "pie")
 SIDE_PORTS = {"hombro": "brazo", "cadera": "pierna"}
 
 
@@ -217,11 +217,13 @@ def _pick_limbs(project: Project, warnings: list) -> dict:
 
 
 def extract_all(body: S.Manifold, project: Project, prefix: str = "figura", places=None, wrist_points=None,
-                invert_wrist: bool = False, figure: str = "", project_name: str = "") -> ExtractResult:
+                invert_wrist: bool = False, figure: str = "", project_name: str = "", ankle_points=None,
+                invert_ankle: bool = False) -> ExtractResult:
     """Piezas crudas con puertos de una figura configurada.
 
     `places`: subconjunto de `PLACES` (por defecto todos los que el proyecto permite). `wrist_points`: 3 puntos de la muñeca
-    izquierda (marco de trabajo): el brazo sale sin mano y la mano como pieza `mano`."""
+    izquierda (marco de trabajo): el brazo sale sin mano y la mano como pieza `mano`. `ankle_points`: lo mismo para el tobillo: la
+    pierna sale sin pie (puerto `tobillo`) y el pie como pieza `pie`."""
     p = project.params
     want = set(places or PLACES)
     bad = want - set(PLACES)
@@ -229,6 +231,8 @@ def extract_all(body: S.Manifold, project: Project, prefix: str = "figura", plac
         raise ExtractError(f"lugar(es) desconocido(s): {', '.join(sorted(bad))} (hay {', '.join(PLACES)})")
     if wrist_points is not None:
         wrist_points = np.asarray(wrist_points, float).reshape(-1, 3)         # acepta 9 números seguidos o 3 puntos
+    if ankle_points is not None:
+        ankle_points = np.asarray(ankle_points, float).reshape(-1, 3)
     res = ExtractResult()
     origin = make_origin(figure, project_name)
     limbs = _pick_limbs(project, res.warnings)
@@ -262,6 +266,7 @@ def extract_all(body: S.Manifold, project: Project, prefix: str = "figura", plac
     ports_by_place: dict[str, Port] = {}        # puerto del miembro (lado +X), por clase
     cut_limbs: dict[str, S.Manifold] = {}
     hand_extract = None
+    foot_extract = None
     for kind, spec in limbs.items():
         try:
             limb, face = separate_limb(half, spec, p.burr)
@@ -295,6 +300,19 @@ def extract_all(body: S.Manifold, project: Project, prefix: str = "figura", plac
             hand_local = _clean(to_local(ws.hand, ws.frame), "mano", res.warnings)
             hand_extract = Extracted(_meta("mano", prefix, {"muneca": Port("muneca", "enchufe", hf, face_from_mesh(hand_local, hf, place="muneca"))},
                                            p, origin, "izq", True, descripcion=f"Mano de {prefix}"), hand_local)
+        if kind == "leg" and ankle_points is not None:
+            try:
+                from .hand import split_at_wrist
+                ws = split_at_wrist(limb, WristFrame.from_points(ankle_points, "pie"), invert=invert_ankle, kind="pie")
+            except HandError as exc:
+                raise ExtractError(f"tobillo: {exc}") from exc
+            af = PortFrame.from_wrist(ws.frame, toward_hand=True)
+            mesh = _clean(ws.rest, "pierna (sin pie)", res.warnings)
+            ports["tobillo"] = Port("tobillo", "toma", af, face_from_mesh(mesh, af, place="tobillo"))
+            ff = PortFrame.hand_standard()
+            foot_local = _clean(to_local(ws.hand, ws.frame), "pie", res.warnings)
+            foot_extract = Extracted(_meta("pie", prefix, {"tobillo": Port("tobillo", "enchufe", ff, face_from_mesh(foot_local, ff, place="tobillo"))},
+                                           p, origin, "izq", True, descripcion=f"Pie de {prefix}"), foot_local)
         if place in want:
             meta = _meta(place, prefix, ports, p, origin, "izq", True, descripcion=f"{place.capitalize()} de {prefix}")
             meta.articulaciones = [j.to_dict() for j in project.joints if j.limb == spec.name]
@@ -310,6 +328,12 @@ def extract_all(body: S.Manifold, project: Project, prefix: str = "figura", plac
             res.pieces.append(hand_extract)
         else:
             res.warnings.append("sin los 3 puntos de la muñeca no se extrae la mano (y el brazo conserva la suya)")
+
+    if "pie" in want:
+        if foot_extract is not None:
+            res.pieces.append(foot_extract)
+        elif ankle_points is not None or "pie" in set(places or ()):
+            res.warnings.append("sin los 3 puntos del tobillo no se extrae el pie (y la pierna conserva el suyo)")
 
     # --- torso: el cuerpo sin los miembros ni la cabeza, entero
     if "torso" in want:

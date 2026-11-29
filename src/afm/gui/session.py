@@ -2611,6 +2611,25 @@ class Session:
         except CatalogError as exc:
             raise ValueError(str(exc)) from exc
 
+    def catalog_ankle_plan(self, ref: str, points, invert: bool = False, foot_id: str | None = None):
+        """Corte de tobillo de una pierna del catálogo abierto, calculado y SIN guardar (`Catalog.plan_ankle_cut`)."""
+        from ..catalog import CatalogError
+
+        try:
+            return self._catalog().plan_ankle_cut(ref, points, invert, foot_id)
+        except CatalogError as exc:
+            raise ValueError(str(exc)) from exc
+
+    def catalog_ankle_cut(self, ref: str, points, invert: bool = False, foot_id: str | None = None,
+                          new_foot_version: bool = False):
+        """Corta y guarda (`Catalog.cut_ankle`): versión nueva de la pierna sin pie + pieza `pie`. Devuelve el `WristCut`."""
+        from ..catalog import CatalogError
+
+        try:
+            return self._catalog().cut_ankle(ref, points, invert, foot_id, new_foot_version)
+        except CatalogError as exc:
+            raise ValueError(str(exc)) from exc
+
     def catalog_joint_params(self):
         """Parámetros de la línea del catálogo abierto: con los que se arma la articulación de una pieza al reajustarla."""
         return self._catalog().params

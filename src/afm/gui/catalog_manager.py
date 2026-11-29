@@ -834,13 +834,30 @@ def can_cut_wrist(meta: PieceMeta | None) -> tuple[bool, str]:
     return True, ""
 
 
+ANKLE_HINTS = (lz("catalog_manager.pie_punto_1_de_3"),
+               lz("catalog_manager.pie_punto_2_de_3"),
+               lz("catalog_manager.pie_punto_3_de_3"))
+
+
+def can_cut_ankle(meta: PieceMeta | None) -> tuple[bool, str]:
+    """¿Se le puede cortar el pie a esta pieza? Una `pierna` (o `pantorrilla`) todavía sin puerto «tobillo»."""
+    if meta is None:
+        return False, tr("catalog_manager.elegi_una_pierna")
+    if meta.tipo not in ("pierna", "pantorrilla"):
+        return False, tr("catalog_manager.ref_es_una_pieza_tipo_solo", ref=meta.ref, tipo=meta.tipo)
+    if "tobillo" in meta.puertos:
+        return False, tr("catalog_manager.ref_ya_esta_sin_pie_tiene", ref=meta.ref)
+    return True, ""
+
+
 class WristCutter:
     """Modo «cortar la mano» del gestor: 3 clics sobre la vista previa del brazo → corte calculado (sin guardar) → guardar.
 
     Sin GTK: la ventana solo le pasa los clics (en píxeles del widget) y dibuja lo que pide `marks()` / `preview_parts()`."""
 
-    def __init__(self, ctrl, meta: PieceMeta, mesh):
+    def __init__(self, ctrl, meta: PieceMeta, mesh, kind: str = "mano"):
         self.ctrl, self.meta, self.mesh = ctrl, meta, mesh
+        self.kind = kind                       # «mano» (brazo → mano) | «pie» (pierna → pie): el mismo gesto de 3 clics
         self.points: list[np.ndarray] = []
         self.invert = False
         self.plan = None
@@ -859,11 +876,12 @@ class WristCutter:
 
     def message(self) -> str:
         if not self.complete:
-            return WRIST_HINTS[len(self.points)]
+            return (ANKLE_HINTS if self.kind == "pie" else WRIST_HINTS)[len(self.points)]
         if self.plan is None:
             return tr("catalog_manager.no_sirve_error_usa_deshacer_el", error=self.error)
         p = self.plan
-        txt = (tr("catalog_manager.mano_cortada_verde_muneca_v_mm", v=f"{2 * p.wrist_radius_mm:.1f}", hand_volume_mm3=f"{p.hand_volume_mm3:.0f}"))
+        txt = (tr("catalog_manager.pie_cortado_verde_tobillo" if self.kind == "pie" else "catalog_manager.mano_cortada_verde_muneca_v_mm",
+                  v=f"{2 * p.wrist_radius_mm:.1f}", hand_volume_mm3=f"{p.hand_volume_mm3:.0f}"))
         return txt + (('  ' + tr("common.avisos") + ' ') + "; ".join(p.warnings) if p.warnings else "")
 
     # ---- clics
@@ -912,7 +930,8 @@ class WristCutter:
     def _recompute(self) -> None:
         self._parts = None
         try:
-            self.plan = self.ctrl.session.catalog_wrist_plan(self.meta.ref, self.points, self.invert, self.hand_id or None)
+            plan = self.ctrl.session.catalog_ankle_plan if self.kind == "pie" else self.ctrl.session.catalog_wrist_plan
+            self.plan = plan(self.meta.ref, self.points, self.invert, self.hand_id or None)
             self.error = ""
         except ValueError as exc:
             self.plan, self.error = None, str(exc)
@@ -927,20 +946,22 @@ class WristCutter:
         if self.plan is None:
             return None
         if self._parts is None:               # el mismo objeto en cada dibujo: `PreviewRenderer.render_parts` no resube la malla al girar
-            self._parts = [("brazo", self.plan.arm_mesh, ARM_COLOR), ("mano", self.plan.hand_world, HAND_COLOR)]
+            self._parts = [("pierna" if self.kind == "pie" else "brazo", self.plan.arm_mesh, ARM_COLOR),
+                           ("pie" if self.kind == "pie" else "mano", self.plan.hand_world, HAND_COLOR)]
         return self._parts
 
     def default_hand_id(self) -> str:
         from ..catalog import Catalog
 
-        return Catalog.default_hand_id(self.meta.id)
+        return Catalog.default_foot_id(self.meta.id) if self.kind == "pie" else Catalog.default_hand_id(self.meta.id)
 
     def save(self, new_hand_version: bool = False):
         """Guarda el corte. Devuelve el `WristCut` o None (el motivo queda en `ctrl.message`)."""
         if not self.complete or self.plan is None:
             self.ctrl._changed(tr("catalog_manager.primero_elegi_los_3_puntos_de"), scene=False)
             return None
-        return self.ctrl.catalog_cut_wrist(self.meta.ref, self.points, self.invert, self.hand_id or None, new_hand_version)
+        cut = self.ctrl.catalog_cut_ankle if self.kind == "pie" else self.ctrl.catalog_cut_wrist
+        return cut(self.meta.ref, self.points, self.invert, self.hand_id or None, new_hand_version)
 
 
 # ------------------------------------------------------------------ reajustar la articulación de una pieza del catálogo
