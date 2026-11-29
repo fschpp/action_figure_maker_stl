@@ -86,3 +86,11 @@ def test_rejects_a_foot_next_to_an_ankle_joint_called_pie(setup):
                       prox_name="canilla", dist_name="pie")
     with pytest.raises(ValueError, match="se llaman igual"):
         P.build(body, proj.limbs, p, proj.symmetry, joints=[ankle], foot=EndSpec(path, tuple(ANKLE), kind="pie"))
+
+
+def test_swivel_foot_leg_prints_without_non_manifold_edges(swivel):
+    """El `simplify` de `to_printable_trimesh` dejaba 1 arista de 4 caras en la pierna con el pie en `giro`."""
+    res, _val, _ = swivel
+    for nm in ("pierna_izq", "pierna_der", "pie_izq", "pie_der"):
+        tm = S.to_printable_trimesh(res.pieces[nm])
+        assert S._bad_edges(tm) == 0 and tm.is_watertight, nm

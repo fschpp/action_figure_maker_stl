@@ -96,6 +96,19 @@ def to_printable_trimesh(mf: Manifold, tol: float = 1e-3) -> trimesh.Trimesh:
             alt.remove_unreferenced_vertices()
         if _bad_edges(alt) < _bad_edges(tm):
             tm = alt
+    if tol and tol > 0 and _bad_edges(tm):
+        # el propio `simplify` puede pinchar la malla (colapsa dos vértices contra una arista vecina): con el pie articulado en
+        # `giro`, la pierna salía con 1 arista de 4 caras aunque la malla de manifold estaba sana. Sin simplificar, y solo
+        # descartando los triángulos degenerados, queda limpia; se conserva únicamente si mejora.
+        raw = to_trimesh(mf)
+        raw.merge_vertices()
+        f = raw.faces
+        keep = (f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 0] != f[:, 2])
+        if not keep.all():
+            raw.update_faces(keep)
+            raw.remove_unreferenced_vertices()
+        if _bad_edges(raw) < _bad_edges(tm):
+            tm = raw
     return tm
 
 
