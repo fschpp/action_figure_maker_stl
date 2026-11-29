@@ -3,15 +3,20 @@ import json
 import os
 import py_compile
 import re
+import tempfile
+import types
 
 import pytest
 
 from afm import autor as A
+from afm import exportar as X
 from afm import i18n
 from afm import instalar as I
 from afm import paquete as Q
 from afm import validar as V
+from afm.gui import catalog_online as CO
 from afm.gui import publish as PB
+from test_alta import FakeGh  # noqa: F401
 from test_exportar import add_arm, add_colored, add_recipe, cat  # noqa: F401  (cat es una fixture)
 from test_instalar import dest  # noqa: F401  (dest es una fixture)
 
@@ -114,7 +119,7 @@ def test_la_validacion_corre_en_un_hilo_con_progreso(flow):
     seen = []
     t = flow.task_validate(notify=lambda: seen.append(1))
     t.start().join()
-    assert t.status == "done" or flow.report is not None
+    assert t.status == CO.DONE or flow.report is not None
     assert flow.report.ok and seen
 
 
@@ -221,6 +226,62 @@ def test_el_alta_pide_repo(flow, tmp_path):
     with pytest.raises(PB.PublishError, match="GitHub"):
         flow.prepare_alta(str(tmp_path / "alta"))
     assert not (tmp_path / "alta").exists() or not os.listdir(tmp_path / "alta")
+
+
+def validated(flow, tmp_path, monkeypatch):
+    """Deja el flujo como si ya hubiera validado: arma el paquete de verdad, pero salta la validación estricta (con el catálogo de prueba, que tiene un
+    brazo con puerto «muneca» y ninguna mano, la estricta falla por un motivo que no tiene que ver con el envío)."""
+    out = str(tmp_path / "p.zip")
+    res = X.export_package(flow.catalog(), out, **flow._export_args(out))
+    flow.report = types.SimpleNamespace(paquete=res.paquete, ok=True)
+    monkeypatch.setattr(PB.PublishFlow, "_need_valid", lambda self: None)
+
+
+def test_enviar_el_alta_abre_el_pr_con_gh(flow, tmp_path, monkeypatch):
+    validated(flow, tmp_path, monkeypatch)
+    gh = FakeGh()
+    url = flow.send_alta("idx/indice", run=gh, which=lambda n: "/usr/bin/gh")
+    assert url == "https://github.com/idx/indice/pull/7"
+    cmds = [c for c, _ in gh.calls]
+    assert cmds[0][:4] == ["gh", "repo", "fork", "idx/indice"] and ["git", "checkout", "-b", "alta/owner-brazo-de-prueba-1.0.0"] in cmds
+    assert cmds[-1][:3] == ["gh", "pr", "create"] and "Alta: owner@brazo-de-prueba 1.0.0" in cmds[-1]
+    assert not any(n.startswith("afm-alta-gui-") for n in os.listdir(tempfile.gettempdir()))      # no deja la carpeta del alta en el disco
+
+
+def test_enviar_el_alta_copia_la_carpeta_al_indice(flow, tmp_path, monkeypatch):
+    validated(flow, tmp_path, monkeypatch)
+    copiado = {}
+    from afm import alta as AL
+
+    def run(cmd, cwd=None, **kw):
+        if cmd[:2] == ["git", "add"]:
+            copiado.update({n: True for n in os.listdir(os.path.join(cwd, "paquetes", "owner@brazo-de-prueba"))})
+        return FakeGh()(cmd, cwd=cwd, **kw)
+    flow.send_alta("idx/indice", run=run, which=lambda n: "gh")
+    assert set(copiado) >= {"meta.json", "descripcion.md"}
+
+
+def test_enviar_el_alta_errores_en_espanol(flow, tmp_path, monkeypatch):
+    with pytest.raises(PB.PublishError):                                     # sin validar no se manda nada
+        flow.send_alta("idx/indice", run=FakeGh(), which=lambda n: "gh")
+    validated(flow, tmp_path, monkeypatch)
+    with pytest.raises(PB.PublishError, match="owner/repo"):
+        flow.send_alta("no es un repo", run=FakeGh(), which=lambda n: "gh")
+    with pytest.raises(PB.PublishError, match="gh"):
+        flow.send_alta("idx/indice", run=FakeGh(), which=lambda n: None)
+    with pytest.raises(PB.PublishError, match="HTTP 404"):
+        flow.send_alta("idx/indice", run=FakeGh(fail_on=["gh", "repo", "fork"]), which=lambda n: "gh")
+    flow.form.github = flow.report.paquete.github = ""
+    with pytest.raises(PB.PublishError, match="GitHub"):
+        flow.send_alta("idx/indice", run=FakeGh(), which=lambda n: "gh")
+
+
+def test_enviar_el_alta_en_un_hilo(flow, tmp_path, monkeypatch):
+    validated(flow, tmp_path, monkeypatch)
+    t = flow.task_send_alta("idx/indice", run=FakeGh(), which=lambda n: "gh").start()
+    assert t.join(30) and t.status == CO.DONE and t.result.endswith("/pull/7")
+    t = flow.task_send_alta("idx/indice", run=FakeGh(), which=lambda n: None).start()
+    assert t.join(30) and t.status == CO.FAILED and "gh" in t.error_text
 
 
 def test_publicar_una_receta_con_sus_piezas(cat, tmp_path):

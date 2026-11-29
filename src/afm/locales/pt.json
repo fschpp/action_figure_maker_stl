@@ -2854,7 +2854,9 @@
   "alta_pide_github": "Para pedir a inclusão é preciso o repositório do GitHub (usuário/repositório): é o que permite ao índice acompanhar suas versões novas.",
   "alta_paso1": "1. Envie a pasta %{folder} como Pull Request ao repositório do índice (ou use o assistente web).",
   "alta_paso2": "2. A inclusão é pedida uma única vez: as versões novas o índice pega sozinho.",
-  "alta_paso3": "3. Antes, publique a versão %{version} como Release no seu repositório: o índice instala o que estiver lá."
+  "alta_paso3": "3. Antes, publique a versão %{version} como Release no seu repositório: o índice instala o que estiver lá.",
+  "enviar_sin_gh": "`gh` (GitHub CLI) não está instalado: prepare a inclusão e abra o Pull Request manualmente.",
+  "enviando": "Enviando a inclusão ao índice…"
  },
  "publish_window": {
   "titulo": "Publicar um pacote",
@@ -2922,7 +2924,16 @@
   "portada_sin": "(sem capa)",
   "portada_elegir": "Escolher…",
   "portada_elegir_titulo": "Escolher a capa",
-  "portada_filtro": "Imagens PNG ou JPG"
+  "portada_filtro": "Imagens PNG ou JPG",
+  "indice_repo": "Índice onde pedir a inclusão (usuário/repositório)",
+  "enviar_pr": "Enviar ao índice com gh…",
+  "enviar_pr_tip": "Faz um fork do índice na sua conta, adiciona paquetes/<Autor>@<id>/ e abre o Pull Request (igual a «afm catalogo paquete enviar --indice»)",
+  "enviar_sin_gh": "Para enviar a inclusão daqui é preciso ter o `gh` (GitHub CLI) instalado e com sessão iniciada (gh auth login). Sem isso, use «Preparar a inclusão no índice…» e abra o Pull Request manualmente.",
+  "enviar_confirmar_titulo": "Enviar a inclusão ao índice?",
+  "enviar_confirmar": "Vou fazer um fork de %{repo} na sua conta do GitHub e abrir um Pull Request com esta inclusão. Antes publique a versão como Release no seu repositório: o índice instala o que estiver lá.",
+  "enviar_hecho": "Pull Request aberto: %{url}",
+  "enviar_hecho_sin_url": "Pull Request aberto (o gh não devolveu a URL: veja seus Pull Requests no GitHub).",
+  "enviar_fallo": "Não foi possível enviar a inclusão: %{error}"
  },
  "import_zip": {
   "no_es_archivo": "“%{ruta}” não é um arquivo.",

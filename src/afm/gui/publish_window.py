@@ -244,6 +244,17 @@ class PublishWindow(Gtk.Window):
         self.btn_alta.connect("clicked", self._on_prepare_alta)
         for b in (self.btn_zip, self.btn_repo, self.btn_alta):
             self.out_row.append(b)
+        # Enviar al índice con `gh` (lo mismo que `afm catalogo paquete enviar --indice`): bifurca el índice y abre el Pull Request, con confirmación.
+        self.out_row.append(_label(tr("publish_window.indice_repo"), css=("heading",), selectable=False))
+        pr_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        self.e_indice = Gtk.Entry(text=PB.DEFAULT_INDEX_REPO, hexpand=True, placeholder_text="owner/repo")
+        self.btn_pr = Gtk.Button(label=tr("publish_window.enviar_pr"), tooltip_text=tr("publish_window.enviar_pr_tip"))
+        self.btn_pr.connect("clicked", self._on_send_pr)
+        pr_row.append(self.e_indice)
+        pr_row.append(self.btn_pr)
+        self.out_row.append(pr_row)
+        self.lbl_gh = _label(tr("publish_window.enviar_sin_gh"), css=("dim-label",))
+        self.out_row.append(self.lbl_gh)
         box.append(self.out_row)
         self.out_msg = _label("", css=("success",))
         box.append(self.out_msg)
@@ -361,6 +372,9 @@ class PublishWindow(Gtk.Window):
             self.review_box.append(_label(tr("publish_window.listo"), css=("success",)))
             self.review_box.append(_label(tr("publish_window.no_verificado"), css=("dim-label",)))
         self.out_row.set_visible(rep.ok)
+        has_gh = self.flow.gh_available()
+        self.btn_pr.set_sensitive(has_gh)
+        self.lbl_gh.set_visible(not has_gh)
 
     @staticmethod
     def _issue_text(i: PB.Issue) -> str:
@@ -412,6 +426,43 @@ class PublishWindow(Gtk.Window):
             target, steps = self.flow.prepare_alta(path)
             return tr("publish_window.alta_lista", ruta=target) + "\n" + "\n".join(steps)
         self._pick(tr("publish_window.preparar_alta"), make, folder=True)
+
+    def _on_send_pr(self, *_) -> None:
+        """«Enviar al índice con gh…»: valida el `owner/repo`, **pide confirmación** (se va a tocar GitHub) y recién entonces corre el envío en un hilo."""
+        try:
+            repo = self.flow.check_index_repo(self.e_indice.get_text())
+        except PB.PublishError as exc:
+            self._show_out(str(exc), error=True)
+            return
+        dlg = Gtk.AlertDialog(message=tr("publish_window.enviar_confirmar_titulo"), detail=tr("publish_window.enviar_confirmar", repo=repo),
+                              buttons=[tr("common.cancelar"), tr("publish_window.enviar_pr")], cancel_button=0, default_button=0)
+
+        def answered(d, res):
+            try:
+                choice = d.choose_finish(res)
+            except GLib.Error:
+                return                                            # cerrado sin elegir
+            if choice == 1:
+                self._send_pr(repo)
+
+        dlg.choose(self, None, answered)
+
+    def _send_pr(self, repo: str) -> None:
+        self._show_out("")
+        self.btn_pr.set_sensitive(False)
+        self._start(self.flow.task_send_alta(repo, notify=self._notify), self._after_send_pr)
+
+    def _after_send_pr(self, t: CO.Task) -> None:
+        self.btn_pr.set_sensitive(self.flow.gh_available())
+        if t.status == CO.FAILED:
+            self._show_out(tr("publish_window.enviar_fallo", error=t.error_text), error=True)
+        elif t.status == CO.DONE:
+            url = t.result or ""
+            self._show_out(tr("publish_window.enviar_hecho", url=url) if url else tr("publish_window.enviar_hecho_sin_url"))
+
+    def _show_out(self, text: str, *, error: bool = False) -> None:
+        (self.out_msg.add_css_class if error else self.out_msg.remove_css_class)("error")
+        self.out_msg.set_text(text)
 
     # ------------------------------------------------------------------------------------------------------------------ cierre
     def _on_close(self, *_) -> bool:

@@ -2854,7 +2854,9 @@
   "alta_pide_github": "To request the listing you need the GitHub repository (user/repository): it lets the index follow your new versions.",
   "alta_paso1": "1. Send the folder %{folder} as a Pull Request to the index repository (or use the web helper).",
   "alta_paso2": "2. The listing is requested once: the index picks up new versions by itself.",
-  "alta_paso3": "3. First, publish version %{version} as a Release in your repository: the index installs whatever is there."
+  "alta_paso3": "3. First, publish version %{version} as a Release in your repository: the index installs whatever is there.",
+  "enviar_sin_gh": "`gh` (GitHub CLI) is not installed: prepare the listing and open the Pull Request by hand.",
+  "enviando": "Sending the listing to the index…"
  },
  "publish_window": {
   "titulo": "Publish a package",
@@ -2922,7 +2924,16 @@
   "portada_sin": "(no cover)",
   "portada_elegir": "Choose…",
   "portada_elegir_titulo": "Choose the cover",
-  "portada_filtro": "PNG or JPG images"
+  "portada_filtro": "PNG or JPG images",
+  "indice_repo": "Index to request the listing in (user/repository)",
+  "enviar_pr": "Send to the index with gh…",
+  "enviar_pr_tip": "Forks the index into your account, adds paquetes/<Author>@<id>/ and opens the Pull Request (same as \"afm catalogo paquete enviar --indice\")",
+  "enviar_sin_gh": "Sending the listing from here needs `gh` (GitHub CLI) installed and signed in (gh auth login). Without it, use \"Prepare the index listing…\" and open the Pull Request by hand.",
+  "enviar_confirmar_titulo": "Send the listing to the index?",
+  "enviar_confirmar": "I will fork %{repo} into your GitHub account and open a Pull Request with this listing. First publish the version as a Release in your repository: the index installs what is there.",
+  "enviar_hecho": "Pull Request opened: %{url}",
+  "enviar_hecho_sin_url": "Pull Request opened (gh did not return the URL: check your Pull Requests on GitHub).",
+  "enviar_fallo": "Could not send the listing: %{error}"
  },
  "import_zip": {
   "no_es_archivo": "“%{ruta}” is not a file.",

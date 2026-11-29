@@ -11,20 +11,24 @@ La ventana (`publish_window`) solo dibuja lo que sale de acá, así que todo el 
     flow.export_zip(destino)                          # el .zip (solo si la validación no tiene errores)
     flow.prepare_repo(carpeta, "owner/repo")          # la carpeta del repo de GitHub con el workflow que publica el Release
     flow.prepare_alta(carpeta)                        # `<Autor>@<id>/` con `meta.json` y `descripcion.md` para pedir el alta en el índice
+    flow.task_send_alta("owner/indice").start().join() # lo mismo + bifurcar el índice y abrir el Pull Request con `gh` (como `afm catalogo paquete enviar --indice`)
 
 Nada de esto escribe en el catálogo: el paquete se arma en una carpeta temporal y recién se copia adonde la persona elige. Quien decide qué contenido
 subir y con qué licencia es la persona: la app explica cada licencia y cada origen, pero **no los verifica** (plan §5.8).
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
+import subprocess
 import tempfile
 import unicodedata
 import zipfile
 from dataclasses import dataclass, field
 
+from .. import alta as AL
 from .. import autor as A
 from .. import exportar as X
 from .. import indice as IX
@@ -37,6 +41,7 @@ from . import catalog_online as CO
 
 INICIO, VALIDANDO, VALIDADO, FALLO = "inicio", "validando", "validado", "fallo"
 TIPOS = ("piezas", "heroe")                       # lo que se arma desde un catálogo abierto (la línea completa se marca aparte; las colecciones son D34)
+DEFAULT_INDEX_REPO = "fschpp/afm-catalog-index"     # el índice que se propone en «Enviar al índice…» (la persona puede cambiarlo)
 _ID_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 _VERSION_RE = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?$")
 
@@ -411,5 +416,44 @@ class PublishFlow:
                 shutil.copyfile(self.form.portada, os.path.join(target, "portada" + (".jpg" if ext == ".jpeg" else ext)))
         return target, [tr("publish.alta_paso1", folder=folder), tr("publish.alta_paso2"), tr("publish.alta_paso3", version=pkg.version)]
 
+    # ---- alta con Pull Request (lo mismo que `afm catalogo paquete enviar --indice`)
+    @staticmethod
+    def gh_available(which=shutil.which) -> bool:
+        return AL.gh_available(which)
 
-__all__ = ["PublishFlow", "PublishError", "Form", "Problem", "Issue", "Report", "license_help", "origin_help", "suggest_id", "parse_authors", "TIPOS"]
+    @staticmethod
+    def check_index_repo(index_repo: str) -> str:
+        """`owner/repo` del índice o `PublishError` en español."""
+        try:
+            return AL.check_index_repo(index_repo)
+        except AL.AltaError as exc:
+            raise PublishError(str(exc)) from None
+
+    def send_alta(self, index_repo: str, *, autor: str = "", run=subprocess.run, which=shutil.which) -> str:
+        """Arma la carpeta del alta en un directorio temporal, bifurca el índice con `gh`, copia `paquetes/<Autor>@<id>/`, empuja una rama y abre el Pull
+        Request. Devuelve la URL (vacía si `gh` no la dio). **Toca GitHub**: la ventana pide confirmación antes. No escribe en el catálogo ni deja nada
+        en el disco (la carpeta del alta vive solo mientras corre). `run` y `which` se inyectan para probar sin red."""
+        self._need_valid()
+        repo = self.check_index_repo(index_repo)
+        if not AL.gh_available(which):
+            raise PublishError(tr("publish.enviar_sin_gh"))
+        with tempfile.TemporaryDirectory(prefix="afm-alta-gui-") as tmp:
+            target, _steps = self.prepare_alta(tmp, autor=autor)
+            with open(os.path.join(target, "meta.json"), encoding="utf-8") as f:
+                meta = json.load(f)
+            res = AL.AltaResult(folder=os.path.basename(target), path=target, archivos=sorted(os.listdir(target)), meta=meta)
+            try:
+                return AL.open_pr(res, repo, run=run, which=which)
+            except AL.AltaError as exc:
+                raise PublishError(str(exc)) from None
+
+    def task_send_alta(self, index_repo: str, *, autor: str = "", notify=None, run=subprocess.run, which=shutil.which) -> CO.Task:
+        """`send_alta` en un hilo. `task.result` es la URL del Pull Request. No se puede cancelar una vez que empezó a hablar con GitHub."""
+        def work(task: CO.Task):
+            task.progress(0, 0, tr("publish.enviando"))
+            task.lock_cancel()
+            return self.send_alta(index_repo, autor=autor, run=run, which=which)
+        return CO.Task(work, notify=notify, name="afm-enviar-alta")
+
+
+__all__ = ["PublishFlow", "PublishError", "DEFAULT_INDEX_REPO", "Form", "Problem", "Issue", "Report", "license_help", "origin_help", "suggest_id", "parse_authors", "TIPOS"]

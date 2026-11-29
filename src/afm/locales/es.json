@@ -2854,7 +2854,9 @@
   "alta_pide_github": "Para pedir el alta hace falta el repositorio de GitHub (usuario/repositorio): es lo que permite que el índice siga tus versiones nuevas.",
   "alta_paso1": "1. Mandá la carpeta %{folder} como Pull Request al repositorio del índice (o con el ayudante web de alta).",
   "alta_paso2": "2. Se pide el alta una sola vez: las versiones nuevas las toma el índice solas.",
-  "alta_paso3": "3. Antes, publicá la versión %{version} como Release en tu repositorio: el índice instala lo que haya ahí."
+  "alta_paso3": "3. Antes, publicá la versión %{version} como Release en tu repositorio: el índice instala lo que haya ahí.",
+  "enviar_sin_gh": "`gh` (GitHub CLI) no está instalado: preparar el alta y abrir el Pull Request a mano.",
+  "enviando": "Enviando el alta al índice…"
  },
  "publish_window": {
   "titulo": "Publicar un paquete",
@@ -2922,7 +2924,16 @@
   "portada_sin": "(sin portada)",
   "portada_elegir": "Elegir…",
   "portada_elegir_titulo": "Elegir la portada",
-  "portada_filtro": "Imágenes PNG o JPG"
+  "portada_filtro": "Imágenes PNG o JPG",
+  "indice_repo": "Índice donde pedir el alta (usuario/repositorio)",
+  "enviar_pr": "Enviar al índice con gh…",
+  "enviar_pr_tip": "Bifurca el índice en tu cuenta, agrega paquetes/<Autor>@<id>/ y abre el Pull Request (lo mismo que «afm catalogo paquete enviar --indice»)",
+  "enviar_sin_gh": "Para enviar el alta desde acá hace falta `gh` (GitHub CLI) instalado y con sesión iniciada (gh auth login). Sin eso, usá «Preparar el alta en el índice…» y abrí el Pull Request a mano.",
+  "enviar_confirmar_titulo": "¿Enviar el alta al índice?",
+  "enviar_confirmar": "Voy a bifurcar %{repo} en tu cuenta de GitHub y abrir un Pull Request con esta alta. Antes publicá la versión como Release en tu repositorio: el índice instala lo que haya ahí.",
+  "enviar_hecho": "Pull Request abierto: %{url}",
+  "enviar_hecho_sin_url": "Pull Request abierto (gh no devolvió la URL: mirá tus Pull Requests en GitHub).",
+  "enviar_fallo": "No se pudo enviar el alta: %{error}"
  },
  "import_zip": {
   "no_es_archivo": "«%{ruta}» no es un archivo.",
