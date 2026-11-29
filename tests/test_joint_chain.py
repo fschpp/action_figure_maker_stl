@@ -160,3 +160,13 @@ def test_order_chain_from_the_shoulder_pin_orders_a_vertical_arm():
     a, b = mk("biceps", 68.0, "x", "y"), mk("codo", 55.0, "y", "z")
     for given in ([a, b], [b, a]):
         assert [j.name for j in P._order_chain(given, {"limb": _Box(), "face": _Face()})] == ["biceps", "codo"]
+
+
+def test_order_along_rejects_a_direction_that_barely_follows_the_planes():
+    """Dirección casi perpendicular a la línea entre planos (80°): el orden saldría de una componente pequeña, no se adivina."""
+    mk = lambda n, z: JointSpec(name=n, limb="brazo", kind="elbow", plane=Plane.from_normal((18.0, 0, z), (0, 0, 1), "p"),
+                                axis_center=(18.0, 0, z + 3), prox_name=n + "p", dist_name=n + "d")
+    a, b = mk("a", 68.0), mk("b", 55.0)
+    with pytest.raises(ValueError, match="se adivinaría"):
+        order_along([a, b], (15.0, 0, 59.5), (5.5, 0, -1.0))
+    assert [j.name for j in order_along([a, b], (15.0, 0, 74.0), (5.5, 0, -15.0))] == ["a", "b"]    # alineada: ordena

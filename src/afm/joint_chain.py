@@ -12,6 +12,7 @@ Puro datos: sin `manifold3d`, sin mallas. Con una sola articulación por miembro
 """
 from __future__ import annotations
 
+import math
 from typing import Iterable, Sequence
 
 import numpy as np
@@ -35,6 +36,9 @@ def group_by_limb(joints: Iterable[JointSpec], limb_names: Iterable[str]) -> dic
     return out
 
 
+MIN_ALIGNMENT = 0.5      # |cos| mínimo entre la dirección del miembro y la línea que une dos planos consecutivos (≤ 60°)
+
+
 def order_along(joints: Sequence[JointSpec], root: Sequence[float], direction: Sequence[float]) -> list[JointSpec]:
     """Las articulaciones del torso a la punta: orden creciente de la distancia firmada del origen de su plano a
     `root` (el centro de la cara de contacto del miembro) medida sobre `direction` (de la cara hacia la punta).
@@ -49,6 +53,12 @@ def order_along(joints: Sequence[JointSpec], root: Sequence[float], direction: S
     for (a, ja), (b, jb) in zip(keyed, keyed[1:]):
         if b - a < 1e-6:
             raise ValueError(f"«{ja.name}» y «{jb.name}» cortan el miembro «{ja.limb}» en el mismo lugar")
+        v = np.asarray(jb.plane.origin, float) - np.asarray(ja.plane.origin, float)
+        nv = float(np.linalg.norm(v))
+        if nv > 1e-9 and abs(float(v @ d)) / nv < MIN_ALIGNMENT:
+            raise ValueError(f"«{ja.name}» y «{jb.name}» en el miembro «{ja.limb}»: la dirección de la cara al centro del miembro "
+                             f"forma {math.degrees(math.acos(min(1.0, abs(float(v @ d)) / nv))):.0f}° con la línea que une sus planos "
+                             f"(máximo {math.degrees(math.acos(MIN_ALIGNMENT)):.0f}°): el orden saldría de una componente pequeña y se adivinaría")
     return [j for _, j in keyed]
 
 

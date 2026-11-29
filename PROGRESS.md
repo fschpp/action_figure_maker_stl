@@ -1,3 +1,14 @@
+## Current Focus — Plugins de articulación, Fase 3 (corte 11): el orden de la cadena ya no se adivina (2026-11-29, sobre main e72a52f)
+**Objetivo.** Cerrar el riesgo del corte 10: el orden de una cadena dependía de una componente pequeña de la dirección cara→centro.
+**Hecho.** `joint_chain.order_along` exige que la dirección del miembro forme ≤ 60° (`MIN_ALIGNMENT = 0.5`) con la línea que une dos planos consecutivos; si no, error que dice el ángulo y que el orden «se adivinaría». Medí el muñeco: la pierna (cara en la cadera, 41 % del largo) está a ~12°, no era frágil; el brazo con la cara a media altura queda a 90° y ya fallaba por empate, ahora también falla si está cerca de él. Una articulación por miembro: sin cambios.
+**Pruebas.** `test_joint_chain.py` (+1; 11), `test_joint_swivel_chain`, `test_example_muneco_giro`, `test_joints` (44 en total), `test_color_joints`, `test_flat_print`, `test_joint_preview` (52): pasan.
+**No hecho.** Decidir si exigir `pin_center`/`auto` en cadenas (con este chequeo el error ya lo pide en la práctica); aristas de 4 caras giro + rodilla; bíceps + codo + muñeca con un brazo más grueso; ventana GTK; tobillo (cliente); dorados con STL reales; suite completa.
+
+### Todo List
+- [x] Done: chequeo de alineación en `order_along`
+- [ ] Todo: aristas de 4 caras giro + rodilla; `golden comparar` de Güemes antes de cerrar la Fase 3
+- [ ] Todo (cliente): A, B o A y después B para el pie; imprimir probetas H1 y H2
+
 ## Current Focus — Plugins de articulación, Fase 3 (corte 10): Güemes con giro en el bíceps y orden de cadena desde el hombro (2026-11-29, sobre main 540d3ff)
 **Objetivo.** Probar el criterio de la Fase 3 (varias articulaciones en un brazo) con un brazo real (Güemes), no con el del muñeco.
 **Hecho.** `examples/guemes_giro.py`: giro libre en el bíceps de Güemes (13 cm), `pin_center` en el hombro. Corre con el STL real: «OK», pared 1,20 mm, holgura 0,48 mm, recorrido 0 mm³. `tests/test_joint_chain.py` (+1: con la cara en el hombro la cadena sale ordenada en cualquier orden de entrada).
