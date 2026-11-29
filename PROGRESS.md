@@ -1,3 +1,16 @@
+## Current Focus — Plugins de articulación, Fase 3 (corte 9): diagnóstico de la cadena bíceps + codo y de las aristas del giro (2026-11-29, sobre main b940394)
+**Objetivo.** Probar el criterio de la Fase 3 (varias articulaciones en un brazo) y entender el aviso de aristas del corte 8.
+**Hecho.** `pipeline._order_chain`: el error de empate («en el mismo lugar») ahora explica que el orden se mide de la cara de contacto al centro del miembro, y qué hacer. `tests/test_joint_chain.py` (+1).
+**Hallazgos.**
+- Bíceps (giro) + codo en el brazo del `demo_project` **no se puede armar**: la cara de contacto está a un costado y a media altura (z≈59,5), así que la dirección cara→centro es horizontal y dos planos horizontales empatan. Probé ordenar por el eje largo como respaldo y lo descarté: con la cara a media altura el extremo «lejano» es ambiguo (16,5 mm de cada lado) y adivinar arma la cadena al revés (`swivel` «no toca el miembro»). Para probar bíceps + codo hace falta un brazo con la cara de contacto en el extremo (hombro arriba), p. ej. el de Güemes.
+- Aristas con 4 caras (`muslo_bajo`, giro + rodilla): 12 en x=10,56 mm, y≈22,6–23,5, z≈37,8–38,1 (pose sentada). El giro solo da 0, la rodilla sola 2, el sitio del giro aislado (`Swivel().test_site()`) 0: aparece al combinar, en la rodilla, no en el giro. Sin resolver.
+**No hecho.** Origen exacto de las aristas; bíceps + codo + muñeca con un brazo de cara en el extremo; ventana GTK; tobillo (cliente); dorados con STL reales; suite completa.
+
+### Todo List
+- [x] Done: diagnóstico del orden de cadena en el brazo del muñeco (mensaje de error claro)
+- [ ] Todo: bíceps + codo (+ muñeca) con el brazo de `examples/guemes.py`; aristas de 4 caras giro + rodilla
+- [ ] Todo (cliente): A, B o A y después B para el pie; imprimir probetas H1 y H2
+
 ## Current Focus — Plugins de articulación, Fase 3 (corte 8): ejemplo de `swivel` en `examples/` (2026-11-29, sobre main 538a183)
 **Objetivo.** Cerrar el pendiente «ejemplo en `examples/`» de la Fase 3 y re-correr lo que había quedado sin correr desde el corte 4.
 **Hecho.** `examples/muneco_giro.py` (sin STL: usa `afm.testfigure.make_doll`): giro libre en el muslo + rodilla en la misma pierna, tres piezas del torso a la punta; `python examples/muneco_giro.py out/muneco_giro` da «OK» (holgura giro 0,48 mm, recorrido 0 mm³). `tests/test_example_muneco_giro.py`.

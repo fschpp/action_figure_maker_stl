@@ -572,7 +572,12 @@ def _order_chain(chain: list[JointSpec], b: dict) -> list[JointSpec]:
         return list(chain)
     lo, hi = np.asarray(b["limb"].bounding_box(), float).reshape(2, 3)
     root = np.asarray(b["face"].center, float)
-    return order_along(chain, root, (lo + hi) / 2 - root)
+    try:
+        return order_along(chain, root, (lo + hi) / 2 - root)
+    except ValueError as e:
+        raise ValueError(f"{e}. El orden se mide desde el centro de la cara de contacto hacia el centro del miembro; si la cara "
+                         f"queda a un costado del miembro (no en un extremo), esa dirección no sigue el miembro y no alcanza "
+                         f"para ordenar: cortar el miembro desde su extremo, o poner los planos a distancias distintas de la cara") from e
 
 
 def _chain_pieces(pieces: list, jbs: list, flexes: list) -> list:

@@ -122,3 +122,23 @@ def test_color_seeds_of_a_chained_piece_carry_every_previous_joint(chain_build):
     seeds = seeds_for_piece("pie_izq", res, p)
     assert seeds and all(len(sd) == 3 for sd in seeds)
     assert all(len(sd) == 2 for sd in seeds_for_piece("pantorrilla_izq", res, p))
+
+
+def test_order_chain_tie_error_explains_the_limb_direction():
+    """Brazo del muñeco: la cara de contacto está a un costado, a media altura; dos planos horizontales no se ordenan."""
+    import numpy as np
+    from afm import pipeline as P
+    from afm.joints import JointSpec
+    from afm.planes import Plane
+
+    class _Box:
+        def bounding_box(self):
+            return (15.0, -4.0, 43.0, 26.0, 4.0, 76.0)
+
+    class _Face:
+        center = (15.0, 0.0, 59.5)
+
+    mk = lambda n, z, pn, dn: JointSpec(name=n, limb="brazo", kind="elbow", plane=Plane.from_normal((18.0, 0, z), (0, 0, 1), "p"),
+                                        axis_center=(18.0, 0, z + 3), prox_name=pn, dist_name=dn)
+    with pytest.raises(ValueError, match="no sigue el miembro"):
+        P._order_chain([mk("a", 68.0, "x", "y"), mk("b", 51.0, "y", "z")], {"limb": _Box(), "face": _Face()})
