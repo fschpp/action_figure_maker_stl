@@ -1217,7 +1217,10 @@
   "bambu_color_desconocido": "%{hex} no es uno de los colores de la figura armada.",
   "bambu_al_menos_un_color": "Tiene que quedar al menos un color.",
   "pie": "Pie",
-  "el_pie_se_acopla_a_la": "El pie se acopla a la pierna: elegí también una pierna."
+  "el_pie_se_acopla_a_la": "El pie se acopla a la pierna: elegí también una pierna.",
+  "el_giro_del_pie_no_puede_ser": "el giro del pie no puede ser menor que −360° (hacia arriba no hay tope)",
+  "union_del_pie_union_hay": "unión del pie «%{union}» (hay %{join})",
+  "el_solape_del_pie_va_de": "el solape del pie va de 0 a 5 mm"
  },
  "figure_window": {
   "sin_soportes_altura_del_corte": "Altura del corte sobre la cola (mm)",
@@ -1434,7 +1437,13 @@
   "faltan_piezas": "Faltan %{n} pieza(s) de la receta",
   "cerrar": "Cerrar",
   "buscar_en_explorar": "Buscar en Explorar",
-  "faltan_piezas_sin_indice": "Abrí «Explorar catálogos en línea…» para actualizar los índices y buscarlas ahí."
+  "faltan_piezas_sin_indice": "Abrí «Explorar catálogos en línea…» para actualizar los índices y buscarlas ahí.",
+  "pie_giro_y_articulacion": "Pie: giro y articulación",
+  "giro_del_pie": "Giro del pie (°)",
+  "gira_el_pie_alrededor_del_tobillo": "Gira el pie alrededor del tobillo. 0 = como lo guarda el catálogo.",
+  "pie_articulado": "Pie articulado (pieza aparte, gira libre dentro de la pierna)",
+  "sin_marcar_la_base_del_pie": "Sin marcar, la base del pie se hunde en la pierna y queda soldada (solape). Marcado, el pie sale como otra pieza con un pasador que entra en la pierna y gira libre.",
+  "cuanto_se_hunde_la_base_del_pie": "Cuánto se hunde la base del pie en la pierna (solo con el pie soldado, sin «Pie articulado»)."
  },
  "hero_wizard": {
   "el_heroe": "El héroe",

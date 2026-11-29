@@ -52,8 +52,11 @@ def test_foot_adjustments_go_to_the_recipe_and_come_back(root):
     assert b.hand["union"] == "solape"                                   # la mano no se toca
     r = b.recipe()
     assert r.ajustes["pie"] == {"yaw": 15.0, "union": "giro"} and r.problems() == []
-    with pytest.raises(ValueError, match="unión"):
+    with pytest.raises(ValueError, match="unión del pie"):
         b.set_foot(union="pegada")
+    with pytest.raises(ValueError, match="solape del pie"):
+        b.set_foot(solape=9.0)
+    assert b.foot == {"yaw": 15.0, "union": "giro", "solape": b.foot["solape"]}       # un valor malo no cambia nada
     b2 = FB.FigureBuilder(root, "otra")
     assert b2.load_recipe(b.save_recipe()) == []
     assert b2.foot["union"] == "giro" and b2.foot["yaw"] == 15.0 and b2.choices["pie"] == "pie-muneco-01@1"

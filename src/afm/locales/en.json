@@ -1217,7 +1217,10 @@
   "bambu_color_desconocido": "%{hex} is not one of the colors of the built figure.",
   "bambu_al_menos_un_color": "At least one color must remain.",
   "pie": "Foot",
-  "el_pie_se_acopla_a_la": "The foot attaches to the leg: pick a leg too."
+  "el_pie_se_acopla_a_la": "The foot attaches to the leg: pick a leg too.",
+  "el_giro_del_pie_no_puede_ser": "the foot rotation cannot be less than −360° (there is no upper limit)",
+  "union_del_pie_union_hay": "foot joint “%{union}” (there are %{join})",
+  "el_solape_del_pie_va_de": "the foot overlap goes from 0 to 5 mm"
  },
  "figure_window": {
   "sin_soportes_altura_del_corte": "Cut height above the tail (mm)",
@@ -1434,7 +1437,13 @@
   "faltan_piezas": "%{n} piece(s) from the recipe are missing",
   "cerrar": "Close",
   "buscar_en_explorar": "Search in Explore",
-  "faltan_piezas_sin_indice": "Open “Explore online catalogs…” to refresh the indexes and look for them there."
+  "faltan_piezas_sin_indice": "Open “Explore online catalogs…” to refresh the indexes and look for them there.",
+  "pie_giro_y_articulacion": "Foot: rotation and joint",
+  "giro_del_pie": "Foot rotation (°)",
+  "gira_el_pie_alrededor_del_tobillo": "Turns the foot around the ankle. 0 = as the catalog stores it.",
+  "pie_articulado": "Articulated foot (separate part, turns freely inside the leg)",
+  "sin_marcar_la_base_del_pie": "Unchecked, the foot's base sinks into the leg and is welded (overlap). Checked, the foot comes out as a separate part with a pin that goes into the leg and turns freely.",
+  "cuanto_se_hunde_la_base_del_pie": "How much the foot's base sinks into the leg (only with the welded foot, without “Articulated foot”)."
  },
  "hero_wizard": {
   "el_heroe": "The hero",

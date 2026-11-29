@@ -285,11 +285,18 @@ class FigureBuilder:
 
     def set_foot(self, yaw: float | None = None, union: str | None = None, solape: float | None = None) -> None:
         """Lo mismo que `set_hand` para el pie (giro extra alrededor del tobillo, unión «solape» o «giro», solape en mm)."""
-        keep, self.hand = self.hand, self.foot
-        try:
-            self.set_hand(yaw, union, solape)
-        finally:
-            self.hand, self.foot = keep, self.hand
+        if yaw is not None:
+            if float(yaw) < -360.0:
+                raise ValueError(tr("figure_builder.el_giro_del_pie_no_puede_ser"))
+            self.foot["yaw"] = float(yaw)
+        if union is not None:
+            if union not in HAND_JOINS:
+                raise ValueError(tr("figure_builder.union_del_pie_union_hay", union=union, join=', '.join(HAND_JOINS)))
+            self.foot["union"] = union
+        if solape is not None:
+            if not 0.0 <= float(solape) <= 5.0:
+                raise ValueError(tr("figure_builder.el_solape_del_pie_va_de"))
+            self.foot["solape"] = float(solape)
 
     def set_scale(self, place: str, factor) -> None:
         """Escala de la pieza de un lugar: un número (uniforme) o (sx, sy, sz) en X lateral, Y adelante-atrás, Z alto.

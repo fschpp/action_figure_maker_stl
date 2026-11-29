@@ -146,6 +146,7 @@ class FigureBuilderWindow(Gtk.Window):
         self.lbl_points.add_css_class("dim-label")
         box.append(self.lbl_points)
         box.append(self._build_hand_section())
+        box.append(self._build_foot_section())
         box.append(self._build_scale_section())
         box.append(self._build_accessory_section())
         box.append(self._build_mount_section())
@@ -208,6 +209,35 @@ class FigureBuilderWindow(Gtk.Window):
         self.sp_overlap.connect("value-changed", self._on_hand)
         row.append(self.sp_overlap)
         self.row_overlap = row
+        box.append(row)
+        exp.set_child(box)
+        return exp
+
+    def _build_foot_section(self) -> Gtk.Widget:
+        """Los mismos controles que la mano, para el pie de catálogo (lugar «pie»): giro, «Pie articulado» y solape."""
+        exp = Gtk.Expander(label=tr("figure_window.pie_giro_y_articulacion"))
+        self.exp_foot = exp
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_top=6)
+        row = Gtk.Box(spacing=6)
+        row.append(Gtk.Label(label=tr("figure_window.giro_del_pie"), xalign=0, hexpand=True))
+        self.sp_yaw_foot = Gtk.SpinButton.new_with_range(-180.0, YAW_MAX, 1.0)
+        self.sp_yaw_foot.set_digits(0)
+        self.sp_yaw_foot.set_tooltip_text(tr("figure_window.gira_el_pie_alrededor_del_tobillo"))
+        self.sp_yaw_foot.connect("value-changed", self._on_foot)
+        row.append(self.sp_yaw_foot)
+        box.append(row)
+        self.chk_swivel_foot = Gtk.CheckButton(label=tr("figure_window.pie_articulado"))
+        self.chk_swivel_foot.set_tooltip_text(tr("figure_window.sin_marcar_la_base_del_pie"))
+        self.chk_swivel_foot.connect("toggled", self._on_foot)
+        box.append(self.chk_swivel_foot)
+        row = Gtk.Box(spacing=6)
+        row.append(Gtk.Label(label=tr("figure_window.solape_mm"), xalign=0, hexpand=True))
+        self.sp_overlap_foot = Gtk.SpinButton.new_with_range(0.0, 5.0, 0.1)
+        self.sp_overlap_foot.set_digits(1)
+        self.sp_overlap_foot.set_tooltip_text(tr("figure_window.cuanto_se_hunde_la_base_del_pie"))
+        self.sp_overlap_foot.connect("value-changed", self._on_foot)
+        row.append(self.sp_overlap_foot)
+        self.row_overlap_foot = row
         box.append(row)
         exp.set_child(box)
         return exp
@@ -1292,6 +1322,10 @@ class FigureBuilderWindow(Gtk.Window):
             self.sp_yaw.set_value(yaw)
             self.chk_swivel.set_active(b.hand["union"] == "giro")
             self.sp_overlap.set_value(b.hand["solape"])
+            fyaw = (b.foot["yaw"] + 180.0) % 360.0 - 180.0 if b.foot["yaw"] < -180.0 else b.foot["yaw"]
+            self.sp_yaw_foot.set_value(fyaw)
+            self.chk_swivel_foot.set_active(b.foot["union"] == "giro")
+            self.sp_overlap_foot.set_value(b.foot["solape"])
             for place in SCALE_PLACES:
                 k = b.scale_of(place)
                 for sp, v in zip(self._scale_sp[place], k):
@@ -1313,6 +1347,8 @@ class FigureBuilderWindow(Gtk.Window):
             self.chk_cut.set_sensitive(b.flat and not self._busy)
         self.exp_hand.set_sensitive(has_hand)
         self.row_overlap.set_sensitive(b.hand["union"] == "solape")
+        self.exp_foot.set_sensitive(bool(b.choices.get("pie")) and not self._busy)
+        self.row_overlap_foot.set_sensitive(b.foot["union"] == "solape")
         for place in SCALE_PLACES:
             self._scale_row[place].set_sensitive(bool(b.choices.get(place)) and not self._busy)
 
@@ -1325,6 +1361,17 @@ class FigureBuilderWindow(Gtk.Window):
         except ValueError as exc:
             self.lbl_result.set_text(str(exc))
         self.row_overlap.set_sensitive(self.builder.hand["union"] == "solape")
+        self._refresh_group()
+
+    def _on_foot(self, *_args) -> None:
+        if self._updating:
+            return
+        try:
+            self.builder.set_foot(yaw=self.sp_yaw_foot.get_value(), union="giro" if self.chk_swivel_foot.get_active() else "solape",
+                                  solape=self.sp_overlap_foot.get_value())
+        except ValueError as exc:
+            self.lbl_result.set_text(str(exc))
+        self.row_overlap_foot.set_sensitive(self.builder.foot["union"] == "solape")
         self._refresh_group()
 
     def _on_scale(self, sp: Gtk.SpinButton, place: str, axis: str) -> None:

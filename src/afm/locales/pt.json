@@ -1217,7 +1217,10 @@
   "bambu_color_desconocido": "%{hex} não é uma das cores da figura montada.",
   "bambu_al_menos_un_color": "Pelo menos uma cor deve permanecer.",
   "pie": "Pé",
-  "el_pie_se_acopla_a_la": "O pé se acopla à perna: escolha também uma perna."
+  "el_pie_se_acopla_a_la": "O pé se acopla à perna: escolha também uma perna.",
+  "el_giro_del_pie_no_puede_ser": "o giro do pé não pode ser menor que −360° (para cima não há limite)",
+  "union_del_pie_union_hay": "união do pé “%{union}” (há %{join})",
+  "el_solape_del_pie_va_de": "a sobreposição do pé vai de 0 a 5 mm"
  },
  "figure_window": {
   "sin_soportes_altura_del_corte": "Altura do corte sobre a cauda (mm)",
@@ -1434,7 +1437,13 @@
   "faltan_piezas": "Faltam %{n} peça(s) da receita",
   "cerrar": "Fechar",
   "buscar_en_explorar": "Buscar no Explorar",
-  "faltan_piezas_sin_indice": "Abra «Explorar catálogos online…» para atualizar os índices e procurá-las lá."
+  "faltan_piezas_sin_indice": "Abra «Explorar catálogos online…» para atualizar os índices e procurá-las lá.",
+  "pie_giro_y_articulacion": "Pé: giro e articulação",
+  "giro_del_pie": "Giro do pé (°)",
+  "gira_el_pie_alrededor_del_tobillo": "Gira o pé em torno do tornozelo. 0 = como o catálogo o guarda.",
+  "pie_articulado": "Pé articulado (peça separada, gira livre dentro da perna)",
+  "sin_marcar_la_base_del_pie": "Desmarcado, a base do pé afunda na perna e fica soldada (sobreposição). Marcado, o pé sai como outra peça com um pino que entra na perna e gira livre.",
+  "cuanto_se_hunde_la_base_del_pie": "Quanto a base do pé afunda na perna (só com o pé soldado, sem “Pé articulado”)."
  },
  "hero_wizard": {
   "el_heroe": "O herói",
