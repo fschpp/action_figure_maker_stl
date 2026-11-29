@@ -90,7 +90,7 @@ class Swivel:
         native = JointBuild(proximal=prox, distal=dist, center=c, axis=n, sign=1, flex=(0.0, 0.0), angles=[0.0], shoulder_h=0.0,
                             radius=float(spec.head_d) / 2, warnings=warnings)
         return JointResult(pieces={"prox": prox, "dist": dist}, cutters={"parent": [], "host": []}, motion=motion,
-                           report={"collar_mm": collar, "avisos": list(warnings)}, warnings=warnings, native=native)
+                           report={"collar_mm": collar, "head_mid_mm": float(spec.shaft_len) - 0.3 + float(spec.head_h) / 2, "avisos": list(warnings)}, warnings=warnings, native=native)
 
     def test_site(self):
         """Antebrazo de ejemplo: cilindro Ø12 de 40 mm de largo, partido a 20 mm de la cara de contacto (arriba)."""

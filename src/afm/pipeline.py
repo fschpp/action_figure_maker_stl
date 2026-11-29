@@ -1479,9 +1479,10 @@ def joint_wall_mm(jb: JointBuild, hinge, rays: int = 16) -> float | None:
 SWIVEL_SPIN_STEP_DEG = 30.0
 
 
-def _validate_swivel(jb: JointBuild, jname: str, p: Params, out: dict) -> dict:
+def _validate_swivel(jb: JointBuild, jname: str, p: Params, out: dict, giro: dict | None = None) -> dict:
     """Giro (`swivel`): gira libre 360° (cada `SWIVEL_SPIN_STEP_DEG`°, sin tocar la proximal), la luz mínima es la holgura y la pieza distal
-    es cautiva (desplazarla `RETENTION_MM` sobre el eje, o de lado, choca con la proximal)."""
+    es cautiva (desplazarla `RETENTION_MM` sobre el eje, o de lado, choca con la proximal) y la pared del proximal alrededor de la cámara de la
+    cabeza (`swivel_wall_mm`) no baja de 2 líneas de boquilla (problema) ni de `min_wall` (aviso)."""
     rec: dict = {}
     worst = max(float((S.rotate_about_axis(jb.distal, jb.center, jb.axis, float(a)) ^ jb.proximal).volume())
                 for a in np.arange(0.0, 360.0, SWIVEL_SPIN_STEP_DEG))
@@ -1505,8 +1506,38 @@ def _validate_swivel(jb: JointBuild, jname: str, p: Params, out: dict) -> dict:
     rec["retencion_libre"] = free
     if free:
         out["problems"].append(f"{jname}: la pieza distal sale sin chocar al desplazarla {RETENTION_MM:g} mm hacia {', '.join(free)}")
+    wall = swivel_wall_mm(jb, float((giro or {}).get("head_mid_mm", 3.0)))
+    rec["pared_mm"] = None if wall is None else round(wall, 3)
+    if wall is not None and wall < 2 * p.nozzle:
+        out["problems"].append(f"{jname}: pared del cuerpo proximal alrededor de la cabeza del pasador de {wall:.2f} mm "
+                               f"< 2 líneas de boquilla ({2 * p.nozzle:g} mm): no se imprime")
+    elif wall is not None and wall < p.min_wall:
+        out["avisos"].append(f"{jname}: pared del cuerpo proximal alrededor de la cabeza del pasador de {wall:.2f} mm "
+                             f"< {p.min_wall:g} mm (alejar el corte del borde, achicar la cabeza o usar un miembro más grueso)")
     out["avisos"].extend(jb.warnings)
     return rec
+
+
+def swivel_wall_mm(jb: JointBuild, head_mid: float, rays: int = 16) -> float | None:
+    """Pared mínima del cuerpo proximal alrededor de la cámara de la cabeza de un giro: desde el eje, a `head_mid` mm del centro sobre la normal
+    (a media altura de la cabeza), rayos radiales (pared lateral) y uno axial hacia el lado proximal (pared detrás de la cabeza). El espesor es la
+    distancia entre el 1.er cruce (cara de la cámara) y el 2.º (superficie exterior); un rayo con un solo cruce (la cámara sale al exterior) no cuenta."""
+    tris = np.asarray(S.to_trimesh(jb.proximal).triangles, float)
+    ax = np.asarray(jb.axis, float)
+    u = np.cross(ax, (0.0, 0.0, 1.0))
+    if np.linalg.norm(u) < 1e-6:
+        u = np.cross(ax, (0.0, 1.0, 0.0))
+    u /= np.linalg.norm(u)
+    v = np.cross(ax, u)
+    origin = np.asarray(jb.center, float) + ax * head_mid
+    best = None
+    for d in [ax] + [np.cos(t) * u + np.sin(t) * v for t in np.linspace(0, 2 * np.pi, rays, endpoint=False)]:
+        t = _ray_hits(tris, origin, d)
+        if len(t) >= 2:
+            t = t[np.concatenate(([True], np.diff(t) > 0.01))]
+        if len(t) >= 2:
+            best = float(t[1] - t[0]) if best is None else min(best, float(t[1] - t[0]))
+    return best
 
 
 def _validate_joints(res: BuildResult, p: Params, joints, out: dict, step: float) -> dict:
@@ -1516,7 +1547,7 @@ def _validate_joints(res: BuildResult, p: Params, joints, out: dict, step: float
     by_name = {j.name: j for j in (joints or [])}
     for jname, jb in res.joints.items():
         if res.report.get("joints", {}).get(jname, {}).get("tipo") == "swivel":
-            info[jname] = _validate_swivel(jb, jname, p, out)
+            info[jname] = _validate_swivel(jb, jname, p, out, res.report["joints"][jname].get("giro", {}))
             continue
         j = by_name.get(jname)
         hinge = hinge_for(j, p) if j is not None else p.hinge_pin

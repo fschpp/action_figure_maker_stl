@@ -1,3 +1,14 @@
+## Current Focus — Plugins de articulación, Fase 3 (corte 6): pared del proximal en la validación del giro (2026-11-29, sobre main 544f7fc)
+**Objetivo.** Cumplir el criterio de la Fase 2 «pared ≥ `min_wall`» para `swivel` dentro de `pipeline.validate`.
+**Hecho.** `swivel_wall_mm` (rayos radiales + uno axial desde media altura de la cabeza, 1.er y 2.º cruce) y `_validate_swivel` lo usa: `rec["pared_mm"]`; < 2 líneas de boquilla = problema, < `min_wall` = aviso. `Swivel.build` deja `head_mid_mm` en su informe.
+**Pruebas.** `test_joint_swivel_chain.py` (+1: pared ≈ 3 mm en el caso sano y problema en un miembro de Ø6,6; el muñeco valida con la pared informada). 20 pasan con `test_joint_swivel.py`. Golden `muneco`: idéntica.
+**No hecho.** GUI y `joint_preview`/`joint_edit` para los lugares de giro; ejemplo en `examples/`; tobillo del camino A (espera al cliente); dorados con STL reales; `test_joints.py` y `test_joint_ball_pipeline.py` sin re-correr desde el corte 4.
+
+### Todo List
+- [x] Done: pared del proximal del giro
+- [ ] Todo: `joint_preview`/`joint_edit` por el registro para el giro; ejemplo en `examples/`
+- [ ] Todo (cliente): A, B o A y después B para el pie; imprimir probetas H1 y H2
+
 ## Current Focus — Plugins de articulación, Fase 3 (corte 5): cadenas en piezas de catálogo (2026-11-29, sobre main 98c2c08)
 **Objetivo.** Que una pieza de catálogo con giro (muslo, bíceps, canilla, tobillo) + rodilla/codo se arme como cadena, igual que en el modelo.
 **Hecho.** `pipeline.build`: las articulaciones internas de una pieza se suman a `chains` (antes: error «una sola por miembro» y solo rodilla/codo); `_order_chain` las ordena del torso a la punta. El chequeo de `kind` admite `SWIVEL_KINDS`. Sigue siendo error que el modelo y la pieza definan a la vez la cadena del mismo miembro (mensaje «una sola fuente de articulaciones por miembro»).

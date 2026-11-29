@@ -61,6 +61,7 @@ def test_chain_with_a_swivel_validates_clean_and_the_twist_is_free_and_captive(c
     assert v["problems"] == [], v["problems"]
     rec = v["articulaciones"]["giro_muslo"]
     assert rec["recorrido_mm3"] <= 1e-3 and rec["retencion_libre"] == [] and rec["holgura_mm"] >= 0.9 * p.clearance
+    assert rec["pared_mm"] is not None and rec["pared_mm"] >= p.min_wall                  # muslo de Ø14: pared de sobra
     assert "tope_flexion_mm3" in v["articulaciones"]["rodilla"]                    # la bisagra se valida como siempre
 
 
@@ -90,3 +91,16 @@ def test_swivel_measures_come_from_type_params_and_a_bad_key_is_an_error():
     bad = dataclasses.replace(twist, type_params={"nope": 1})
     with pytest.raises(ValueError, match="nope"):
         P._swivel_spec(bad, p)
+
+
+def test_swivel_wall_is_measured_and_a_thin_limb_is_a_problem_not_a_surprise():
+    from afm.joint_types.swivel import Swivel
+    site, _ = Swivel().test_site()
+    ok = Swivel().build(site)
+    out = {"problems": [], "avisos": []}
+    rec = P._validate_swivel(ok.native, "g", site.params, out, ok.report)
+    assert out["problems"] == [] and 2.5 < rec["pared_mm"] < 3.5                       # Ø12 − cámara Ø(5 + 2·holgura) → ≈ 3 mm por lado
+    thin = Swivel().build(dataclasses.replace(site, child=S.Manifold.cylinder(40.0, 3.3, 3.3, 48).translate((0.0, 0.0, -40.0))))
+    out = {"problems": [], "avisos": []}
+    rec = P._validate_swivel(thin.native, "g", site.params, out, thin.report)
+    assert rec["pared_mm"] < 2 * site.params.nozzle and any("pared" in m for m in out["problems"])
