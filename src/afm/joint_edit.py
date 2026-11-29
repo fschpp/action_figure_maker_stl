@@ -114,4 +114,18 @@ def differs(a: JointSpec, b: JointSpec, tol: float = 1e-6) -> bool:
                 return True
         elif va != vb:
             return True
-    return any(da[k] != db[k] for k in ("flex_range", "hinge", "flex_sign"))
+    return any(da.get(k) != db.get(k) for k in ("flex_range", "hinge", "flex_sign", "type", "type_params"))
+
+
+def with_type_params(j: JointSpec, params: dict | None) -> JointSpec:
+    """Medidas propias del tipo (claves de su `params_cls`; p. ej. `shaft_d`, `head_d` del giro). `None` o vacío vuelve a las del tipo y la línea.
+    Una clave que no es un campo del tipo es un error claro (`ValueError`); la bisagra usa `with_hinge` por su `HingeSpec`."""
+    if not params:
+        return dataclasses.replace(j, type_params=None)
+    from .joint_types.resolve import joint_type_id, replace_params
+    from .joint_types import REGISTRY
+    from .params import Params
+    tid = joint_type_id(j, Params())
+    if tid != "hinge":
+        replace_params(REGISTRY[tid].default_params(Params(), j.kind), dict(params), j.name)     # solo valida los nombres
+    return dataclasses.replace(j, type_params=dict(params))

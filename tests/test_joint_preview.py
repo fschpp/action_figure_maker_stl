@@ -14,6 +14,7 @@ from afm.assembly import synthesize_host
 from afm.recipe import Recipe, load_choices, recipe_params
 from afm.gui.controller import Controller
 from afm.gui.session import Session
+from afm import joint_edit as JE
 from afm.joint_preview import prepare_limb, preview_joint
 from afm.joints import JointSpec
 from afm.params import HingeSpec
@@ -392,3 +393,32 @@ def test_model_joints_are_listed_as_before(ctrl):
     s = ctrl.session
     assert not s.catalog_only() and [j.name for j in s.joints_listed()] == ["codo"]
     assert s.joint_any("codo") is s.joint("codo") and not s.is_catalog_joint("codo") and ctrl.joint_editable("codo")
+
+
+# ------------------------------------------------------------------ giro (swivel) en la vista previa y la edición
+def twist(z: float = 66.0, **kw) -> JointSpec:
+    d = dict(name="giro_brazo", limb="brazo", kind="biceps", type="swivel", plane=Plane.from_normal((18.5, 0, z), (0, 0, 1), "giro"),
+             axis_center=(18.5, 0.0, z))
+    d.update(kw)
+    return JointSpec(**d)
+
+
+def test_preview_of_a_swivel_splits_the_limb_and_says_it_turns_free(arm, params):
+    limb, face = arm
+    pv = preview_joint(limb, face, twist(), params)
+    assert pv.type_id == "swivel" and pv.flex_range == (0.0, 0.0)
+    assert pv.proximal_mesh().is_watertight and pv.carved_mm3 > 1.0
+    assert "gira libre 360°" in pv.summary()
+    assert preview_joint(limb, face, elbow(), params).type_id == "hinge"            # la bisagra sigue igual
+
+
+def test_swivel_type_params_reach_the_preview_and_bad_keys_are_clear_errors(arm, params):
+    limb, face = arm
+    thin = preview_joint(limb, face, twist(type_params={"shaft_d": 2.0}), params)
+    base = preview_joint(limb, face, twist(), params)
+    assert thin.carved_mm3 < base.carved_mm3                                            # vástago más fino = cámara más chica
+    with pytest.raises(ValueError, match="nope"):
+        JE.with_type_params(twist(), {"nope": 1})
+    j = JE.with_type_params(twist(), {"shaft_d": 2.5})
+    assert j.type_params == {"shaft_d": 2.5} and JE.differs(twist(), j) and JE.with_type_params(j, None).type_params is None
+    assert JE.differs(twist(), twist(type="hinge")) is True

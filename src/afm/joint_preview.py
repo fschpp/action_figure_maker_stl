@@ -46,6 +46,7 @@ class JointPreview:
     flex_range: tuple
     warnings: list = field(default_factory=list)
     _proximal_mesh: trimesh.Trimesh | None = None
+    type_id: str = "hinge"            # tipo con que se armó (`joint_types.REGISTRY`); el giro no tiene eje de flexión
 
     @property
     def h(self) -> float:
@@ -66,6 +67,9 @@ class JointPreview:
         return S.to_trimesh(self.build.rotate_distal(float(flex)))
 
     def summary(self) -> str:
+        if self.type_id == "swivel":
+            text = f"Giro: la cámara de la cabeza se lleva {self.carved_mm3:.0f} mm³ del miembro ({self.carved_pct:.0f} %) · gira libre 360°"
+            return text + ("".join(f"\n  · {w}" for w in self.warnings) if self.warnings else "")
         lo, hi = self.flex_range
         text = (f"Hueco: se lleva {self.carved_mm3:.0f} mm³ del brazo ({self.carved_pct:.0f} %) · eje a {self.h:.2f} mm del "
                 f"plano · radio de la lengüeta {self.build.radius:.2f} mm · barrido {lo:g}° … {hi:g}°")
@@ -132,8 +136,14 @@ def preview_joint(limb: S.Manifold, face: ContactFace, joint: JointSpec, p: Para
     cropped = S.intersection(limb, _crop_box(joint.axis_center, crop_mm)) if crop_mm else limb
     if cropped.is_empty():
         raise ValueError(f"«{joint.name}»: el eje queda fuera del miembro (revisá su posición)")
-    jb = JT.get(JT.resolve.joint_type_id(joint, p)).build(JointSite(slot=joint.name, side="izq", child=cropped, face=face, params=fast, jp=joint,
-                                         segments=PREVIEW_SEGMENTS, opts={"rod_step": PREVIEW_ROD_STEP})).native
+    tid = JT.resolve.joint_type_id(joint, p)
+    if tid == "swivel":                           # giro: parte el miembro por `joint.plane`; el pasador sale del tipo, no de un JointSpec
+        site = JointSite(slot=joint.name, side="izq", child=cropped, face=face, params=fast, jp=JT.resolve.swivel_spec(joint, p),
+                         plane=joint.plane, segments=PREVIEW_SEGMENTS)
+    else:
+        site = JointSite(slot=joint.name, side="izq", child=cropped, face=face, params=fast, jp=joint,
+                         segments=PREVIEW_SEGMENTS, opts={"rod_step": PREVIEW_ROD_STEP})
+    jb = JT.get(tid).build(site).native
     n = np.asarray(joint.plane.normal, float)
     n = n / np.linalg.norm(n)
     if (np.asarray(face.center, float) - joint.plane.origin) @ n < 0:
@@ -141,7 +151,7 @@ def preview_joint(limb: S.Manifold, face: ContactFace, joint: JointSpec, p: Para
     before = float(S.intersection(cropped, S.halfspace(Plane.from_normal(joint.plane.origin, n))).volume())
     after = float(jb.proximal.volume())
     return JointPreview(joint=joint, build=jb, carved_mm3=max(before - after, 0.0), proximal_mm3=after,
-                        prox_before_mm3=before, flex_range=tuple(jb.flex), warnings=list(jb.warnings))
+                        prox_before_mm3=before, flex_range=tuple(jb.flex), warnings=list(jb.warnings), type_id=tid)
 
 
 # ------------------------------------------------------------------------------------------------ cadera

@@ -80,6 +80,14 @@ def joint_overrides(joint, p) -> dict:
     return out
 
 
+def swivel_spec(joint, p):
+    """Medidas del pasador de un giro (`swivel`): las del tipo con encima las del perfil de línea y las propias de la articulación."""
+    from . import REGISTRY
+    base = REGISTRY["swivel"].default_params(p, joint.kind)
+    over = joint_overrides(joint, p)
+    return replace_params(base, over, joint.name) if over else base
+
+
 # ---------------------------------------------------------------------------------------------------- por clase de puerto
 # Nombre del campo de `Params` con el pasador de cada clase de puerto. Es un DATO guardado (`interface.ClassContract.to_dict` escribe
 # `"pasador": "hip_pin"`): no se renombra. Cuello y cintura llevan hongo fijo (no intercambiable por ahora: plan §7.5).

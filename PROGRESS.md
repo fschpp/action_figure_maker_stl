@@ -1,3 +1,17 @@
+## Current Focus — Plugins de articulación, Fase 3 (corte 7): vista previa y edición del giro por el registro (2026-11-29, sobre main 6474766)
+**Objetivo.** Que `joint_preview` y `joint_edit` (criterio de la Fase 3) sirvan también para el giro (`swivel`), no solo para la bisagra.
+**Hecho.**
+- `joint_types.resolve.swivel_spec` (medidas del pasador: tipo + perfil + `type_params`); `pipeline._swivel_spec` delega en ella.
+- `joint_preview.preview_joint` arma el giro con su plano y su `PinSpec` (antes pasaba siempre el `JointSpec` como `jp`); `JointPreview.type_id` y un `summary()` propio («gira libre 360°»). La bisagra queda idéntica.
+- `joint_edit.with_type_params` (valida las claves contra el tipo con un error claro; `None` vuelve a las del tipo); `differs` ve también `type` y `type_params`.
+**Pruebas.** `test_joint_preview.py` (+2: giro del brazo del muñeco, vástago fino = cámara menor, claves inválidas). Con `test_joint_retune`, `test_joint_swivel_chain`, `test_joint_swivel` y `test_joint_registry` pasan. Golden `muneco`: idéntica.
+**No hecho.** Ventana GTK (lista de articulaciones por miembro, lugares de giro, campos desde `params_cls`); ejemplo en `examples/`; tobillo del camino A (espera al cliente); dorados con STL reales; `test_joints.py` y `test_joint_ball_pipeline.py` sin re-correr desde el corte 4.
+
+### Todo List
+- [x] Done: `joint_preview`/`joint_edit` por el registro (giro)
+- [ ] Todo: ejemplo en `examples/`; GUI de los lugares de giro (no probable acá: GTK)
+- [ ] Todo (cliente): A, B o A y después B para el pie; imprimir probetas H1 y H2
+
 ## Current Focus — Plugins de articulación, Fase 3 (corte 6): pared del proximal en la validación del giro (2026-11-29, sobre main 544f7fc)
 **Objetivo.** Cumplir el criterio de la Fase 2 «pared ≥ `min_wall`» para `swivel` dentro de `pipeline.validate`.
 **Hecho.** `swivel_wall_mm` (rayos radiales + uno axial desde media altura de la cabeza, 1.er y 2.º cruce) y `_validate_swivel` lo usa: `rec["pared_mm"]`; < 2 líneas de boquilla = problema, < `min_wall` = aviso. `Swivel.build` deja `head_mid_mm` en su informe.

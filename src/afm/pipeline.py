@@ -95,11 +95,8 @@ def _pin_spec(spec: LimbSpec, p: Params):
 
 
 def _swivel_spec(joint: JointSpec, p: Params):
-    """Medidas del pasador de un giro (`swivel`): las del tipo (`DEFAULT_PIN`) con encima las del perfil de línea y las propias de la articulación."""
-    from .joint_types.resolve import joint_overrides, replace_params
-    base = JT.get("swivel").default_params(p, joint.kind)
-    over = joint_overrides(joint, p)
-    return replace_params(base, over, joint.name) if over else base
+    """Medidas del pasador de un giro (`swivel`); ver `joint_types.resolve.swivel_spec`."""
+    return JT.resolve.swivel_spec(joint, p)
 
 
 def _ball_spec(spec: LimbSpec, p: Params):
