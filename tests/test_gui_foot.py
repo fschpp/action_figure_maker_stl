@@ -283,6 +283,7 @@ def test_session_reports_a_missing_foot_file(doll_stl, std_foot, tmp_path):
     s.set_foot(copy, ANKLE)
     os.remove(copy)
     assert any("pie estándar" in p and "ya no existe" in p for p in s.problems())
+    s._foot_fit = None                                                           # sin ajuste en caché: obliga a releer el archivo
     assert s.foot_replacement_preview() is None                                  # un archivo borrado no tumba la vista
 
 
