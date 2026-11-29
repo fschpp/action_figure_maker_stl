@@ -1,3 +1,14 @@
+## Current Focus — Plugins de articulación, Fase 3 (corte 5): cadenas en piezas de catálogo (2026-11-29, sobre main 98c2c08)
+**Objetivo.** Que una pieza de catálogo con giro (muslo, bíceps, canilla, tobillo) + rodilla/codo se arme como cadena, igual que en el modelo.
+**Hecho.** `pipeline.build`: las articulaciones internas de una pieza se suman a `chains` (antes: error «una sola por miembro» y solo rodilla/codo); `_order_chain` las ordena del torso a la punta. El chequeo de `kind` admite `SWIVEL_KINDS`. Sigue siendo error que el modelo y la pieza definan a la vez la cadena del mismo miembro (mensaje «una sola fuente de articulaciones por miembro»).
+**Pruebas.** `tests/test_assembly.py` (+1: pierna de catálogo con giro + rodilla = 3 piezas en orden e informe). `test_assembly.py` completo: 35 pasan. Golden `muneco`: idéntica.
+**No hecho.** Pared del proximal alrededor de la cavidad en `_validate_swivel`; `joint_preview`/`joint_edit` y GUI para los lugares de giro; ejemplo en `examples/`; tobillo del camino A (espera respuesta del cliente); dorados con STL reales; `test_joints.py` y `test_joint_ball_pipeline.py` sin re-correr tras el corte 4.
+
+### Todo List
+- [x] Done: cadenas en piezas de catálogo
+- [ ] Todo: pared del proximal en `_validate_swivel`; GUI/preview; ejemplo en `examples/`
+- [ ] Todo (cliente): A, B o A y después B para el pie; imprimir probetas H1 y H2
+
 ## Current Focus — Plugins de articulación, Fase 3 (corte 4): `swivel` en la cadena de un miembro (2026-11-28, sobre el corte 8 92d5311)
 **Objetivo.** Que un miembro lleve un giro libre (bíceps, muslo, canilla, tobillo) junto a una bisagra: muslo + rodilla, bíceps + codo, canilla + tobillo (`docs/PLAN_plugins_articulacion.md` §4.1, Fase 3).
 **Hecho.**

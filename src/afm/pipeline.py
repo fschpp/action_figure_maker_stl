@@ -16,7 +16,7 @@ from . import joint_types as JT
 from .hand import (HAND_MIN_SHAFT_D, HAND_NAME, HandError, HandSpec, WristFrame, WristSplit, apply_hand, attach_hand,
                    load_standard_hand)
 from .head import HEAD_NAME, MIN_BASE_IOU, HeadSpec, below_neck, build_head, neck_plane, split_head
-from .joints import JOINT_KIND_BY_LIMB, JointBuild, JointSpec, build_joint, flex_range, hinge_for, print_flex
+from .joints import JOINT_KIND_BY_LIMB, SWIVEL_KINDS, JointBuild, JointSpec, build_joint, flex_range, hinge_for, print_flex
 from .joint_chain import check_names as check_chain_names, group_by_limb, order_along
 from .assembly import AssemblyError, PartChoice, PlacedPart, hip_notes, place_part, swap_pelvis
 from .limbs import LimbSpec, ContactFace, check_limb_plane, limb_prism, pin_margin, separate_limb
@@ -139,6 +139,7 @@ def build(body: S.Manifold, limbs: list[LimbSpec], p: Params, sym: Plane | None 
                                                    host_faces)
     by_limb: dict[str, JointSpec] = {}                    # la primera articulación de cada miembro (la que sale del torso)
     chains = group_by_limb(joints, (l.name for l in limbs))     # {miembro: [articulaciones]}; se ordenan al armar (`_order_chain`)
+    model_chains = dict(chains)                           # las del modelo (las de piezas de catálogo se suman a `chains` más abajo)
     for lname, chain in chains.items():
         by_limb[lname] = chain[0]
     parts = dict(parts or {})
@@ -214,14 +215,15 @@ def build(body: S.Manifold, limbs: list[LimbSpec], p: Params, sym: Plane | None 
             except AssemblyError as exc:
                 raise ValueError(f"«{spec.name}»: {exc}") from exc
             placed[spec.name] = pp
-            for jd in pp.choice.meta.articulaciones or []:        # articulaciones internas de la pieza (rodilla, codo)
+            for jd in pp.choice.meta.articulaciones or []:        # articulaciones internas de la pieza (rodilla, codo, giros): una cadena
                 j = JointSpec.from_dict(jd).transformed(pp.T, spec.name)
-                if spec.name in by_limb:
+                if spec.name in model_chains:                     # el modelo y la pieza no pueden definir las dos la cadena del miembro
                     raise ValueError(f"«{spec.name}»: la pieza «{pp.choice.meta.ref}» trae la articulación «{j.name}» y el "
-                                     f"modelo ya define «{by_limb[spec.name].name}» (por ahora una sola por miembro)")
-                if j.kind != JOINT_KIND_BY_LIMB.get(spec.kind):
+                                     f"modelo ya define «{model_chains[spec.name][0].name}» (una sola fuente de articulaciones por miembro)")
+                if j.kind != JOINT_KIND_BY_LIMB.get(spec.kind) and j.kind not in SWIVEL_KINDS:
                     raise ValueError(f"«{spec.name}»: la articulación «{j.name}» de la pieza es «{j.kind}» y el miembro es «{spec.kind}»")
-                by_limb[spec.name] = j
+                by_limb.setdefault(spec.name, j)
+                chains.setdefault(spec.name, []).append(j)        # `_order_chain` las ordena del torso a la punta al armar
                 joints.append(j)
             if spec.name not in host_faces:
                 own_cut = S.intersection(half_nocav, limb_prism(spec))      # el miembro propio sale del torso

@@ -277,6 +277,25 @@ def test_catalog_leg_with_knee_brings_its_joint(doll, project, direct):
     assert "rodilla" in res.joints
 
 
+def test_catalog_leg_with_a_swivel_and_a_knee_brings_the_whole_chain(doll, project):
+    """Fase 3, corte 5: una pieza de catálogo con giro (muslo) + rodilla se arma como cadena de tres piezas."""
+    import copy
+    from afm.joints import JointSpec
+    from afm.planes import Plane
+    pr = copy.deepcopy(project)
+    twist = JointSpec(name="giro_muslo", limb="pierna", kind="muslo", type="swivel", plane=Plane.from_normal((0, 0, 26.0), (0, 0, 1), "giro"),
+                      axis_center=(9.0, 0.0, 26.0), prox_name="muslo_alto", dist_name="muslo_bajo")
+    knee = _knee()
+    knee.prox_name, knee.dist_name = "muslo_bajo", "pantorrilla"
+    pr.joints = [knee, twist]
+    ex = {e.meta.tipo: e for e in extract_all(doll, pr, "muneco", figure="doll").pieces}
+    assert [j["name"] for j in ex["pierna"].meta.articulaciones] == ["rodilla", "giro_muslo"]
+    res = build_from_parts_(ex, pr)
+    assert {"muslo_alto_izq", "muslo_bajo_izq", "pantorrilla_izq"} <= set(res.pieces)
+    assert list(res.report["joints"]) == ["giro_muslo", "rodilla"] and res.report["joints"]["giro_muslo"]["tipo"] == "swivel"
+    assert res.report["piezas"]["pierna"]["articulaciones"] == ["giro_muslo", "rodilla"]
+
+
 def build_from_parts_(ex, pr):
     from afm.pipeline import build_from_parts
     return build_from_parts(_choices(ex, "torso", "brazo", "pierna", "cabeza"), pr.params)
