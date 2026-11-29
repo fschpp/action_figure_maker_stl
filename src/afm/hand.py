@@ -44,6 +44,30 @@ MAX_SIDE_RATIO = 0.5           # volumen menor / volumen mayor: por encima, el p
 FACE_TOL = 1e-3                # mm: distancia al plano para considerar un triángulo parte de la cara del corte
 
 
+END_KINDS = ("mano", "pie")    # extremidades que se cortan por un plano de 3 puntos y se reemplazan por una pieza estándar
+# Palabras de cada extremidad para los mensajes. Los textos de la mano quedan idénticos a los de antes de existir el pie.
+END_WORDS = {
+    "mano": {"plane": "muñeca", "the_plane": "la muñeca", "of_plane": "de la muñeca", "the": "la mano", "of": "de la mano",
+             "std": "mano estándar", "the_std": "la mano estándar", "orig": "la mano original", "pin_attr": "hand_pin"},
+    "pie": {"plane": "tobillo", "the_plane": "el tobillo", "of_plane": "del tobillo", "the": "el pie", "of": "del pie",
+            "std": "pie estándar", "the_std": "el pie estándar", "orig": "el pie original", "pin_attr": "foot_pin"},
+}
+
+
+def end_words(kind: str) -> dict:
+    """Palabras de `kind` («mano» | «pie») para mensajes; `HandError` si no es una extremidad conocida."""
+    try:
+        return END_WORDS[kind]
+    except KeyError:
+        raise HandError(f"extremidad «{kind}» desconocida (las que hay: {', '.join(END_KINDS)})") from None
+
+
+def end_pin(p: Params, kind: str = "mano") -> PinSpec:
+    """Pasador base de la extremidad. El pie usa `Params.foot_pin` cuando exista (etapa 3 del plan del pie) y, mientras
+    tanto, el de la mano: así elegir «pie» no inventa un valor."""
+    return getattr(p, end_words(kind)["pin_attr"], None) or p.hand_pin
+
+
 class HandError(ValueError):
     """El plano de muñeca no sirve (puntos alineados, plano fuera de la figura, no separa una mano…)."""
 
@@ -57,16 +81,18 @@ class WristFrame:
     ref: np.ndarray
 
     @classmethod
-    def from_points(cls, points) -> "WristFrame":
-        """Marco a partir de los 3 puntos elegidos. El sentido de `axis` queda sin decidir (lo fija `split_at_wrist`)."""
+    def from_points(cls, points, kind: str = "mano") -> "WristFrame":
+        """Marco a partir de los 3 puntos elegidos. El sentido de `axis` queda sin decidir (lo fija `split_at_wrist`).
+        `kind` solo cambia las palabras de los errores («muñeca» / «tobillo»)."""
+        w = end_words(kind)
         pts = np.asarray(points, float)
         if pts.shape != (3, 3):
-            raise HandError("el plano de muñeca necesita 3 puntos (x, y, z)")
+            raise HandError(f"el plano de {w['plane']} necesita 3 puntos (x, y, z)")
         p0, p1, p2 = pts
         n = np.cross(p1 - p0, p2 - p0)
         norm = float(np.linalg.norm(n))
         if norm < 1e-9 * max(1.0, float(np.linalg.norm(p1 - p0) * np.linalg.norm(p2 - p0))):
-            raise HandError("los 3 puntos de la muñeca están alineados: elegí 3 puntos que formen un triángulo")
+            raise HandError(f"los 3 puntos {w['of_plane']} están alineados: elegí 3 puntos que formen un triángulo")
         n = n / norm
         center = pts.mean(axis=0)
         r = p0 - center
@@ -101,8 +127,8 @@ class WristFrame:
         m[:3, 0], m[:3, 1], m[:3, 2], m[:3, 3] = self.ref, self.y, self.axis, self.center
         return m
 
-    def plane(self) -> Plane:
-        return Plane.from_normal(self.center, self.axis, "muñeca")
+    def plane(self, kind: str = "mano") -> Plane:
+        return Plane.from_normal(self.center, self.axis, end_words(kind)["plane"])
 
     def to_dict(self) -> dict:
         return {"center": self.center.tolist(), "axis": self.axis.tolist(), "ref": self.ref.tolist()}
@@ -187,7 +213,7 @@ def _drop_degenerate(mf: S.Manifold) -> S.Manifold:
     return mf if len(keep) == len(parts) else S.union(*keep)
 
 
-def split_at_wrist(body: S.Manifold, frame: WristFrame, invert: bool = False) -> WristSplit:
+def split_at_wrist(body: S.Manifold, frame: WristFrame, invert: bool = False, kind: str = "mano") -> WristSplit:
     """Corta `body` por el plano de muñeca y separa la mano del resto.
 
     De cada lado del plano se toma solo la pieza conectada que toca la cara del corte en la muñeca (el plano es
@@ -196,24 +222,28 @@ def split_at_wrist(body: S.Manifold, frame: WristFrame, invert: bool = False) ->
     y `center` en el centroide de la cara.
 
     Limitación: si la mano está fundida con otra parte del cuerpo (p. ej. apoyada sobre el muslo y soldada), esa parte
-    viaja con ella: el aviso de «casi por la mitad» o el tamaño de la mano lo delatan."""
+    viaja con ella: el aviso de «casi por la mitad» o el tamaño de la mano lo delatan.
+
+    `kind` («mano» | «pie») solo cambia las palabras de los errores; la geometría es la misma (el campo `hand` de
+    `WristSplit` es la extremidad, sea mano o pie)."""
+    w = end_words(kind)
     pos = S.intersection(body, S.halfspace(Plane.from_normal(frame.center, frame.axis)))
     neg = S.intersection(body, S.halfspace(Plane.from_normal(frame.center, -frame.axis)))
     cp, others_p = (None, []) if pos.is_empty() else _component_at_wrist(pos, frame)
     cn, others_n = (None, []) if neg.is_empty() else _component_at_wrist(neg, frame)
     if cp is None or cn is None or min(cp.volume(), cn.volume()) < MIN_HAND_VOLUME:
-        raise HandError("el plano de muñeca no atraviesa la figura (¿quedó fuera de la malla?)")
+        raise HandError(f"el plano de {w['plane']} no atraviesa la figura (¿quedó fuera de la malla?)")
     vp, vn = float(cp.volume()), float(cn.volume())
     vs, vb = min(vp, vn), max(vp, vn)
     if not invert and vs / vb > MAX_SIDE_RATIO:
-        raise HandError(f"el plano de muñeca parte la pieza casi por la mitad ({vs / vb:.0%}): no separa una mano; "
-                        "elegí 3 puntos en la muñeca (o usá «invertir» si la mano es el lado grande)")
+        raise HandError(f"el plano de {w['plane']} parte la pieza casi por la mitad ({vs / vb:.0%}): no separa {w['the'].replace('la ', 'una ').replace('el ', 'un ')}; "
+                        f"elegí 3 puntos en {w['the_plane']} (o usá «invertir» si {w['the']} es el lado grande)")
     hand_is_pos = (vp <= vn) != invert
     hand = cp if hand_is_pos else cn
     oriented = frame.with_axis_sign(1.0 if hand_is_pos else -1.0)
     face = _cut_face(hand, oriented)
     if face is None:
-        raise HandError("el plano de muñeca no deja una cara de corte en la mano (¿pasa por una cavidad?)")
+        raise HandError(f"el plano de {w['plane']} no deja una cara de corte en {w['the']} (¿pasa por una cavidad?)")
     centroid, area = face
     # El resto = la mitad completa del lado del brazo + lo que quedó del lado de la mano sin ser la mano (piernas, etc.).
     # No se resta la mano del cuerpo: donde la pared del brazo y la de la mano coinciden, la resta deja una «falda» de
@@ -268,8 +298,11 @@ SIZE_WARN_RATIO = 3.0          # la mano estándar es tantas veces más grande /
 
 
 @dataclass
-class HandSpec:
-    """Mano de reemplazo de un modelo: STL de la mano estándar + plano de muñeca de 3 puntos sobre el modelo.
+class EndSpec:
+    """Extremidad de reemplazo de un modelo (mano o pie): STL de la pieza estándar + plano de 3 puntos sobre el modelo.
+
+    `kind = "mano"` (por defecto) es la mano de siempre; `kind = "pie"` es la misma mecánica con el plano en el tobillo.
+    `HandSpec` es otro nombre de esta misma clase, así que el código y los proyectos que ya hablan de la mano siguen igual.
 
     `points` están en el marco de trabajo de la figura (el mismo en que se eligen en la GUI y en que `afm extraer-mano`
     recibe los suyos) y pueden estar en cualquiera de los dos brazos: se espejan al lado +X (el otro lado sale por
@@ -282,16 +315,25 @@ class HandSpec:
     invert: bool = False             # la mano del modelo es el lado grande del corte
     join: str = "solape"
     overlap: float = DEFAULT_OVERLAP_MM
+    kind: str = "mano"               # «mano» | «pie»; solo se escribe en el JSON cuando no es «mano»
 
     def to_dict(self) -> dict:
-        return {"path": self.path, "points": [list(map(float, q)) for q in self.points], "yaw": float(self.yaw),
-                "invert": bool(self.invert), "join": self.join, "overlap": float(self.overlap)}
+        d = {"path": self.path, "points": [list(map(float, q)) for q in self.points], "yaw": float(self.yaw),
+             "invert": bool(self.invert), "join": self.join, "overlap": float(self.overlap)}
+        if self.kind != "mano":
+            d["kind"] = self.kind
+        return d
 
     @classmethod
-    def from_dict(cls, d: dict) -> "HandSpec":
+    def from_dict(cls, d: dict) -> "EndSpec":
+        kind = d.get("kind", "mano")
+        end_words(kind)                                      # una extremidad desconocida falla acá, no al armar
         return cls(path=d["path"], points=tuple(tuple(map(float, q)) for q in d["points"]),
                    yaw=float(d.get("yaw", 0.0)), invert=bool(d.get("invert", False)),
-                   join=d.get("join", "solape"), overlap=float(d.get("overlap", DEFAULT_OVERLAP_MM)))
+                   join=d.get("join", "solape"), overlap=float(d.get("overlap", DEFAULT_OVERLAP_MM)), kind=kind)
+
+
+HandSpec = EndSpec               # nombre histórico: una `HandSpec` es una `EndSpec` de `kind = "mano"`
 
 
 @dataclass
@@ -304,6 +346,15 @@ class HandBuild:
     pocket: S.Manifold | None = None   # solo «giro»: cavidad (pasador dilatado por la holgura) que se resta del brazo
     pin: PinSpec | None = None         # solo «giro»: el pasador usado (ya ajustado a la muñeca)
     pin_origin: np.ndarray | None = None   # solo «giro»: donde arranca el pasador (cara de la mano) y se orienta hacia el brazo (−eje)
+
+
+def _limb(kind: str) -> str:
+    """«el brazo» / «la pierna»: el miembro donde entra el pasador de la extremidad."""
+    return "el brazo" if kind == "mano" else "la pierna"
+
+
+def _limb_of(kind: str) -> str:
+    return "del brazo" if kind == "mano" else "de la pierna"
 
 
 def _local_face(hand_local: S.Manifold):
@@ -319,7 +370,8 @@ def _local_face(hand_local: S.Manifold):
     return float(area.sum()), float(np.linalg.norm(c))
 
 
-def fit_hand_pin(rest: S.Manifold, frame: WristFrame, p: Params, base: PinSpec | None = None, cache: dict | None = None):
+def fit_hand_pin(rest: S.Manifold, frame: WristFrame, p: Params, base: PinSpec | None = None, cache: dict | None = None,
+                 kind: str = "mano"):
     """Pasador de hongo de la mano, achicado (diámetros, misma relación) hasta que entra en el brazo.
 
     El pasador arranca en la cara de la mano (a `clearance` del corte) y entra en el brazo hacia −eje. «Entra» significa que
@@ -327,8 +379,8 @@ def fit_hand_pin(rest: S.Manifold, frame: WristFrame, p: Params, base: PinSpec |
     malla real, así aprovecha que el antebrazo se ensancha hacia el codo (vástago fino en la muñeca, cabeza más adentro).
     El tamaño que entra solo crece al achicar, así que se busca por bisección sobre una grilla de `PIN_SHRINK_STEP`.
     `cache` (dict, opcional) guarda el resultado mientras no cambien el plano de muñeca, el brazo ni las medidas: el giro de la
-    mano no lo cambia. Devuelve (PinSpec, escala, entra)."""
-    base = base or p.hand_pin
+    mano no lo cambia. Devuelve (PinSpec, escala, entra). `kind` elige el pasador base de la extremidad cuando no se da `base`."""
+    base = base or end_pin(p, kind)
     key = None
     if cache is not None:
         key = (tuple(np.round(frame.center, 5)), tuple(np.round(frame.axis, 5)), float(p.clearance), float(p.min_wall),
@@ -365,16 +417,19 @@ def fit_hand_pin(rest: S.Manifold, frame: WristFrame, p: Params, base: PinSpec |
     return result
 
 
-def _checked_face(hand_local: S.Manifold) -> float:
+def _checked_face(hand_local: S.Manifold, kind: str = "mano") -> float:
     """Área de la cara plana de unión de la mano estándar; `HandError` si no es una mano estándar de esta herramienta."""
+    w = end_words(kind)
     face = _local_face(hand_local)
     if face is None:
+        if kind != "mano":
+            raise HandError(f"{w['the_std']} no tiene una cara plana de unión en z = 0: usá un STL guardado con la herramienta")
         raise HandError("la mano estándar no tiene una cara plana de unión en z = 0: usá un STL guardado con "
                         "«Guardar mano estándar…» o `afm extraer-mano`")
     face_area, face_off = face
     if face_off > 0.5:
-        raise HandError(f"la cara de unión de la mano estándar no está centrada en el origen (a {face_off:.2f} mm): "
-                        "no es una mano estándar de esta herramienta")
+        raise HandError(f"la cara de unión {w['of']} estándar no está centrada en el origen (a {face_off:.2f} mm): "
+                        f"no es {w['the'].replace('la ', 'una ').replace('el ', 'un ')} estándar de esta herramienta")
     return face_area
 
 
@@ -391,15 +446,16 @@ def apply_hand(body: S.Manifold, spec: HandSpec, ref_height: float | None = None
     `source = (hand_local, meta)` da la mano ya cargada (pieza de catálogo) en vez de leer `spec.path`."""
     if spec.join not in JOINS:
         raise HandError(f"unión «{spec.join}» desconocida (las que hay: {', '.join(JOINS)})")
+    w = end_words(spec.kind)
     pts = np.asarray(spec.points, float)
     if pts.shape != (3, 3):
-        raise HandError("el plano de muñeca necesita 3 puntos (x, y, z)")
+        raise HandError(f"el plano de {w['plane']} necesita 3 puntos (x, y, z)")
     mirrored = bool(pts[:, 0].mean() < 0)
     if mirrored:
         pts = pts * np.array([-1.0, 1.0, 1.0])               # la mano se pega en +X; el otro brazo sale por espejo
     hand_local, meta = source if source is not None else load_standard_hand(spec.path)
-    _checked_face(hand_local)
-    split = split_at_wrist(body, WristFrame.from_points(pts), invert=spec.invert)
+    _checked_face(hand_local, spec.kind)
+    split = split_at_wrist(body, WristFrame.from_points(pts, spec.kind), invert=spec.invert, kind=spec.kind)
     return attach_hand(split, spec, hand_local, meta, ref_height, params, pin_cache, mirrored)
 
 
@@ -408,7 +464,8 @@ def attach_hand(split: WristSplit, spec: HandSpec, hand_local: S.Manifold, meta:
                 mirrored: bool = False) -> HandBuild:
     """Pone la mano estándar sobre el corte `split` (ver `apply_hand`). Con un brazo de catálogo no hay mano original que
     cortar: `split.rest` es el brazo, `split.frame` el marco de su puerto `muneca` y `split.hand_volume = 0`."""
-    face_area = _checked_face(hand_local)
+    face_area = _checked_face(hand_local, spec.kind)
+    w = end_words(spec.kind)
     frame = split.frame.twisted(spec.yaw)
     placed = place_hand(hand_local, frame)
     swivel = spec.join == "giro"
@@ -422,7 +479,7 @@ def attach_hand(split: WristSplit, spec: HandSpec, hand_local: S.Manifold, meta:
     if swivel:
         gap = float(p.clearance)
         placed = placed.translate(tuple(float(x) for x in frame.axis * gap))          # la cara de la mano a `gap` del corte
-        pin, k, fits = fit_hand_pin(split.rest, frame, p, cache=pin_cache)
+        pin, k, fits = fit_hand_pin(split.rest, frame, p, cache=pin_cache, kind=spec.kind)
         pin_origin = frame.center + frame.axis * gap
         pin_mf = mushroom_pin(pin_origin, -frame.axis, pin)
         placed = S.union(placed, pin_mf)
@@ -432,36 +489,37 @@ def attach_hand(split: WristSplit, spec: HandSpec, hand_local: S.Manifold, meta:
         pin_info = {"vastago_mm": round(pin.shaft_d, 3), "cabeza_mm": round(pin.head_d, 3), "largo_mm": pin.shaft_len,
                     "escala": round(k, 3), "entra": bool(fits), "labio_tras_cabeza_mm": round(lip, 3), "holgura_mm": gap}
         if not fits:
-            pin_avisos.append(f"el pasador de la mano no entra en el brazo con {p.min_wall:g} mm de pared ni achicado a ×{k:.2f} "
-                              "(vástago Ø%.1f, cabeza Ø%.1f): la muñeca es muy fina; bajá la holgura o la pared mínima, o usá la unión «solape»"
-                              % (pin.shaft_d, pin.head_d))
+            pin_avisos.append(f"el pasador {w['of']} no entra en {_limb(spec.kind)} con {p.min_wall:g} mm de pared ni achicado a ×{k:.2f} "
+                              f"(vástago Ø{pin.shaft_d:.1f}, cabeza Ø{pin.head_d:.1f}): {w['the_plane']} es muy fina; "
+                              "bajá la holgura o la pared mínima, o usá la unión «solape»")
         elif k < 1.0 - 1e-9:
-            pin_avisos.append(f"el pasador de la mano se achicó a ×{k:.2f} (vástago Ø{pin.shaft_d:.1f}, cabeza Ø{pin.head_d:.1f}) "
-                              "para que entre en el brazo")
+            pin_avisos.append(f"el pasador {w['of']} se achicó a ×{k:.2f} (vástago Ø{pin.shaft_d:.1f}, cabeza Ø{pin.head_d:.1f}) "
+                              f"para que entre en {_limb(spec.kind)}")
         if pin.shaft_d < HAND_MIN_SHAFT_D:
-            pin_avisos.append(f"el vástago del pasador de la mano (Ø{pin.shaft_d:.1f} mm) es más fino que {HAND_MIN_SHAFT_D:g} mm: no se imprime")
+            pin_avisos.append(f"el vástago del pasador {w['of']} (Ø{pin.shaft_d:.1f} mm) es más fino que {HAND_MIN_SHAFT_D:g} mm: no se imprime")
         elif pin.shaft_d < p.min_pin_d:
-            pin_avisos.append(f"el vástago del pasador de la mano (Ø{pin.shaft_d:.1f} mm) es más fino que el mínimo de pasador "
+            pin_avisos.append(f"el vástago del pasador {w['of']} (Ø{pin.shaft_d:.1f} mm) es más fino que el mínimo de pasador "
                               f"({p.min_pin_d:g} mm): imprimí una probeta antes de confiar en él")
         if lip < p.min_wall - 1e-9:
-            pin_avisos.append(f"el labio del brazo tras la cabeza del pasador mide {lip:.2f} mm (< {p.min_wall:g} mm): subí el largo del vástago")
+            pin_avisos.append(f"el labio {_limb_of(spec.kind)} tras la cabeza del pasador mide {lip:.2f} mm (< {p.min_wall:g} mm): subí el largo del vástago")
     else:
         new_body = S.union(split.rest, placed)
     r_arm, r_hand = split.face_radius, float(np.sqrt(face_area / np.pi))
     avisos: list[str] = []
     if abs(r_arm - r_hand) > STEP_WARN_MM:
-        avisos.append(f"la muñeca del modelo (Ø{2 * r_arm:.1f} mm) y la de la mano estándar (Ø{2 * r_hand:.1f} mm) difieren "
+        avisos.append(f"{w['the_plane']} del modelo (Ø{2 * r_arm:.1f} mm) y la {'de ' + w['the_std'] if spec.kind == 'mano' else 'del ' + w['std']} (Ø{2 * r_hand:.1f} mm) difieren "
                       f"{abs(r_arm - r_hand):.1f} mm de radio: queda un escalón en la unión")
     ratio = float(hand_local.volume()) / max(split.hand_volume, 1e-9)
     if split.hand_volume > 0 and (ratio > SIZE_WARN_RATIO or ratio < 1.0 / SIZE_WARN_RATIO):
-        avisos.append(f"la mano estándar tiene {ratio:.1f} veces el volumen de la mano original del modelo "
-                      "(¿el plano de muñeca está bien puesto?)")
+        avisos.append(f"{w['the_std']} tiene {ratio:.1f} veces el volumen de {w['orig']} del modelo "
+                      f"(¿el plano de {w['plane']} está bien puesto?)")
     src_h = None if meta is None else meta.get("altura_figura_mm")
     if src_h and ref_height and abs(float(src_h) - float(ref_height)) > 0.5:
-        avisos.append(f"la mano estándar se midió en una figura de {float(src_h):g} mm y esta mide {float(ref_height):g} mm: "
-                      "la mano no se reescala, puede verse grande o chica")
+        avisos.append(f"{w['the_std']} se midió en una figura de {float(src_h):g} mm y esta mide {float(ref_height):g} mm: "
+                      f"{w['the']} no se reescala, puede verse grande o chica")
     if swivel:      # con giro libre el escalón es solo estético (no hay soldadura a la muñeca): se avisa igual pero más suave
-        avisos = [a.replace("queda un escalón en la unión", "queda un escalón visible entre mano y brazo") for a in avisos]
+        avisos = [a.replace("queda un escalón en la unión", f"queda un escalón visible entre {spec.kind} y {'pierna' if spec.kind == 'pie' else 'brazo'}")
+                  for a in avisos]
     avisos += pin_avisos
     info = {"archivo": spec.path, "puntos_espejados": mirrored, "radio_brazo_mm": round(r_arm, 3),
             "radio_mano_mm": round(r_hand, 3), "escalon_mm": round(abs(r_arm - r_hand), 3), "solape_mm": overlap,

@@ -1,3 +1,13 @@
+## Current Focus — Camino B del pie, etapa 1: `EndSpec` (2026-11-29, sobre main 1fb57e4)
+**Hecho.** `hand.py` generaliza la mano a «extremidad»: `EndSpec(kind = "mano" | "pie")`, `HandSpec` queda como alias; `to_dict` solo escribe `kind` si no es «mano» (proyectos viejos idénticos, byte a byte). `WristFrame.from_points`, `split_at_wrist`, `fit_hand_pin`, `_checked_face` y `attach_hand` reciben el tipo y cambian solo las palabras de los mensajes («tobillo», «el pie»); los de la mano no cambian. `end_pin` usa `Params.foot_pin` cuando exista (etapa 3) y, hasta entonces, `hand_pin`. `pipeline.py`, catálogo, CLI y GUI no se tocaron.
+**Verificado.** `golden comparar`: muneco, guemes, mickey y guemes_fbx idénticas; belgrano difiere igual con y sin el cambio (`git stash`): `brazo_der` 0,448 mm, `ok` True → False, problema ya anotado. `todos` se corta en azurduy (no hay dorado). Tests: `test_end_spec` (8, nuevos), más 78 + 126 de mano, proyecto, ajuste, extract, recipe, assembly y cut_wrist: pasan. No se corrió la suite completa ni la ventana GTK.
+**No hecho.** Etapas 2–6 del camino B (pipeline con extremidades, `Params.foot_pin`, catálogo `cut_ankle`, CLI, GUI); decidir Belgrano.
+
+### Todo List
+- [x] Done: etapa 1 del camino B (`EndSpec`), golden idéntico
+- [ ] Todo: etapa 2 (pipeline: `BuildResult.hand` → extremidades, `_validate_end`, pose de impresión del pie) cuando el cliente la pida
+- [ ] Todo: decidir Belgrano; arreglo del barrido de la rodilla
+
 ## Current Focus — Plugins de articulación, Fase 3 (corte 13): clase de puerto `tobillo`, dorados y aristas de 4 caras (2026-11-29, sobre main c596b37)
 **Hecho.** Clase de puerto `tobillo` (sin pasador en el contrato de la línea, como rodilla y codo) y tipo de pieza `pie` (enchufe `tobillo`, requerido); `pantorrilla` y `pierna` llevan `tobillo` como toma opcional; `pie` va a la categoría `cuerpos` al exportar. `tests/test_port_tobillo.py` (5).
 **Dorados.** `golden comparar` en HEAD: `muneco` y `guemes_fbx` idénticas; `guemes` y `mickey` con holguras 0,01–0,015 mm menores; `belgrano` además `ok` True → False (`brazo_der` 0,448 < 0,5 mm). Idéntico resultado en `60b96cf^` (antes de los plugins): **las Fases 0–3 no cambiaron ninguna figura**. `git bisect`: primer commit que mueve las holguras = `f3319dd` (S.compact / simplify). Se regeneraron `guemes.json` y `mickey.json` (ok=True); **Belgrano no** (guardaría una validación fallida).
