@@ -2933,7 +2933,7 @@
   "enviar_pr_tip": "Faz um fork do índice na sua conta, adiciona paquetes/<Autor>@<id>/ e abre o Pull Request (igual a «afm catalogo paquete enviar --indice»)",
   "enviar_sin_gh": "Para enviar a inclusão daqui é preciso ter o `gh` (GitHub CLI) instalado e com sessão iniciada (gh auth login). Sem isso, use «Preparar a inclusão no índice…» e abra o Pull Request manualmente.",
   "enviar_confirmar_titulo": "Enviar a inclusão ao índice?",
-  "enviar_confirmar": "Vou fazer um fork de %{repo} na sua conta do GitHub e abrir um Pull Request com esta inclusão. Antes publique a versão como Release no seu repositório: o índice instala o que estiver lá.",
+  "enviar_confirmar": "Vou fazer um fork de %{repo} na sua conta do GitHub (se o índice for seu, não se faz fork: usa-se uma branch do mesmo repo) e abrir um Pull Request com esta inclusão. Antes publique a versão como Release no seu repositório: o índice instala o que estiver lá.",
   "enviar_hecho": "Pull Request aberto: %{url}",
   "enviar_hecho_sin_url": "Pull Request aberto (o gh não devolveu a URL: veja seus Pull Requests no GitHub).",
   "enviar_fallo": "Não foi possível enviar a inclusão: %{error}",
@@ -2941,7 +2941,7 @@
   "crear_repo_tip": "Deixa a pasta do repositório, faz git init e um commit, cria o repositório público com gh e o envia; o workflow publica o Release sozinho",
   "crear_repo_confirmar_titulo": "Criar o repositório no GitHub?",
   "crear_repo_confirmar": "Vou deixar a pasta do repositório dentro de %{dir}, criar o repositório público %{repo} na sua conta do GitHub e enviar o pacote. O workflow incluído publicará o Release sozinho; não o crie manualmente.",
-  "crear_repo_hecho": "Repositório criado e enviado: %{url}\\nPasta: %{dir}\\nO workflow monta o .zip e cria o Release sozinho: espere terminar na aba Actions e só depois envie a inclusão ao índice.",
+  "crear_repo_hecho": "Repositório criado e enviado: %{url}\nPasta: %{dir}\nO workflow monta o .zip e cria o Release sozinho: espere terminar na aba Actions e só depois envie a inclusão ao índice.",
   "crear_repo_fallo": "Não foi possível criar o repositório: %{error}"
  },
  "import_zip": {

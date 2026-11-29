@@ -140,7 +140,7 @@ def run_enviar(args) -> int:
             print(f"`gh` no está instalado: la carpeta quedó lista; copiala a paquetes/ de {repo} y abrí el Pull Request a mano.")
             return 0
         if not args.si:
-            ans = _ask(f"Voy a bifurcar {repo} en tu cuenta y abrir un Pull Request con esta alta. ¿Seguir? [s/N] ")
+            ans = _ask(f"Voy a bifurcar {repo} en tu cuenta (si el índice es tuyo, uso una rama del mismo repo) y abrir un Pull Request con esta alta. ¿Seguir? [s/N] ")
             if ans.lower() not in ("s", "si", "sí", "y", "yes"):
                 print("No se abrió nada; la carpeta quedó lista.")
                 return 0

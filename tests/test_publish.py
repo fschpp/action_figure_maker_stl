@@ -245,7 +245,7 @@ def test_enviar_el_alta_abre_el_pr_con_gh(flow, tmp_path, monkeypatch):
     url = flow.send_alta("idx/indice", run=gh, which=lambda n: "/usr/bin/gh")
     assert url == "https://github.com/idx/indice/pull/7"
     cmds = [c for c, _ in gh.calls]
-    assert cmds[0][:4] == ["gh", "repo", "fork", "idx/indice"] and ["git", "checkout", "-b", "alta/owner-brazo-de-prueba-1.0.0"] in cmds
+    assert cmds[1][:4] == ["gh", "repo", "fork", "idx/indice"] and ["git", "checkout", "-b", "alta/owner-brazo-de-prueba-1.0.0"] in cmds
     assert cmds[-1][:3] == ["gh", "pr", "create"] and "Alta: owner@brazo-de-prueba 1.0.0" in cmds[-1]
     assert not any(n.startswith("afm-alta-gui-") for n in os.listdir(tempfile.gettempdir()))      # no deja la carpeta del alta en el disco
 

@@ -161,8 +161,20 @@ def pr_text(res: AltaResult) -> tuple[str, str]:
     return title, body
 
 
+def _gh_login(run, cwd: str) -> str:
+    """Usuario con el que `gh` está autenticado ("" si no se pudo saber: entonces se bifurca como siempre)."""
+    try:
+        out = run(["gh", "api", "user", "--jq", ".login"], cwd=cwd, check=True, capture_output=True, text=True)
+    except (subprocess.CalledProcessError, OSError):
+        return ""
+    return (out.stdout or "").strip()
+
+
 def open_pr(res: AltaResult, index_repo: str, *, run=subprocess.run, which=shutil.which) -> str:
     """Bifurca el índice con `gh`, copia `paquetes/<Autor>@<id>/`, empuja una rama y abre el PR. Devuelve la URL del PR.
+
+    Si el índice es del mismo usuario con el que está autenticado `gh`, GitHub no deja bifurcarlo (una cuenta no puede tener un repo y su fork): en
+    ese caso se clona el índice, se empuja la rama ahí mismo y el PR va de esa rama a `main`.
 
     `run` y `which` se inyectan para probar sin red. Cualquier fallo de `gh` o `git` sale como `AltaError` con lo que dijo el programa.
     """
@@ -182,10 +194,15 @@ def open_pr(res: AltaResult, index_repo: str, *, run=subprocess.run, which=shuti
             raise AltaError(f"no se pudo ejecutar `{cmd[0]}`: {exc}") from None
 
     with tempfile.TemporaryDirectory(prefix="afm-alta-pr-") as tmp:
-        call(["gh", "repo", "fork", index_repo, "--clone", "--default-branch-only"], tmp)
-        repo_dir = os.path.join(tmp, index_repo.split("/")[1])
+        owner, name = index_repo.split("/")
+        own_index = _gh_login(run, tmp).lower() == owner.lower()
+        if own_index:
+            call(["gh", "repo", "clone", index_repo], tmp)
+        else:
+            call(["gh", "repo", "fork", index_repo, "--clone", "--default-branch-only"], tmp)
+        repo_dir = os.path.join(tmp, name)
         if not os.path.isdir(repo_dir):
-            raise AltaError("`gh repo fork` no dejó la copia del índice donde se esperaba")
+            raise AltaError(f"`gh repo {'clone' if own_index else 'fork'}` no dejó la copia del índice donde se esperaba")
         dst = os.path.join(repo_dir, "paquetes", res.folder)
         if os.path.exists(dst):
             raise AltaError(f"el índice ya tiene paquetes/{res.folder}: el alta es una sola vez; las versiones nuevas las toma el Release")
@@ -196,7 +213,8 @@ def open_pr(res: AltaResult, index_repo: str, *, run=subprocess.run, which=shuti
         call(["git", "add", "paquetes"], repo_dir)
         call(["git", "commit", "-m", title], repo_dir)
         call(["git", "push", "-u", "origin", branch], repo_dir)
-        out = call(["gh", "pr", "create", "--repo", index_repo, "--title", title, "--body", body], repo_dir)
+        head = ["--head", branch] if own_index else []
+        out = call(["gh", "pr", "create", "--repo", index_repo, *head, "--title", title, "--body", body], repo_dir)
     urls = [ln.strip() for ln in (out.stdout or "").splitlines() if ln.strip().startswith("http")]
     return urls[-1] if urls else ""
 

@@ -2933,7 +2933,7 @@
   "enviar_pr_tip": "Bifurca el índice en tu cuenta, agrega paquetes/<Autor>@<id>/ y abre el Pull Request (lo mismo que «afm catalogo paquete enviar --indice»)",
   "enviar_sin_gh": "Para enviar el alta desde acá hace falta `gh` (GitHub CLI) instalado y con sesión iniciada (gh auth login). Sin eso, usá «Preparar el alta en el índice…» y abrí el Pull Request a mano.",
   "enviar_confirmar_titulo": "¿Enviar el alta al índice?",
-  "enviar_confirmar": "Voy a bifurcar %{repo} en tu cuenta de GitHub y abrir un Pull Request con esta alta. Antes publicá la versión como Release en tu repositorio: el índice instala lo que haya ahí.",
+  "enviar_confirmar": "Voy a bifurcar %{repo} en tu cuenta de GitHub (si el índice es tuyo, no se bifurca: se usa una rama del mismo repo) y abrir un Pull Request con esta alta. Antes publicá la versión como Release en tu repositorio: el índice instala lo que haya ahí.",
   "enviar_hecho": "Pull Request abierto: %{url}",
   "enviar_hecho_sin_url": "Pull Request abierto (gh no devolvió la URL: mirá tus Pull Requests en GitHub).",
   "enviar_fallo": "No se pudo enviar el alta: %{error}",
@@ -2941,7 +2941,7 @@
   "crear_repo_tip": "Deja la carpeta del repositorio, hace git init y un commit, crea el repositorio público con gh y lo sube; el workflow publica el Release solo",
   "crear_repo_confirmar_titulo": "¿Crear el repositorio en GitHub?",
   "crear_repo_confirmar": "Voy a dejar la carpeta del repositorio dentro de %{dir}, crear el repositorio público %{repo} en tu cuenta de GitHub y subir el paquete. El workflow incluido publicará el Release solo; no lo crees a mano.",
-  "crear_repo_hecho": "Repositorio creado y subido: %{url}\\nCarpeta: %{dir}\\nEl workflow arma el .zip y crea el Release solo: esperá a que termine en la pestaña Actions y recién después enviá el alta al índice.",
+  "crear_repo_hecho": "Repositorio creado y subido: %{url}\nCarpeta: %{dir}\nEl workflow arma el .zip y crea el Release solo: esperá a que termine en la pestaña Actions y recién después enviá el alta al índice.",
   "crear_repo_fallo": "No se pudo crear el repositorio: %{error}"
  },
  "import_zip": {

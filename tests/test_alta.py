@@ -94,15 +94,17 @@ def test_sin_descripcion_usa_nombre_y_descripcion_del_manifiesto(carpeta, tmp_pa
 class FakeGh:
     """Registra las llamadas y hace lo que haría `gh repo fork --clone` (una copia del índice con su `.git`)."""
 
-    def __init__(self, fail_on=None):
-        self.calls, self.fail_on = [], fail_on
+    def __init__(self, fail_on=None, login=""):
+        self.calls, self.fail_on, self.login = [], fail_on, login
 
     def __call__(self, cmd, cwd=None, **kw):
         self.calls.append((cmd, cwd))
         if self.fail_on and cmd[:3] == self.fail_on:
             raise subprocess.CalledProcessError(1, cmd, "", "HTTP 404: no existe\nfalló")
         out = ""
-        if cmd[:3] == ["gh", "repo", "fork"]:
+        if cmd[:3] == ["gh", "api", "user"]:
+            out = self.login + "\n" if self.login else ""
+        elif cmd[:3] in (["gh", "repo", "fork"], ["gh", "repo", "clone"]):
             os.makedirs(os.path.join(cwd, cmd[3].split("/")[1], "paquetes"))
         elif cmd[:2] == ["gh", "pr"]:
             out = "Creating pull request…\nhttps://github.com/idx/indice/pull/7\n"
@@ -115,10 +117,31 @@ def test_abre_el_pr_con_gh(carpeta, tmp_path):
     url = AL.open_pr(res, "idx/indice", run=gh, which=lambda n: "/usr/bin/gh")
     assert url == "https://github.com/idx/indice/pull/7"
     cmds = [c for c, _ in gh.calls]
-    assert cmds[0] == ["gh", "repo", "fork", "idx/indice", "--clone", "--default-branch-only"]
+    assert cmds[0][:3] == ["gh", "api", "user"] and cmds[1] == ["gh", "repo", "fork", "idx/indice", "--clone", "--default-branch-only"]
     assert ["git", "checkout", "-b", "alta/ana-mi-paquete-0.1.0"] in cmds and ["git", "push", "-u", "origin", "alta/ana-mi-paquete-0.1.0"] in cmds
     pr = cmds[-1]
     assert pr[:4] == ["gh", "pr", "create", "--repo"] and pr[4] == "idx/indice" and "Alta: ana@mi-paquete 0.1.0" in pr
+
+
+def test_indice_propio_no_se_bifurca(carpeta, tmp_path):
+    res = AL.prepare_alta(carpeta, str(tmp_path / "s"))
+    gh = FakeGh(login="IDX")                                                  # mismo usuario que el dueño del índice (sin distinguir mayúsculas)
+    url = AL.open_pr(res, "idx/indice", run=gh, which=lambda n: "/usr/bin/gh")
+    assert url == "https://github.com/idx/indice/pull/7"
+    cmds = [c for c, _ in gh.calls]
+    assert ["gh", "repo", "clone", "idx/indice"] in cmds and not any(c[:3] == ["gh", "repo", "fork"] for c in cmds)
+    assert ["git", "push", "-u", "origin", "alta/ana-mi-paquete-0.1.0"] in cmds
+    pr = cmds[-1]
+    assert pr[:4] == ["gh", "pr", "create", "--repo"] and pr[4:7] == ["idx/indice", "--head", "alta/ana-mi-paquete-0.1.0"]
+
+
+def test_indice_ajeno_o_login_desconocido_se_bifurca(carpeta, tmp_path):
+    res = AL.prepare_alta(carpeta, str(tmp_path / "s"))
+    for login in ("otra-persona", ""):
+        gh = FakeGh(login=login)
+        AL.open_pr(res, "idx/indice", run=gh, which=lambda n: "gh")
+        cmds = [c for c, _ in gh.calls]
+        assert cmds[1][:3] == ["gh", "repo", "fork"] and "--head" not in cmds[-1]
 
 
 def test_pr_sin_gh_o_con_fallo_de_gh(carpeta, tmp_path):
