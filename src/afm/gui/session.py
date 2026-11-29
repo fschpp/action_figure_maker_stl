@@ -1733,10 +1733,14 @@ class Session:
     def _fit_hand(self, spec) -> dict:
         """Pega la mano en la figura de trabajo (como hace `pipeline.build` sobre el lado +X) y arma lo que se dibuja:
         la figura sin la mano original, la mano nueva y el informe."""
+        return self._fit_end(spec, "_hand_pin_cache")
+
+    def _fit_end(self, spec, cache_name: str) -> dict:
+        """Cuerpo común de `_fit_hand` y `_fit_foot` (la mano y el pie se pegan igual; cada uno con su caché de pasador)."""
         from ..hand import apply_hand
 
         full = S.to_manifold(self.work)
-        cache = self.__dict__.setdefault("_hand_pin_cache", {})        # el giro de la mano no cambia el ajuste del pasador
+        cache = self.__dict__.setdefault(cache_name, {})               # el giro no cambia el ajuste del pasador
         hb = apply_hand(full.trim_by_plane((1.0, 0.0, 0.0), 0.0), spec, self.project.params.ref_height,
                         self.project.params, cache)
         m = hb.frame.matrix()                                     # marco local de la mano → mundo (para colocar accesorios en el puño)
@@ -1745,7 +1749,7 @@ class Session:
         elif spec.overlap > 0:
             m[:3, 3] -= hb.frame.axis * float(spec.overlap)
         return {"figure": S.to_trimesh(S.difference(full, hb.original)), "hand": S.to_trimesh(hb.hand), "info": hb.info,
-                "matrix": m}
+                "matrix": m, "original": hb.original}
 
     def _hand_fit_key(self, spec):
         p = self.project.params
@@ -1769,6 +1773,99 @@ class Session:
                 self._hand_fit = None
                 return None
         return cache[1]
+
+    # ------------------------------------------------------------ pie estándar (camino B del plan del pie, etapa 6)
+    def extract_foot(self, points, invert: bool = False):
+        """Corta el pie de la figura de trabajo por el plano de tobillo (3 puntos del marco de trabajo). Como `extract_hand`,
+        con las palabras del pie. Devuelve (pie en el marco local del pie estándar, `WristSplit`). No cambia el proyecto."""
+        from ..hand import extract_standard_hand
+
+        if self.work is None:
+            raise ValueError(tr("session.primero_abri_una_figura"))
+        return extract_standard_hand(S.to_manifold(self.work), points, invert=invert, kind="pie")
+
+    def save_foot(self, path: str, foot_local, split) -> dict:
+        """Guarda el pie estándar (STL + `.mano.json`, el mismo formato que la mano) con la altura de figura y el STL de origen."""
+        return self.save_hand(path, foot_local, split)
+
+    def set_foot(self, path: str, points, yaw: float = 0.0, invert: bool = False, join: str | None = None) -> dict:
+        """Reemplaza el pie de este modelo por el pie estándar (STL) con el plano de tobillo de 3 puntos (marco de trabajo; vale
+        cualquiera de las dos piernas). `join`: «solape» o «giro» (pieza aparte con pasador); None conserva la actual (o «solape»).
+        Valida pegándolo ya sobre la figura y devuelve el informe. Si falla (ValueError) no cambia nada."""
+        from ..hand import DEFAULT_OVERLAP_MM, EndSpec
+
+        if self.work is None:
+            raise ValueError(tr("session.primero_abri_una_figura"))
+        if self.project.symmetry is None:
+            raise ValueError(tr("session.primero_defini_el_plano_de_simetria"))
+        path = os.path.abspath(path)
+        if not os.path.isfile(path):
+            raise ValueError(tr("session.no_existe_el_archivo_path", path=path))
+        old = self.project.foot
+        spec = EndSpec(path=path, points=tuple(tuple(float(x) for x in q) for q in points), yaw=float(yaw), invert=bool(invert),
+                       overlap=old.overlap if old else DEFAULT_OVERLAP_MM, join=join or (old.join if old else "solape"), kind="pie")
+        return self._apply_foot_spec(spec)
+
+    def adjust_foot(self, yaw: float | None = None, invert: bool | None = None, join: str | None = None) -> dict:
+        """Cambia el giro (°), el lado y/o la unión del pie de reemplazo ya elegido."""
+        cur = self.project.foot
+        if cur is None:
+            raise ValueError(tr("common.primero_elegi_un_pie_de_reemplazo"))
+        return self._apply_foot_spec(dataclasses.replace(
+            cur, yaw=cur.yaw if yaw is None else float(yaw), invert=cur.invert if invert is None else bool(invert),
+            join=cur.join if join is None else join))
+
+    def clear_foot(self) -> bool:
+        if self.project.foot is None:
+            return False
+        self.project.foot = None
+        self._foot_fit = None
+        self.outcome = None
+        return True
+
+    def _apply_foot_spec(self, spec) -> dict:
+        fit = self._fit_end(spec, "_foot_pin_cache")          # si falla no cambia nada
+        self.project.foot = spec
+        self._foot_fit = (self._foot_fit_key(spec), fit)
+        self.outcome = None
+        return fit["info"]
+
+    def _foot_fit_key(self, spec):
+        p = self.project.params
+        return (id(self.work), spec.path, tuple(spec.points), spec.yaw, spec.invert, spec.overlap, spec.join,
+                p.ref_height, p.clearance, p.min_wall, tuple(p.foot_pin.__dict__.values()))
+
+    def foot_replacement_preview(self):
+        """{"figure": figura sin el pie original, "hand": pie estándar puesto, "info": informe} o None (la clave «hand» se llama
+        igual que la de la mano para que la escena dibuje las dos con el mismo código). En caché mientras no cambie nada."""
+        spec = self.project.foot
+        if spec is None or self.work is None:
+            return None
+        key = self._foot_fit_key(spec)
+        cache = getattr(self, "_foot_fit", None)
+        if cache is None or cache[0] != key:
+            try:
+                cache = self._foot_fit = (key, self._fit_end(spec, "_foot_pin_cache"))
+            except Exception:                              # archivo borrado o plano movido a un lugar sin pie
+                self._foot_fit = None
+                return None
+        return cache[1]
+
+    def figure_without_ends(self):
+        """Figura de trabajo sin la mano ni el pie originales (los que tengan reemplazo) o None si no hay ningún reemplazo.
+        Con los dos, resta los dos originales (cada vista previa por separado solo resta el suyo). En caché."""
+        h, f = self.hand_replacement_preview(), self.foot_replacement_preview()
+        if h is None and f is None:
+            return None
+        if f is None:
+            return h["figure"]
+        if h is None:
+            return f["figure"]
+        c = getattr(self, "_ends_fig", None)
+        if c is None or c[0] is not h or c[1] is not f:
+            full = S.to_manifold(self.work)
+            c = self._ends_fig = (h, f, S.to_trimesh(S.difference(S.difference(full, h["original"]), f["original"])))
+        return c[2]
 
     def head_replacement_preview(self):
         """(malla de la cabeza de reemplazo ya escalada y apoyada en el cuello, info del ajuste) o None.
@@ -1928,6 +2025,9 @@ class Session:
         hand = self.project.hand
         if hand is not None and not os.path.isfile(hand.path):
             out.append(tr("session.la_mano_estandar_path_ya_no", path=hand.path))
+        foot = self.project.foot
+        if foot is not None and not os.path.isfile(foot.path):
+            out.append(tr("session.el_pie_estandar_path_ya_no", path=foot.path))
         return out
 
     # ------------------------------------------------------------- catálogo de piezas (plan de piezas intercambiables, Fase 8)
@@ -2646,6 +2746,8 @@ class Session:
         if probs:
             raise ValueError("; ".join(probs))
         from ..customize import needed, build_model
+        if self.project.foot is not None and (needed(self.project) or self.catalog_only()):
+            raise ValueError(tr("session.el_pie_estandar_todavia_no_se_puede"))
         if needed(self.project):
             res, limbs = build_model(S.to_manifold(self.work), self.project, self._resolved_parts(), progress)
             if progress:
@@ -2660,7 +2762,7 @@ class Session:
         res = P.build(body, self.project.limbs, self.project.params, self.project.symmetry,
                       progress=progress, trims=self.project.trims, head=self.project.head,
                       joints=self.project.joints, waist=self.project.waist, hand=self.project.hand, parts=parts,
-                      limbs_right=self.project.limbs_right)
+                      limbs_right=self.project.limbs_right, foot=self.project.foot)
         if progress:
             progress(tr("session.validando_la_figura"))
         val = P.validate(res, self.project.params, self.project.limbs, joints=self.project.joints)

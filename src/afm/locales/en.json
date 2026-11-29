@@ -156,7 +156,10 @@
   "sin_catalogo_abierto": "No catalog open",
   "si": "yes",
   "no": "no",
-  "color": "Color"
+  "color": "Color",
+  "primero_elegi_un_pie_de_reemplazo": "First choose a replacement foot (STL).",
+  "giro_del_pie": "Foot rotation (°)",
+  "pie_articulado_pieza_aparte_gira_libre": "Articulated foot (separate part, turns freely inside the leg)"
  },
  "catalog_manager": {
   "todos_los_tipos": "(all types)",
@@ -1112,7 +1115,24 @@
   "agarre_mano_mango": "grip (hand + handle)",
   "no_se_elimino_la_carpeta_no_es_un_catalogo": "Nothing was deleted: the folder is not a catalog.",
   "no_se_pudo_eliminar_el_catalogo": "Could not move the catalog to the trash (nothing was deleted): %{error}",
-  "catalogo_eliminado_root": "Catalog moved to the trash: %{root}"
+  "catalogo_eliminado_root": "Catalog moved to the trash: %{root}",
+  "pie_estandar_elegi_3_puntos_en": "Standard foot: pick 3 points on the LEFT ankle (+X). Mark point 1 always in the same place (e.g. the big-toe side) and the other two on either side of the ankle: this way the foot is oriented the same in every model. The foot is cut off and saved separately.",
+  "pie_side_cortado_verde_tobillo_v": "%{side} foot cut off (green): ankle Ø%{v} mm, %{foot_volume} mm³. If it is not the foot, use “Flip side”; if it is right, “Save standard foot…”.",
+  "primero_extrae_un_pie": "First extract a foot.",
+  "pie_extraido_descartado": "Extracted foot discarded.",
+  "pie_estandar_guardado_v_figura_a": "Standard foot saved: %{v} (figure at %{altura_figura_mm} mm).",
+  "no_se_pudo_leer_ese_pie": "Could not read that foot: %{e}",
+  "pie_de_reemplazo_elegi_3_puntos": "Replacement foot: pick 3 points on this model's ankle (either leg will do). Mark point 1 in the same place as when extracting the foot (e.g. the big-toe side) and the other two on either side of the ankle. The model's foot is discarded and the standard one is attached, unscaled.",
+  "pie_estandar_pegado_turquesa_tobillo_del": "Standard foot attached (turquoise): model ankle Ø%{v} mm, foot Ø%{v2} mm. If it does not land well, use “Flip side” or the rotation.",
+  "pie_articulado_pieza_aparte_con_pasador": "Articulated: separate part with a pin (shaft Ø%{vastago_mm}, head Ø%{cabeza_mm} mm",
+  "que_gira_libre_dentro_de_la_pierna": ") that turns freely inside the leg.",
+  "se_vuelve_a_usar_el_pie": "The model's original foot is used again.",
+  "no_habia_pie_de_reemplazo": "There was no replacement foot.",
+  "primero_extrae_el_pie_estandar_3": "First extract the standard foot (3 points on the ankle).",
+  "pie_articulado_vastago_mm_se_achica": "Articulated foot: shaft Ø (mm; it shrinks only if it does not fit in the ankle)",
+  "pie_articulado_largo_vastago_mm_labio": "Articulated foot: shaft length (mm; lip behind the head = length − 2·clearance)",
+  "pie_articulado_cabeza_mm": "Articulated foot: head Ø (mm)",
+  "pie_articulado_alto_cabeza_mm": "Articulated foot: head height (mm)"
  },
  "figure_builder": {
   "sin_soportes_resumen": "No supports: cut %{corte} mm above the tail; arms rotated forward: %{giro}",
@@ -1480,7 +1500,8 @@
   "mecanismo_de_clic": "Click mechanism",
   "rodilla_codo": "Knee / elbow",
   "mano_articulada": "Articulated hand",
-  "encendido_strip_apagado_strip2": "On: %{strip}. Off: %{strip2}."
+  "encendido_strip_apagado_strip2": "On: %{strip}. Off: %{strip2}.",
+  "pie_articulado": "Articulated foot"
  },
  "polygon_editor": {
   "necesita_al_menos_3_vertices": "needs at least 3 vertices",
@@ -1644,7 +1665,9 @@
   "color_fbx_no_existe": "The color FBX «%{ruta}» was not found: relocate it in Parameters › Color.",
   "color_fbx_distinto": "The FBX «%{ruta}» is not the file the project was built with (hash mismatch).",
   "color_roles_no_existe": "The color roles package «%{ruta}» was not found: relocate it in Parameters › Color.",
-  "color_roles_sin_vista_previa": "The texture preview does not show role-based color yet (it comes with the palette tab); it is used when exporting."
+  "color_roles_sin_vista_previa": "The texture preview does not show role-based color yet (it comes with the palette tab); it is used when exporting.",
+  "el_pie_estandar_path_ya_no": "the standard foot “%{path}” no longer exists: choose another or remove the replacement foot",
+  "el_pie_estandar_todavia_no_se_puede": "The standard foot cannot be combined with catalog parts yet: remove the replacement foot or the parts."
  },
  "step_state": {
   "y_v_mas": "and %{v} more",
@@ -1906,7 +1929,17 @@
   "agarre_borrar": "Clear the selection (plane and center)",
   "agarre_ayuda_manual": "Chosen by hand: 1) three points on the hand set the grip plane (the entry face, like a weapon's plane); 2) one click marks the circle center on that plane, where the cylinder subtracted from the hand starts; 3) optional: the center can be moved to the far end of the hand (the axis tilts). “Preview the grip” must be on to see the hand and pick.",
   "agarre_nada_que_quitar": "Nothing to remove.",
-  "guardar_la_mano_en_el_catalogo": "Save the drilled hand to the catalog"
+  "guardar_la_mano_en_el_catalogo": "Save the drilled hand to the catalog",
+  "pie_estandar": "Standard foot",
+  "extraer_pie_estandar_de_esta_figura": "Extract the standard foot from this figure (3 points on the left ankle)",
+  "invertir_lado_del_pie": "Flip the foot's side",
+  "guardar_pie_estandar": "Save standard foot…",
+  "descartar_el_pie_extraido": "Discard the extracted foot",
+  "pegar_el_pie_estandar_en_este": "Attach the standard foot to this model",
+  "pie_de_reemplazo_stl_3_puntos": "Replacement foot (STL)… (3 points on the ankle)",
+  "invertir_lado_del_pie_del_modelo": "Flip the model foot's side",
+  "volver_al_pie_original": "Back to the original foot",
+  "elegi_el_stl_del_pie": "Choose the standard foot's STL and mark 3 points on this model's ankle (either leg). Point 1 goes in the same place as when extracting the foot (e.g. the big-toe side): this way it ends up oriented without touching the rotation. The model's original foot is discarded and the standard one is attached unscaled (shown in turquoise); the other leg comes out by mirroring. “Articulated foot”: instead of welding it, the foot comes out as a separate part with a pin that goes into the leg and turns freely (it shrinks only if the ankle is thin; see Parameters → Articulated foot). Not yet available with catalog parts."
  },
  "rail": {
   "salta_al_primer_paso_que_todavia": "Jumps to the first step that still asks for something (○ missing · ⚠ review · ⟳ out of date · ▶ ready to generate).",
@@ -2182,7 +2215,12 @@
   "propagar_por_defecto_ayuda": "New figures and catalogs start with these values. You can forget them from Parameters.",
   "propagar_ahora_no": "Not now",
   "propagar_aplicar": "Apply",
-  "propagar_resultado": "Cell values propagated"
+  "propagar_resultado": "Cell values propagated",
+  "tobillo_extraer_pie": "·  ankle: extract foot",
+  "tobillo_pegar_pie_estandar": "·  ankle: attach standard foot",
+  "pie_estandar_stl": "Standard foot (STL)",
+  "guardar_pie_estandar": "Save standard foot",
+  "tobillo_del_modelo_v_mm_de": "Model ankle Ø%{v} mm · foot Ø%{v2} mm (step %{escalon_mm} mm)"
  },
  "color": {
   "ayuda_desde": "FBX with the colour texture of the same figure (mode B): besides the STLs it writes piezas_color/ (OBJ+MTL+PNG per part) and <name>_ensamblada.glb. The STLs do not change",
@@ -2492,7 +2530,8 @@
   "espejo": "mirror",
   "propio": "own",
   "cuello": "neck",
-  "disco": "disc"
+  "disco": "disc",
+  "t_pasador_pie": "Foot pin (axial section)"
  },
  "param_help": {
   "joint_shoulder_pin": "shoulder",
@@ -2536,7 +2575,8 @@
   "por_defecto": "Default: %{d}",
   "actual": "Current: %{v}",
   "si": "yes",
-  "no": "no"
+  "no": "no",
+  "joint_foot_pin": "articulated foot"
  },
  "catalog_online": {
   "todos": "All",

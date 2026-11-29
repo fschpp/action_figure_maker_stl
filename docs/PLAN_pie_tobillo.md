@@ -46,6 +46,7 @@ Cuánto está cableado (referencias a «hand/mano/muneca/wrist» por archivo, `g
 5. **CLI.** `afm extraer-pie`, `--pie`, `catalogo agregar --tobillo`. **1–2 d.**
    > **Hecha 2026-11-29 (sin `catalogo agregar --tobillo`, que va con la etapa 4).** `Project.foot` (se escribe solo si hay y fuerza la versión 2), `afm extraer-pie` y `afm build --pie`, `--pie-puntos`, `--pie-giro`, `--pie-invertir`, `--pie-union`, `--pie-solape`. Con piezas de catálogo se rechaza. `tests/test_end_cli.py` (6).
 6. **GUI.** Ventanas del pie espejo de las de la mano (la GUI GTK no se puede probar en el entorno de desarrollo, R6). **6–10 d.**
+   > **Hecha 2026-11-29 (sin pie de catálogo ni corte del tobillo en la pestaña del catálogo, que van con la etapa 4).** `Session` y `Controller` con el flujo de la mano espejado (modos `FOOT_EXTRACT` / `FOOT_PLACE`, 3 clics en el tobillo; ajustar giro, lado y unión; `figure_without_ends()` con mano y pie a la vez), `foot_pin` en Parámetros (grupo «Pie articulado») y su diagrama, sección «Pie estándar» en Planos y claves es/en/pt. La ventana GTK no se probó (R6). `tests/test_gui_foot.py`.
 
 Total B: 21–34 d si se suma todo; 19–30 d con los solapes habituales. Las etapas 1–3 y 5 (motor y CLI, sin catálogo ni GUI) son un primer hito usable: **10–16 d**.
 

@@ -10,7 +10,7 @@ import re
 import unicodedata
 
 PARAM_GROUPS = (lz("param_meta.generales"), lz("common.pasador_de_hombro"), lz("common.pasador_de_cadera"), lz("param_meta.mecanismo_de_clic"), lz("param_meta.rodilla_codo"), lz("common.cintura"),
-                lz("param_meta.mano_articulada"))
+                lz("param_meta.mano_articulada"), lz("param_meta.pie_articulado"))
 GENERATE_GROUP = lz("param_meta.sin_soportes")          # no va en la pestaña Parámetros: su fila vive en Generar › Impresión sin soportes
 
 BOOLEAN_KEYS = frozenset({"torso_mirror", "shoulder_detent", "hip_detent", "hinge_pin.neck", "hinge_pin.rod"})
@@ -35,10 +35,12 @@ def group_of(key: str) -> str:
         return PARAM_GROUPS[5]
     if key.startswith("hand_pin."):
         return PARAM_GROUPS[6]
+    if key.startswith("foot_pin."):
+        return PARAM_GROUPS[7]
     return PARAM_GROUPS[0]
 
 
-_PIN_JOINTS = frozenset({"shoulder_pin", "hip_pin", "waist_pin", "hand_pin"})
+_PIN_JOINTS = frozenset({"shoulder_pin", "hip_pin", "waist_pin", "hand_pin", "foot_pin"})
 _PIN_PARTS = frozenset({"shaft_d", "shaft_len", "head_d", "head_h"})
 
 

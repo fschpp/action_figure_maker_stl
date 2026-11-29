@@ -66,6 +66,8 @@ class Mode(Enum):
     HEAD_CUT_PLANE = "plano_corte_cabeza"   # 3 clics sobre la cabeza de reemplazo (naranja): plano que corta su base
     HAND_EXTRACT = "extraer_mano"   # 3 clics en la muñeca izquierda: corta la mano y la deja lista para guardar como mano estándar
     HAND_PLACE = "pegar_mano"       # 3 clics en la muñeca de ESTE modelo: se descarta su mano y se pega la mano estándar (STL) elegida
+    FOOT_EXTRACT = "extraer_pie"    # 3 clics en el tobillo izquierdo: corta el pie y lo deja listo para guardar como pie estándar
+    FOOT_PLACE = "pegar_pie"        # 3 clics en el tobillo de ESTE modelo: se descarta su pie y se pega el pie estándar (STL) elegido
     WAIST_PLANE = "plano_cintura"   # 3 clics: corta el torso en pecho y pelvis con un pasador robusto (giro a los costados)
     POLYGON = "silueta"
     PIN = "pasador"
@@ -138,6 +140,8 @@ _CUT_PLANE_COLOR = (1.0, 1.0, 1.0, 0.16)               # plano donde SE CORTA el
 _REPLACEMENT_HEAD_COLOR = (0.95, 0.62, 0.25, 1.0)      # cabeza de reemplazo en la vista 3D (naranja)
 _EXTRACTED_HAND_COLOR = (0.25, 0.85, 0.55, 1.0)         # mano extraída (aún sin guardar) en la vista 3D (verde)
 _REPLACEMENT_HAND_COLOR = (0.25, 0.75, 0.85, 1.0)       # mano estándar pegada en el modelo (turquesa: no se confunde con la extraída)
+_EXTRACTED_FOOT_COLOR = _EXTRACTED_HAND_COLOR            # pie extraído (aún sin guardar): verde, como la mano
+_REPLACEMENT_FOOT_COLOR = _REPLACEMENT_HAND_COLOR        # pie estándar pegado en el modelo: turquesa, como la mano
 _HAND_COLOR = (0.94, 0.74, 0.60, 1.0)                   # la mano estándar sobre el mango del arma (color piel)
 _ACCESSORY_COLOR = (0.82, 0.82, 0.88, 1.0)             # espada de prueba puesta en el puño de la mano pegada (gris claro)
 SHOW_GROUPS = ("planes", "pins", "contours")     # lo que se puede mostrar / ocultar de una vez desde la lista de planos
@@ -203,6 +207,10 @@ PARAM_FIELDS = (
     ("hand_pin.shaft_len", lz("controller.mano_articulada_largo_vastago_mm_labio"), 1.0, 10.0, 0.1, 1),
     ("hand_pin.head_d", lz("controller.mano_articulada_cabeza_mm"), 2.5, 12.0, 0.1, 1),
     ("hand_pin.head_h", lz("controller.mano_articulada_alto_cabeza_mm"), 0.5, 5.0, 0.05, 2),
+    ("foot_pin.shaft_d", lz("controller.pie_articulado_vastago_mm_se_achica"), 2.0, 10.0, 0.1, 1),
+    ("foot_pin.shaft_len", lz("controller.pie_articulado_largo_vastago_mm_labio"), 1.0, 12.0, 0.1, 1),
+    ("foot_pin.head_d", lz("controller.pie_articulado_cabeza_mm"), 3.0, 14.0, 0.1, 1),
+    ("foot_pin.head_h", lz("controller.pie_articulado_alto_cabeza_mm"), 0.5, 6.0, 0.05, 2),
     ("hip_pin.shaft_d", lz("controller.cadera_vastago_mm"), 2.0, 12.0, 0.1, 1),
     ("hip_pin.shaft_len", lz("controller.cadera_largo_vastago_mm"), 0.5, 15.0, 0.1, 1),
     ("hip_pin.head_d", lz("controller.cadera_cabeza_mm"), 3.0, 16.0, 0.1, 1),
@@ -302,6 +310,9 @@ class Controller:
         self.hand_extract: dict | None = None        # mano extraída sin guardar: hand (local), split, points, invert
         self._hand_mesh = None                       # (split, malla de la mano en el mundo) para dibujarla en verde
         self._hand_path_pending: str | None = None   # STL de la mano estándar elegida, a la espera de los 3 clics de la muñeca
+        self.foot_extract: dict | None = None        # pie extraído sin guardar: foot (local), split, points, invert
+        self._foot_mesh = None                       # (split, malla del pie en el mundo) para dibujarlo en verde
+        self._foot_path_pending: str | None = None   # STL del pie estándar elegido, a la espera de los 3 clics del tobillo
         from ..props import DEFAULT_BARBS, GripSpec
         self.grip_spec = GripSpec()                  # agarre para accesorios: valores a usar (se editan en la sección «Agarre»)
         self.grip_barbs: tuple[float, ...] = DEFAULT_BARBS
@@ -512,6 +523,7 @@ class Controller:
         self.joint_guides = {}
         self.hidden.clear()
         self.hand_extract = self._hand_mesh = None
+        self.foot_extract = self._foot_mesh = None
         self._after_load()
         msg = tr("controller.cargado_v", v=path.split('/')[-1])
         msg += self._auto_catalog()
@@ -550,6 +562,7 @@ class Controller:
         self.joint_guides = {}
         self.hidden.clear()
         self.hand_extract = self._hand_mesh = None
+        self.foot_extract = self._foot_mesh = None
         if org is not None and self.session.catalog_root:
             GUI_SETTINGS.remember_catalog(self.session.catalog_name(), self.session.catalog_root)
         self._after_load()
@@ -1103,7 +1116,7 @@ class Controller:
         if self.on_change:
             self.on_change()
 
-    _JOINT_PREVIEW_HIDE = ("figura", "voladizos", "mano:", "cabeza:reemplazo", "parte:", "accesorio:")
+    _JOINT_PREVIEW_HIDE = ("figura", "voladizos", "mano:", "pie:", "cabeza:reemplazo", "parte:", "accesorio:")
 
     def _sync_joint_preview(self, scene) -> None:
         """Dibuja SOLO la articulación (proximal tallado + distal girado) y oculta la figura (la escena no dibuja
@@ -1172,7 +1185,7 @@ class Controller:
         if self.show_joint_preview and (was in self.JOINT_TOOL_MODES or self.tool_pivot_name() is not None):
             self.show_joint_preview = False          # al terminar la herramienta vuelve la figura (la simulación solo acompaña al ajuste)
         self.mode, self.pending, self.pending_kind = Mode.VIEW, [], None
-        self._hand_path_pending = None
+        self._hand_path_pending = self._foot_path_pending = None
         if was in (Mode.HEAD_CUT_PLANE, Mode.WEAPON_CUT_PLANE, Mode.GRIP_PLANE, Mode.GRIP_CENTER, Mode.GRIP_END):
             self._rebuild_picker()           # durante el corte el picker apuntaba a la cabeza de reemplazo / al arma / a la mano
         self.clear_hover()
@@ -2982,7 +2995,7 @@ class Controller:
         """True en los modos en que se eligen puntos sobre la figura (planos de 3 puntos, guías de 4)."""
         return (self.picker is not None and not self.busy and
                 self.mode in (Mode.SYMMETRY, Mode.LIMB_PLANE, Mode.NECK_PLANE, Mode.HEAD_CUT_PLANE, Mode.WEAPON_CUT_PLANE, Mode.WAIST_PLANE, Mode.HAND_EXTRACT,
-                              Mode.HAND_PLACE, Mode.JOINT_PLANE, Mode.JOINT_LINES, Mode.JOINT_SIDE, Mode.JOINT_AXIS,
+                              Mode.HAND_PLACE, Mode.FOOT_EXTRACT, Mode.FOOT_PLACE, Mode.JOINT_PLANE, Mode.JOINT_LINES, Mode.JOINT_SIDE, Mode.JOINT_AXIS,
                               Mode.GRIP_PLANE))                    # el centro y el final del agarre son puntos del plano: sin imán a vértices
 
     def update_hover(self, px: float, py: float, width: float, height: float) -> bool:
@@ -3101,6 +3114,10 @@ class Controller:
                 self._finish_hand_extract()
             elif self.mode == Mode.HAND_PLACE:
                 self._finish_hand_place()
+            elif self.mode == Mode.FOOT_EXTRACT:
+                self._finish_foot_extract()
+            elif self.mode == Mode.FOOT_PLACE:
+                self._finish_foot_place()
             elif self.mode == Mode.JOINT_PLANE:
                 self._finish_joint_plane()
             elif self.mode == Mode.GRIP_PLANE:
@@ -3273,6 +3290,61 @@ class Controller:
         self.grip_spec = replace(self.grip_spec, **{key: float(value)})
         self._changed(scene=False)
         return True
+
+    # ------------------------------------------------------------ pie estándar (extraer; espejo de la mano)
+    def start_foot_extract(self) -> None:
+        if not self._need_loaded():
+            return
+        if self.session.project.symmetry is None:
+            self._changed(tr("controller.primero_defini_el_plano_de_simetria_3"), scene=False)
+            return
+        self.cancel(quiet=True)
+        self.foot_extract = self._foot_mesh = None
+        self.mode = Mode.FOOT_EXTRACT
+        self._changed(tr("controller.pie_estandar_elegi_3_puntos_en"))
+
+    def _finish_foot_extract(self) -> None:
+        pts, self.pending = self.pending, []
+        self._run_foot_extract([tuple(map(float, q)) for q in pts], invert=False)
+
+    def _run_foot_extract(self, points, invert: bool) -> bool:
+        try:
+            foot, split = self.session.extract_foot(points, invert=invert)
+        except ValueError as e:
+            self.mode = Mode.VIEW
+            self.foot_extract = self._foot_mesh = None
+            self._changed(tr("controller.no_sirve_e_proba_de_nuevo", e=e))
+            return False
+        self.foot_extract = {"foot": foot, "split": split, "points": points, "invert": invert}
+        self._foot_mesh = None
+        self.mode = Mode.VIEW
+        side = "izquierdo" if split.frame.center[0] > 0 else "derecho"
+        self._changed(tr("controller.pie_side_cortado_verde_tobillo_v", side=side, v=f"{2 * split.face_radius:.1f}", foot_volume=f"{split.hand_volume:.0f}"))
+        return True
+
+    def invert_foot_extract(self) -> None:
+        """Vuelve a cortar con los mismos 3 puntos tomando el otro lado del plano como pie."""
+        if self.foot_extract is None:
+            self._changed(tr("controller.primero_extrae_un_pie"), scene=False)
+            return
+        self._run_foot_extract(self.foot_extract["points"], invert=not self.foot_extract["invert"])
+
+    def discard_foot_extract(self) -> None:
+        self.foot_extract = self._foot_mesh = None
+        self._changed(tr("controller.pie_extraido_descartado"))
+
+    def save_foot_extract(self, path: str) -> dict | None:
+        """Guarda el pie extraído como pie estándar (STL + `.mano.json` al lado)."""
+        if self.foot_extract is None:
+            self._changed(tr("controller.primero_extrae_un_pie"), scene=False)
+            return None
+        meta = self.session.save_foot(path, self.foot_extract["foot"], self.foot_extract["split"])
+        msg = tr("controller.pie_estandar_guardado_v_figura_a", v=path.split('/')[-1], altura_figura_mm=f"{meta['altura_figura_mm']:g}")
+        from ..hand import LINE_HEIGHT_MM
+        if abs(float(meta["altura_figura_mm"]) - LINE_HEIGHT_MM) > 0.5:
+            msg += (' ' + tr("controller.aviso_la_linea_usa_figuras_de", line_height_mm=f"{LINE_HEIGHT_MM:g}"))
+        self._changed(msg, scene=False)
+        return meta
 
     # ---- elección manual del taladro: plano (3 puntos) → centro del círculo → (opcional) centro al final de la mano
     def _grip_source_key(self):
@@ -4300,6 +4372,84 @@ class Controller:
         cur = self.session.project.hand
         return self.set_hand_adjust(invert=None if cur is None else not cur.invert)
 
+    # ------------------------------------------------------------ pie estándar (pegar en este modelo; espejo de la mano)
+    def start_foot_place(self, path: str) -> None:
+        """Pie de reemplazo: con el STL del pie estándar elegido, pide los 3 puntos del tobillo de este modelo."""
+        if not self._need_loaded():
+            return
+        if self.session.project.symmetry is None:
+            self._changed(tr("controller.primero_defini_el_plano_de_simetria_3"), scene=False)
+            return
+        from ..hand import load_standard_hand
+        try:
+            load_standard_hand(path)
+        except Exception as e:                                  # archivo ilegible, no es una malla, JSON de otra versión…
+            self._changed(tr("controller.no_se_pudo_leer_ese_pie", e=e), scene=False)
+            return
+        self.cancel(quiet=True)
+        self._foot_path_pending = path
+        self.mode = Mode.FOOT_PLACE
+        self._changed(tr("controller.pie_de_reemplazo_elegi_3_puntos"))
+
+    def _finish_foot_place(self) -> None:
+        pts, self.pending = self.pending, []
+        path, self._foot_path_pending = self._foot_path_pending, None
+        self.mode = Mode.VIEW
+        try:
+            info = self.session.set_foot(path, [tuple(map(float, q)) for q in pts])
+        except ValueError as e:
+            self._changed(tr("controller.no_sirve_e_proba_de_nuevo_2", e=e))
+            return
+        self._changed(self._foot_fit_message(info))
+
+    @staticmethod
+    def _foot_fit_message(info: dict) -> str:
+        msg = tr("controller.pie_estandar_pegado_turquesa_tobillo_del", v=f"{2 * info['radio_brazo_mm']:.1f}", v2=f"{2 * info['radio_mano_mm']:.1f}")
+        pin = info.get("pasador")
+        if pin:
+            msg += (' ' + tr("controller.pie_articulado_pieza_aparte_con_pasador", vastago_mm=f"{pin['vastago_mm']:.1f}", cabeza_mm=f"{pin['cabeza_mm']:.1f}")
+                    + (f", ×{pin['escala']:.2f}" if pin["escala"] < 1 else "") + tr("controller.que_gira_libre_dentro_de_la_pierna"))
+        for a in info["avisos"]:
+            msg += (' ' + tr("controller.aviso_a", a=a))
+        return msg
+
+    def set_foot_adjust(self, yaw: float | None = None, invert: bool | None = None, join: str | None = None) -> bool:
+        """Cambia el giro (°), el lado y/o la unión («solape» / «giro») del pie de reemplazo ya pegado. Si no sirve, no cambia nada."""
+        if not self._need_loaded():
+            return False
+        try:
+            info = self.session.adjust_foot(yaw, invert, join)
+        except ValueError as e:
+            self._changed(tr("controller.no_sirve_e_2", e=e), scene=False)
+            return False
+        self._changed(self._foot_fit_message(info))
+        return True
+
+    def set_foot_swivel(self, on: bool) -> bool:
+        """Pie articulado: pieza aparte con pasador que gira libre dentro de la pierna (False = soldado a la pierna)."""
+        return self.set_foot_adjust(join="giro" if on else "solape")
+
+    def invert_foot_place(self) -> bool:
+        cur = self.session.project.foot
+        return self.set_foot_adjust(invert=None if cur is None else not cur.invert)
+
+    def clear_foot(self) -> None:
+        self._changed(tr("controller.se_vuelve_a_usar_el_pie") if self.session.clear_foot()
+                      else tr("controller.no_habia_pie_de_reemplazo"))
+
+    def foot_fit(self):
+        """{"figure", "hand", "info"} del pie de reemplazo para dibujarlo, o None si no hay."""
+        return self.session.foot_replacement_preview() if self.loaded else None
+
+    def foot_preview(self):
+        """Malla del pie extraído en el marco de trabajo (para dibujarlo), o None."""
+        if self.foot_extract is None:
+            return None
+        split = self.foot_extract["split"]
+        if self._foot_mesh is None or self._foot_mesh[0] is not split:
+            self._foot_mesh = (split, S.to_trimesh(split.hand))
+        return self._foot_mesh[1]
+
     # ------------------------------------------------------------- catálogo de piezas (Fase 8)
     def open_catalog(self, path: str) -> bool:
         """Abre el catálogo de la línea; deja en el mensaje cuántas piezas trae y lo que difiere de esta figura."""
@@ -4841,6 +4991,7 @@ class Controller:
             self._changed(tr("controller.ni_la_cintura_ni_la_muneca"), scene=False)
             return False
         self.hand_extract = self._hand_mesh = None
+        self.foot_extract = self._foot_mesh = None
         self._changed(tr("controller.ajustado_al_patron_n_cambio_s", n=n))
         return True
 
@@ -5442,6 +5593,10 @@ class Controller:
             return self._why_stl() or (None if self.hand_extract is not None else tr("controller.primero_extrae_la_mano_estandar_3"))
         if what == "hand_placed":
             return self._why_stl() or (None if proj.hand is not None else tr("common.primero_elegi_una_mano_de_reemplazo"))
+        if what == "foot_extract":
+            return self._why_stl() or (None if self.foot_extract is not None else tr("controller.primero_extrae_el_pie_estandar_3"))
+        if what == "foot_placed":
+            return self._why_stl() or (None if proj.foot is not None else tr("common.primero_elegi_un_pie_de_reemplazo"))
         if what == "outcome":
             if self.busy:
                 return self._WAIT
@@ -5873,8 +6028,12 @@ class Controller:
         extra = {} if cplane is None else {"clip_plane": cplane}      # modo PIN o cabeza de reemplazo
         found = self.overhang_faces() if self.show_overhangs else None
         hfit = self.hand_fit() if not (found is not None and found[0].any()) else None   # con voladizos se ve la figura tal cual
-        parts_fig = pin_plane is None and hfit is None and self.parts_replace_figure()
-        base = sess.work if hfit is None else hfit["figure"]          # con mano de reemplazo, sin la mano original
+        ffit = self.foot_fit() if not (found is not None and found[0].any()) else None   # ídem el pie de reemplazo
+        parts_fig = pin_plane is None and hfit is None and ffit is None and self.parts_replace_figure()
+        if hfit is None and ffit is None:
+            base = sess.work
+        else:                                                        # con mano y/o pie de reemplazo, sin los originales
+            base = sess.figure_without_ends()
         drawn = []                                                   # (nombre, malla, color) para dibujar su espejo
         if found is not None and found[0].any():
             mask = found[0]
@@ -5892,7 +6051,7 @@ class Controller:
                      if pv.mesh is not None and pv.kind not in ("arm", "leg")       # brazos y piernas ya llevan su espejo
                      and not (pl == "cabeza" and self._replacement_head_shown())]
         else:
-            tpart = self._texture_for_scene() if (pin_plane is None and hfit is None and hprev is None) else None
+            tpart = self._texture_for_scene() if (pin_plane is None and hfit is None and ffit is None and hprev is None) else None
             if tpart is not None:                                   # vista previa: el FBX con su textura en lugar de la malla gris
                 scene.set_textured_mesh("figura", tpart.mesh, tpart.corner_uv, tpart.image, clip_x=clip, key=id(tpart), **extra)
             else:
@@ -5912,10 +6071,15 @@ class Controller:
         else:
             scene.remove("mano:reemplazo")
             scene.remove("accesorio:agarre")
+        if ffit is not None:
+            scene.set_mesh("pie:reemplazo", ffit["hand"], color=_REPLACEMENT_FOOT_COLOR, clip_x=clip)
+            drawn.append(("pie:reemplazo", ffit["hand"], _MIRROR_COLOR))
+        else:
+            scene.remove("pie:reemplazo")
         if hprev is not None:
             scene.set_mesh("cabeza:reemplazo", hprev[0], color=_REPLACEMENT_HEAD_COLOR, clip_x=clip)
             if pin_plane is None and not parts_fig:    # el espejo no lleva la cabeza original (la nueva no se simetriza)
-                drawn = [("figura", self._work_without_head(), _MIRROR_COLOR)] + [d for d in drawn if d[0] == "mano:reemplazo"]
+                drawn = [("figura", self._work_without_head(), _MIRROR_COLOR)] + [d for d in drawn if d[0] in ("mano:reemplazo", "pie:reemplazo")]
         else:
             scene.remove("cabeza:reemplazo")
         hand = self.hand_preview()
@@ -5923,6 +6087,11 @@ class Controller:
             scene.set_mesh("mano:extraida", hand, color=_EXTRACTED_HAND_COLOR, clip_x=clip)
         else:
             scene.remove("mano:extraida")
+        foot = self.foot_preview()
+        if foot is not None:
+            scene.set_mesh("pie:extraido", foot, color=_EXTRACTED_FOOT_COLOR, clip_x=clip)
+        else:
+            scene.remove("pie:extraido")
         self._sync_part_previews(scene, clip)
         self._sync_cut_numbers(scene)
         hs = self.plane_half_size

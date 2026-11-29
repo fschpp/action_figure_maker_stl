@@ -156,7 +156,10 @@
   "sin_catalogo_abierto": "Sin catálogo abierto",
   "si": "sí",
   "no": "no",
-  "color": "Color"
+  "color": "Color",
+  "primero_elegi_un_pie_de_reemplazo": "Primero elegí un pie de reemplazo (STL).",
+  "giro_del_pie": "Giro del pie (°)",
+  "pie_articulado_pieza_aparte_gira_libre": "Pie articulado (pieza aparte, gira libre dentro de la pierna)"
  },
  "catalog_manager": {
   "todos_los_tipos": "(todos los tipos)",
@@ -1112,7 +1115,24 @@
   "agarre_mano_mango": "agarre (mano + mango)",
   "no_se_elimino_la_carpeta_no_es_un_catalogo": "No se eliminó nada: la carpeta no es un catálogo.",
   "no_se_pudo_eliminar_el_catalogo": "No se pudo mandar el catálogo a la papelera (no se borró nada): %{error}",
-  "catalogo_eliminado_root": "Catálogo enviado a la papelera: %{root}"
+  "catalogo_eliminado_root": "Catálogo enviado a la papelera: %{root}",
+  "pie_estandar_elegi_3_puntos_en": "Pie estándar: elegí 3 puntos en el tobillo IZQUIERDO (+X). Marcá el punto 1 siempre en el mismo lugar (p. ej. el lado del dedo gordo) y los otros dos a ambos lados del tobillo: así el pie queda orientado igual en todos los modelos. Lo del pie se corta y se guarda aparte.",
+  "pie_side_cortado_verde_tobillo_v": "Pie %{side} cortado (verde): tobillo Ø%{v} mm, %{foot_volume} mm³. Si no es el pie, usá «Invertir lado»; si está bien, «Guardar pie estándar…».",
+  "primero_extrae_un_pie": "Primero extraé un pie.",
+  "pie_extraido_descartado": "Pie extraído descartado.",
+  "pie_estandar_guardado_v_figura_a": "Pie estándar guardado: %{v} (figura a %{altura_figura_mm} mm).",
+  "no_se_pudo_leer_ese_pie": "No se pudo leer ese pie: %{e}",
+  "pie_de_reemplazo_elegi_3_puntos": "Pie de reemplazo: elegí 3 puntos en el tobillo de este modelo (vale cualquiera de las dos piernas). Marcá el punto 1 en el mismo lugar que al extraer el pie (p. ej. el lado del dedo gordo) y los otros dos a ambos lados del tobillo. Se descarta el pie del modelo y se pega el estándar, sin escalarlo.",
+  "pie_estandar_pegado_turquesa_tobillo_del": "Pie estándar pegado (turquesa): tobillo del modelo Ø%{v} mm, del pie Ø%{v2} mm. Si no cae bien usá «Invertir lado» o el giro.",
+  "pie_articulado_pieza_aparte_con_pasador": "Articulado: pieza aparte con pasador (vástago Ø%{vastago_mm}, cabeza Ø%{cabeza_mm} mm",
+  "que_gira_libre_dentro_de_la_pierna": ") que gira libre dentro de la pierna.",
+  "se_vuelve_a_usar_el_pie": "Se vuelve a usar el pie original del modelo.",
+  "no_habia_pie_de_reemplazo": "No había pie de reemplazo.",
+  "primero_extrae_el_pie_estandar_3": "Primero extraé el pie estándar (3 puntos en el tobillo).",
+  "pie_articulado_vastago_mm_se_achica": "Pie articulado: Ø vástago (mm; se achica solo si no entra en el tobillo)",
+  "pie_articulado_largo_vastago_mm_labio": "Pie articulado: largo vástago (mm; labio tras la cabeza = largo − 2·holgura)",
+  "pie_articulado_cabeza_mm": "Pie articulado: Ø cabeza (mm)",
+  "pie_articulado_alto_cabeza_mm": "Pie articulado: alto cabeza (mm)"
  },
  "figure_builder": {
   "sin_soportes_resumen": "Sin soportes: corte a %{corte} mm sobre la cola; brazos girados hacia adelante: %{giro}",
@@ -1480,7 +1500,8 @@
   "mecanismo_de_clic": "Mecanismo de clic",
   "rodilla_codo": "Rodilla / codo",
   "mano_articulada": "Mano articulada",
-  "encendido_strip_apagado_strip2": "Encendido: %{strip}. Apagado: %{strip2}."
+  "encendido_strip_apagado_strip2": "Encendido: %{strip}. Apagado: %{strip2}.",
+  "pie_articulado": "Pie articulado"
  },
  "polygon_editor": {
   "necesita_al_menos_3_vertices": "necesita al menos 3 vértices",
@@ -1644,7 +1665,9 @@
   "color_fbx_no_existe": "No se encuentra el FBX de color «%{ruta}»: relocalizalo en Parámetros › Color.",
   "color_fbx_distinto": "El FBX «%{ruta}» no es el mismo archivo con el que se armó el proyecto (el hash no coincide).",
   "color_roles_no_existe": "No se encuentra el paquete de roles de color «%{ruta}»: relocalizalo en Parámetros › Color.",
-  "color_roles_sin_vista_previa": "La vista previa de la textura todavía no muestra el color por roles (llega con la pestaña de paleta); al exportar sí se usa."
+  "color_roles_sin_vista_previa": "La vista previa de la textura todavía no muestra el color por roles (llega con la pestaña de paleta); al exportar sí se usa.",
+  "el_pie_estandar_path_ya_no": "el pie estándar «%{path}» ya no existe: elegí otro o quitá el pie de reemplazo",
+  "el_pie_estandar_todavia_no_se_puede": "El pie estándar todavía no se puede combinar con piezas de catálogo: quitá el pie de reemplazo o las piezas."
  },
  "step_state": {
   "y_v_mas": "y %{v} más",
@@ -1906,7 +1929,17 @@
   "agarre_borrar": "Borrar la elección (plano y centro)",
   "agarre_ayuda_manual": "Se elige a mano: 1) tres puntos sobre la mano fijan el plano de la empuñadura (la cara de entrada, igual que el plano de un arma); 2) un clic marca el centro del círculo sobre ese plano, de donde sale el cilindro que se resta de la mano; 3) opcional: el centro puede desplazarse al final de la mano (el eje se inclina). Hace falta «Previsualizar el agarre» para ver la mano y elegir.",
   "agarre_nada_que_quitar": "No hay nada que quitar.",
-  "guardar_la_mano_en_el_catalogo": "Guardar la mano taladrada en el catálogo"
+  "guardar_la_mano_en_el_catalogo": "Guardar la mano taladrada en el catálogo",
+  "pie_estandar": "Pie estándar",
+  "extraer_pie_estandar_de_esta_figura": "Extraer pie estándar de esta figura (3 puntos en el tobillo izquierdo)",
+  "invertir_lado_del_pie": "Invertir lado del pie",
+  "guardar_pie_estandar": "Guardar pie estándar…",
+  "descartar_el_pie_extraido": "Descartar el pie extraído",
+  "pegar_el_pie_estandar_en_este": "Pegar el pie estándar en este modelo",
+  "pie_de_reemplazo_stl_3_puntos": "Pie de reemplazo (STL)… (3 puntos en el tobillo)",
+  "invertir_lado_del_pie_del_modelo": "Invertir lado del pie del modelo",
+  "volver_al_pie_original": "Volver al pie original",
+  "elegi_el_stl_del_pie": "Elegí el STL del pie estándar y marcá 3 puntos en el tobillo de este modelo (cualquiera de las dos piernas). El punto 1 va en el mismo lugar que al extraer el pie (p. ej. el lado del dedo gordo): así queda orientado sin tocar el giro. El pie original del modelo se descarta y el estándar se pega sin escalarlo (se ve en turquesa); la otra pierna sale por espejo. «Pie articulado»: en vez de soldarlo, el pie sale como pieza aparte con un pasador que entra en la pierna y gira libre (se achica solo si el tobillo es fino; ver Parámetros → Pie articulado). Con piezas de catálogo todavía no se puede."
  },
  "rail": {
   "salta_al_primer_paso_que_todavia": "Salta al primer paso que todavía pide algo (○ falta · ⚠ revisar · ⟳ desactualizado · ▶ listo para generar).",
@@ -2182,7 +2215,12 @@
   "propagar_por_defecto_ayuda": "Las figuras y los catálogos nuevos arrancan con estos valores. Se pueden olvidar desde Parámetros.",
   "propagar_ahora_no": "Ahora no",
   "propagar_aplicar": "Aplicar",
-  "propagar_resultado": "Valores de la celda propagados"
+  "propagar_resultado": "Valores de la celda propagados",
+  "tobillo_extraer_pie": "·  tobillo: extraer pie",
+  "tobillo_pegar_pie_estandar": "·  tobillo: pegar pie estándar",
+  "pie_estandar_stl": "Pie estándar (STL)",
+  "guardar_pie_estandar": "Guardar pie estándar",
+  "tobillo_del_modelo_v_mm_de": "Tobillo del modelo Ø%{v} mm · del pie Ø%{v2} mm (escalón %{escalon_mm} mm)"
  },
  "color": {
   "ayuda_desde": "FBX con la textura de color de la misma figura (modo B): además de los STL, deja piezas_color/ (OBJ+MTL+PNG por pieza) y <nombre>_ensamblada.glb. Los STL no cambian",
@@ -2492,7 +2530,8 @@
   "espejo": "espejo",
   "propio": "propio",
   "cuello": "cuello",
-  "disco": "disco"
+  "disco": "disco",
+  "t_pasador_pie": "Pasador de pie (corte por el eje)"
  },
  "param_help": {
   "joint_shoulder_pin": "del hombro",
@@ -2536,7 +2575,8 @@
   "por_defecto": "Por defecto: %{d}",
   "actual": "Actual: %{v}",
   "si": "sí",
-  "no": "no"
+  "no": "no",
+  "joint_foot_pin": "del pie articulado"
  },
  "catalog_online": {
   "todos": "Todos",

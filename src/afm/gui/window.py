@@ -47,7 +47,7 @@ DRAG_THRESHOLD_PX = 4.0
 # flechas -> (derecha, arriba) sobre la cara de contacto vista de frente
 _ARROWS = {Gdk.KEY_Left: (-1, 0), Gdk.KEY_Right: (1, 0), Gdk.KEY_Up: (0, 1), Gdk.KEY_Down: (0, -1)}
 _MODE_TITLES = {Mode.VIEW: "", Mode.CROWN: lz("window.marcando_coronilla"), Mode.SYMMETRY: lz("window.plano_de_simetria"),
-                Mode.LIMB_PLANE: lz("window.plano_de_un_miembro"), Mode.NECK_PLANE: lz("window.plano_del_cuello"), Mode.HEAD_CUT_PLANE: lz("window.corte_de_la_base_de_la"), Mode.WEAPON_CUT_PLANE: lz("window.corte_del_mango_del_arma"), Mode.WAIST_PLANE: lz("window.plano_de_la_cintura"), Mode.HAND_EXTRACT: lz("window.muneca_extraer_mano"), Mode.HAND_PLACE: lz("window.muneca_pegar_mano_estandar"), Mode.POLYGON: lz("window.dibujando_silueta"),
+                Mode.LIMB_PLANE: lz("window.plano_de_un_miembro"), Mode.NECK_PLANE: lz("window.plano_del_cuello"), Mode.HEAD_CUT_PLANE: lz("window.corte_de_la_base_de_la"), Mode.WEAPON_CUT_PLANE: lz("window.corte_del_mango_del_arma"), Mode.WAIST_PLANE: lz("window.plano_de_la_cintura"), Mode.HAND_EXTRACT: lz("window.muneca_extraer_mano"), Mode.HAND_PLACE: lz("window.muneca_pegar_mano_estandar"), Mode.FOOT_EXTRACT: lz("window.tobillo_extraer_pie"), Mode.FOOT_PLACE: lz("window.tobillo_pegar_pie_estandar"), Mode.POLYGON: lz("window.dibujando_silueta"),
                 Mode.GRIP_PLANE: lz("window.agarre_plano_de_la_empunadura"), Mode.GRIP_CENTER: lz("window.agarre_centro_del_taladro"), Mode.GRIP_END: lz("window.agarre_centro_al_final"),
                 Mode.PIN: lz("window.colocando_pasador"), Mode.TRIM_PICK: lz("window.colocando_recorte"),
                 Mode.JOINT_PLANE: lz("window.plano_de_articulacion"), Mode.JOINT_AXIS: lz("window.colocando_eje_de_bisagra"),
@@ -698,8 +698,8 @@ class MainWindow(Gtk.ApplicationWindow):
                 self._grip_preview_soon()                          # cambió el canal, la inclinación, el Ø o la mano
             gate(self.btn_open, ctrl.blocked("open"))      # no se cambia de archivo en medio de una tarea
             has_sym = ctrl.session.project.symmetry is not None
-            gate((self.btn_arm, self.btn_leg, self.btn_neck, self.btn_waist, self.btn_hand, self.btn_hand_stl),
-                 ctrl.blocked("sym"))
+            gate((self.btn_arm, self.btn_leg, self.btn_neck, self.btn_waist, self.btn_hand, self.btn_hand_stl,
+                  self.btn_foot, self.btn_foot_stl), ctrl.blocked("sym"))
             gate((self.btn_neck_floor, self.btn_waist_floor), ctrl.blocked("sym"))
             for place, spin in self.spin_floor.items():            # «Altura sobre el piso»: solo con el plano paralelo al piso puesto
                 h = ctrl.session.floor_cut_height(place) if loaded else None
@@ -718,6 +718,15 @@ class MainWindow(Gtk.ApplicationWindow):
             fit = ctrl.hand_fit() if placed is not None else None
             self.lbl_hand_fit.set_text("" if fit is None else
                                        tr("window.muneca_del_modelo_v_mm_de", v=f"{2 * fit['info']['radio_brazo_mm']:.1f}", v2=f"{2 * fit['info']['radio_mano_mm']:.1f}", escalon_mm=f"{fit['info']['escalon_mm']:.1f}"))
+            gate((self.btn_foot_invert, self.btn_foot_save, self.btn_foot_drop), ctrl.blocked("foot_extract"))
+            placed_foot = ctrl.session.project.foot if loaded else None
+            gate((self.btn_foot_flip, self.btn_foot_orig, self.spin_foot_yaw, self.chk_foot_swivel), ctrl.blocked("foot_placed"))
+            self.chk_foot_swivel.set_active(placed_foot is not None and placed_foot.join == "giro")
+            if placed_foot is not None and abs(self.spin_foot_yaw.get_value() - placed_foot.yaw) > 1e-9:
+                self.spin_foot_yaw.set_value(placed_foot.yaw)
+            ffit = ctrl.foot_fit() if placed_foot is not None else None
+            self.lbl_foot_fit.set_text("" if ffit is None else
+                                       tr("window.tobillo_del_modelo_v_mm_de", v=f"{2 * ffit['info']['radio_brazo_mm']:.1f}", v2=f"{2 * ffit['info']['radio_mano_mm']:.1f}", escalon_mm=f"{ffit['info']['escalon_mm']:.1f}"))
             self._sync_catalog(loaded)
             gate((self.btn_knee, self.btn_elbow, self.btn_elbow_lines), ctrl.blocked("limbs"))
             head = ctrl.session.project.head
@@ -2073,6 +2082,16 @@ class MainWindow(Gtk.ApplicationWindow):
     def _on_hand_replacement(self, *_):
         self._pick_file(tr("window.mano_estandar_stl"), ["*.stl"], tr("window.archivos_stl"), self.ctrl.start_hand_place)
 
+    def _on_foot_replacement(self, *_):
+        self._pick_file(tr("window.pie_estandar_stl"), ["*.stl"], tr("window.archivos_stl"), self.ctrl.start_foot_place)
+
+    def _on_foot_yaw(self, spin: Gtk.SpinButton) -> None:
+        foot = self.ctrl.session.project.foot
+        if self._updating or foot is None:
+            return
+        if abs(spin.get_value() - foot.yaw) > 1e-9:
+            self.ctrl.set_foot_adjust(yaw=spin.get_value())
+
     def _on_hand_yaw(self, spin: Gtk.SpinButton) -> None:
         hand = self.ctrl.session.project.hand
         if self._updating or hand is None:
@@ -2852,6 +2871,22 @@ class MainWindow(Gtk.ApplicationWindow):
 
     def _on_grip_save_plate(self, *_):
         self._save_as(tr("window.guardar_placa_de_espadas_de_prueba"), f"{self._grip_stem()}_espadas_prueba.stl", self.ctrl.save_grip_plate)
+
+    def _on_save_foot(self, *_):
+        dlg = Gtk.FileDialog(title=tr("window.guardar_pie_estandar"))
+        dlg.set_initial_name("pie_estandar.stl")
+
+        def finished(d, res):
+            try:
+                f = d.save_finish(res)
+            except GLib.Error:
+                return
+            try:
+                self.ctrl.save_foot_extract(f.get_path())
+            except Exception as e:          # noqa: BLE001
+                self._error(e)
+
+        dlg.save(self, None, finished)
 
     def _on_save_hand(self, *_):
         dlg = Gtk.FileDialog(title=tr("window.guardar_mano_estandar"))

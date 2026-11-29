@@ -22,6 +22,8 @@ MODE_HELP: dict[Mode, tuple[str, tuple[str, ...]]] = {
     Mode.HEAD_CUT_PLANE: (_PLANE3, ("undo_point", "cancel")),
     Mode.HAND_EXTRACT: (_PLANE3, ("undo_point", "cancel")),
     Mode.HAND_PLACE: (_PLANE3, ("undo_point", "cancel")),
+    Mode.FOOT_EXTRACT: (_PLANE3, ("undo_point", "cancel")),
+    Mode.FOOT_PLACE: (_PLANE3, ("undo_point", "cancel")),
     Mode.WAIST_PLANE: (_PLANE3, ("undo_point", "cancel")),
     Mode.JOINT_PLANE: (_PLANE3, ("undo_point", "cancel")),
     Mode.JOINT_LINES: (lz("mode_bar.clic_4_puntos_de_frente_arribacodo"),

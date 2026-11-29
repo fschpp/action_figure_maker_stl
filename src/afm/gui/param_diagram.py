@@ -423,7 +423,7 @@ def scene_id_for_key(key: str) -> tuple:
         return ("flat",)
     if key == "waist_twist":
         return ("waist",)
-    if "_pin." in key and key.split(".")[0] in ("shoulder_pin", "hip_pin", "waist_pin", "hand_pin"):
+    if "_pin." in key and key.split(".")[0] in ("shoulder_pin", "hip_pin", "waist_pin", "hand_pin", "foot_pin"):
         return ("pin", key.split(".")[0])
     if key in ("shoulder_detent", "hip_detent"):
         return ("disc",)
@@ -442,6 +442,7 @@ def scene_id_for_key(key: str) -> tuple:
 
 SCENE_TITLES = {("pin", "shoulder_pin"): "diagrama.t_pasador_hombro", ("pin", "hip_pin"): "diagrama.t_pasador_cadera",
                 ("pin", "waist_pin"): "diagrama.t_pasador_cintura", ("pin", "hand_pin"): "diagrama.t_pasador_mano",
+                ("pin", "foot_pin"): "diagrama.t_pasador_pie",
                 ("face",): "diagrama.t_cara", ("sit",): "diagrama.t_sentada", ("print",): "diagrama.t_angulo_impresion",
                 ("mirror",): "diagrama.t_espejo", ("flat",): "diagrama.t_sin_soportes", ("waist",): "diagrama.t_giro_cintura",
                 ("disc",): "diagrama.t_disco_clic", ("finger",): "diagrama.t_lengueta_clic",

@@ -156,7 +156,10 @@
   "sin_catalogo_abierto": "Sem catálogo aberto",
   "si": "sim",
   "no": "não",
-  "color": "Cor"
+  "color": "Cor",
+  "primero_elegi_un_pie_de_reemplazo": "Escolha primeiro um pé de substituição (STL).",
+  "giro_del_pie": "Giro do pé (°)",
+  "pie_articulado_pieza_aparte_gira_libre": "Pé articulado (peça separada, gira livre dentro da perna)"
  },
  "catalog_manager": {
   "todos_los_tipos": "(todos os tipos)",
@@ -1112,7 +1115,24 @@
   "agarre_mano_mango": "pegada (mão + cabo)",
   "no_se_elimino_la_carpeta_no_es_un_catalogo": "Nada foi excluído: a pasta não é um catálogo.",
   "no_se_pudo_eliminar_el_catalogo": "Não foi possível enviar o catálogo para a lixeira (nada foi excluído): %{error}",
-  "catalogo_eliminado_root": "Catálogo enviado para a lixeira: %{root}"
+  "catalogo_eliminado_root": "Catálogo enviado para a lixeira: %{root}",
+  "pie_estandar_elegi_3_puntos_en": "Pé padrão: escolha 3 pontos no tornozelo ESQUERDO (+X). Marque o ponto 1 sempre no mesmo lugar (p. ex. o lado do dedão) e os outros dois de cada lado do tornozelo: assim o pé fica orientado igual em todos os modelos. O pé é cortado e salvo à parte.",
+  "pie_side_cortado_verde_tobillo_v": "Pé %{side} cortado (verde): tornozelo Ø%{v} mm, %{foot_volume} mm³. Se não for o pé, use “Inverter lado”; se estiver certo, “Salvar pé padrão…”.",
+  "primero_extrae_un_pie": "Extraia primeiro um pé.",
+  "pie_extraido_descartado": "Pé extraído descartado.",
+  "pie_estandar_guardado_v_figura_a": "Pé padrão salvo: %{v} (figura a %{altura_figura_mm} mm).",
+  "no_se_pudo_leer_ese_pie": "Não foi possível ler esse pé: %{e}",
+  "pie_de_reemplazo_elegi_3_puntos": "Pé de substituição: escolha 3 pontos no tornozelo deste modelo (vale qualquer uma das duas pernas). Marque o ponto 1 no mesmo lugar que ao extrair o pé (p. ex. o lado do dedão) e os outros dois de cada lado do tornozelo. Descarta-se o pé do modelo e cola-se o padrão, sem escalar.",
+  "pie_estandar_pegado_turquesa_tobillo_del": "Pé padrão colado (turquesa): tornozelo do modelo Ø%{v} mm, do pé Ø%{v2} mm. Se não ficar bem, use “Inverter lado” ou o giro.",
+  "pie_articulado_pieza_aparte_con_pasador": "Articulado: peça separada com pino (haste Ø%{vastago_mm}, cabeça Ø%{cabeza_mm} mm",
+  "que_gira_libre_dentro_de_la_pierna": ") que gira livre dentro da perna.",
+  "se_vuelve_a_usar_el_pie": "Volta-se a usar o pé original do modelo.",
+  "no_habia_pie_de_reemplazo": "Não havia pé de substituição.",
+  "primero_extrae_el_pie_estandar_3": "Extraia primeiro o pé padrão (3 pontos no tornozelo).",
+  "pie_articulado_vastago_mm_se_achica": "Pé articulado: Ø da haste (mm; só diminui se não couber no tornozelo)",
+  "pie_articulado_largo_vastago_mm_labio": "Pé articulado: comprimento da haste (mm; lábio atrás da cabeça = comprimento − 2·folga)",
+  "pie_articulado_cabeza_mm": "Pé articulado: Ø da cabeça (mm)",
+  "pie_articulado_alto_cabeza_mm": "Pé articulado: altura da cabeça (mm)"
  },
  "figure_builder": {
   "sin_soportes_resumen": "Sem suportes: corte a %{corte} mm sobre a cauda; braços girados para frente: %{giro}",
@@ -1480,7 +1500,8 @@
   "mecanismo_de_clic": "Mecanismo de clique",
   "rodilla_codo": "Joelho / cotovelo",
   "mano_articulada": "Mão articulada",
-  "encendido_strip_apagado_strip2": "Ligado: %{strip}. Desligado: %{strip2}."
+  "encendido_strip_apagado_strip2": "Ligado: %{strip}. Desligado: %{strip2}.",
+  "pie_articulado": "Pé articulado"
  },
  "polygon_editor": {
   "necesita_al_menos_3_vertices": "precisa de pelo menos 3 vértices",
@@ -1644,7 +1665,9 @@
   "color_fbx_no_existe": "O FBX de cor «%{ruta}» não foi encontrado: relocalize-o em Parâmetros › Cor.",
   "color_fbx_distinto": "O FBX «%{ruta}» não é o arquivo com que o projeto foi montado (o hash não coincide).",
   "color_roles_no_existe": "O pacote de papéis de cor «%{ruta}» não foi encontrado: relocalize-o em Parâmetros › Cor.",
-  "color_roles_sin_vista_previa": "A pré-visualização da textura ainda não mostra a cor por papéis (chega com a aba de paleta); ao exportar ela é usada."
+  "color_roles_sin_vista_previa": "A pré-visualização da textura ainda não mostra a cor por papéis (chega com a aba de paleta); ao exportar ela é usada.",
+  "el_pie_estandar_path_ya_no": "o pé padrão “%{path}” já não existe: escolha outro ou remova o pé de substituição",
+  "el_pie_estandar_todavia_no_se_puede": "O pé padrão ainda não pode ser combinado com peças de catálogo: remova o pé de substituição ou as peças."
  },
  "step_state": {
   "y_v_mas": "e mais %{v}",
@@ -1906,7 +1929,17 @@
   "agarre_borrar": "Apagar a escolha (plano e centro)",
   "agarre_ayuda_manual": "Escolha manual: 1) três pontos na mão fixam o plano da empunhadura (a face de entrada, como o plano de uma arma); 2) um clique marca o centro do círculo nesse plano, de onde sai o cilindro subtraído da mão; 3) opcional: o centro pode ser deslocado para o fim da mão (o eixo se inclina). É preciso ativar «Pré-visualizar a empunhadura» para ver a mão e escolher.",
   "agarre_nada_que_quitar": "Nada a remover.",
-  "guardar_la_mano_en_el_catalogo": "Salvar a mão furada no catálogo"
+  "guardar_la_mano_en_el_catalogo": "Salvar a mão furada no catálogo",
+  "pie_estandar": "Pé padrão",
+  "extraer_pie_estandar_de_esta_figura": "Extrair o pé padrão desta figura (3 pontos no tornozelo esquerdo)",
+  "invertir_lado_del_pie": "Inverter lado do pé",
+  "guardar_pie_estandar": "Salvar pé padrão…",
+  "descartar_el_pie_extraido": "Descartar o pé extraído",
+  "pegar_el_pie_estandar_en_este": "Colar o pé padrão neste modelo",
+  "pie_de_reemplazo_stl_3_puntos": "Pé de substituição (STL)… (3 pontos no tornozelo)",
+  "invertir_lado_del_pie_del_modelo": "Inverter lado do pé do modelo",
+  "volver_al_pie_original": "Voltar ao pé original",
+  "elegi_el_stl_del_pie": "Escolha o STL do pé padrão e marque 3 pontos no tornozelo deste modelo (qualquer uma das duas pernas). O ponto 1 vai no mesmo lugar que ao extrair o pé (p. ex. o lado do dedão): assim fica orientado sem mexer no giro. O pé original do modelo é descartado e o padrão é colado sem escalar (aparece em turquesa); a outra perna sai por espelho. “Pé articulado”: em vez de soldá-lo, o pé sai como peça separada com um pino que entra na perna e gira livre (diminui só se o tornozelo for fino; veja Parâmetros → Pé articulado). Ainda não é possível com peças de catálogo."
  },
  "rail": {
   "salta_al_primer_paso_que_todavia": "Salta para o primeiro passo que ainda pede algo (○ falta · ⚠ revisar · ⟳ desatualizado · ▶ pronto para gerar).",
@@ -2182,7 +2215,12 @@
   "propagar_por_defecto_ayuda": "As figuras e os catálogos novos começam com estes valores. Dá para esquecê-los em Parâmetros.",
   "propagar_ahora_no": "Agora não",
   "propagar_aplicar": "Aplicar",
-  "propagar_resultado": "Valores da célula propagados"
+  "propagar_resultado": "Valores da célula propagados",
+  "tobillo_extraer_pie": "·  tornozelo: extrair pé",
+  "tobillo_pegar_pie_estandar": "·  tornozelo: colar pé padrão",
+  "pie_estandar_stl": "Pé padrão (STL)",
+  "guardar_pie_estandar": "Salvar pé padrão",
+  "tobillo_del_modelo_v_mm_de": "Tornozelo do modelo Ø%{v} mm · do pé Ø%{v2} mm (degrau %{escalon_mm} mm)"
  },
  "color": {
   "ayuda_desde": "FBX com a textura de cor da mesma figura (modo B): além dos STL, grava piezas_color/ (OBJ+MTL+PNG por peça) e <nome>_ensamblada.glb. Os STL não mudam",
@@ -2492,7 +2530,8 @@
   "espejo": "espelho",
   "propio": "próprio",
   "cuello": "pescoço",
-  "disco": "disco"
+  "disco": "disco",
+  "t_pasador_pie": "Pino do pé (corte pelo eixo)"
  },
  "param_help": {
   "joint_shoulder_pin": "do ombro",
@@ -2536,7 +2575,8 @@
   "por_defecto": "Padrão: %{d}",
   "actual": "Atual: %{v}",
   "si": "sim",
-  "no": "não"
+  "no": "não",
+  "joint_foot_pin": "do pé articulado"
  },
  "catalog_online": {
   "todos": "Todos",
