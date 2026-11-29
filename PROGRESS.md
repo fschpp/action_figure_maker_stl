@@ -1,3 +1,13 @@
+## Current Focus — Camino B del pie: controles del pie en «Armar figura» (2026-11-29, sobre main 747a798)
+**Hecho.** `figure_window.py`: sección «Pie: giro y articulación» (giro, «Pie articulado», solape) con `_build_foot_section` / `_on_foot`, sincronizada en `_sync_controls` y habilitada solo con un pie elegido. `figure_builder.set_foot` valida por su cuenta y sus mensajes dicen «del pie» (ya no reusan los de la mano; un valor malo no cambia nada). 9 claves es/en/pt nuevas.
+**Verificado.** `test_figure_builder_pie`, `test_figure_builder`, `test_i18n` (24 pasan); `py_compile` de `figure_window.py` y `figure_builder.py`. **No verificado:** la ventana GTK (sin `gi` acá): la sección nueva está escrita sin abrirla.
+**Pendiente.** Pose de impresión del pie (decisión a/b/c del cliente); probar en GTK «Cortar el pie…», el desplegable «Pie» y esta sección; 8 tests que ya fallaban en main.
+
+### Todo List
+- [x] Done: controles de giro/unión/solape del pie en `figure_window.py`; mensajes propios de `set_foot`
+- [ ] Todo (cliente): probar en GTK las tres piezas de GUI del pie
+- [ ] Todo (cliente): decidir la pose de impresión del pie (a/b/c); arreglar los 8 tests que fallan en main
+
 ## Current Focus — Camino B del pie, etapa 4 (cierre): botón «Cortar el pie…» y lugar «pie» en «Armar figura» (2026-11-29, sobre main 446cbf4)
 **Hecho.** `catalog_window.py`: botón «Cortar el pie…» (menú Editar) con `_sync_ankle_button` (una pierna elegida sin puerto `tobillo`), `_start_cut(kind)` compartido con «Cortar la mano…» (mismo panel de 3 clics; la etiqueta del id cambia a «Id del pie») y el botón se apaga en los modos de edición como el de la mano. `figure_builder.py`: lugar `pie` (acepta solo piezas `pie`, se acopla a la pierna elegida, problema si hay pie sin pierna), `FigureBuilder.foot` / `set_foot`, `ajustes["pie"]` en la receta (solo si se apartan de los valores por defecto) y su lectura al cargar; `figure_window` arma el desplegable «Pie» solo porque itera `PLACE_ORDER`. Claves es/en/pt nuevas.
 **Verificado.** `test_figure_builder_pie` (3, nuevo), `test_figure_builder`, `test_i18n`, `test_catalog_ankle_gui`, `test_catalog_wrist_gui`: pasan; `py_compile` de `catalog_window.py`. **No verificado:** la ventana GTK (no hay `gi` acá): el botón, su estado gris/habilitado y el desplegable «Pie» están escritos sin abrirlos.
