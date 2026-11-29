@@ -25,7 +25,7 @@ from .hand import STEP_WARN_MM, WristFrame
 from .head import MIN_BASE_IOU
 from .params import Params, PinSpec
 
-PORT_CLASSES = ("cuello", "hombro", "cadera", "cintura", "muneca", "codo", "rodilla")
+PORT_CLASSES = ("cuello", "hombro", "cadera", "cintura", "muneca", "codo", "rodilla", "tobillo")
 ROLES = ("enchufe", "toma", "soldado")
 FACE_TOL = 1e-3                 # mm: distancia al plano para considerar un triángulo parte de la cara del puerto
 HEIGHT_TOL_MM = 0.5             # diferencia de altura de figura a partir de la cual se avisa

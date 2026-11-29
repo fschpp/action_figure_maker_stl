@@ -38,7 +38,7 @@ COVER_SIZE = (1280, 720)
 
 # categoría que se propone según el tipo de pieza (el autor la cambia con `categorias`)
 _CATEGORY_OF_TYPE = {"cabeza": "cabezas", "torso": "cuerpos", "torso_sup": "cuerpos", "pelvis": "cuerpos", "brazo": "cuerpos",
-                     "pierna": "cuerpos", "antebrazo": "cuerpos", "pantorrilla": "cuerpos", "bota": "cuerpos", "mano": "manos",
+                     "pierna": "cuerpos", "antebrazo": "cuerpos", "pantorrilla": "cuerpos", "bota": "cuerpos", "pie": "cuerpos", "mano": "manos",
                      "accesorio": "armas-accesorios"}
 
 

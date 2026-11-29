@@ -1,3 +1,15 @@
+## Current Focus — Plugins de articulación, Fase 3 (corte 13): clase de puerto `tobillo`, dorados y aristas de 4 caras (2026-11-29, sobre main c596b37)
+**Hecho.** Clase de puerto `tobillo` (sin pasador en el contrato de la línea, como rodilla y codo) y tipo de pieza `pie` (enchufe `tobillo`, requerido); `pantorrilla` y `pierna` llevan `tobillo` como toma opcional; `pie` va a la categoría `cuerpos` al exportar. `tests/test_port_tobillo.py` (5).
+**Dorados.** `golden comparar` en HEAD: `muneco` y `guemes_fbx` idénticas; `guemes` y `mickey` con holguras 0,01–0,015 mm menores; `belgrano` además `ok` True → False (`brazo_der` 0,448 < 0,5 mm). Idéntico resultado en `60b96cf^` (antes de los plugins): **las Fases 0–3 no cambiaron ninguna figura**. `git bisect`: primer commit que mueve las holguras = `f3319dd` (S.compact / simplify). Se regeneraron `guemes.json` y `mickey.json` (ok=True); **Belgrano no** (guardaría una validación fallida).
+**Aristas de 4 caras (giro + rodilla).** `muslo_bajo`: 12 con giro + rodilla, 2 solo rodilla, 0 solo giro. Nacen en el `sweep` de la rodilla (`build_joint`), antes de posar, cerca de x=10,56, z≈14,7–15,3; la pieza es manifold estanco; son 8 vértices (de 8 786) con vecino a 0,001–0,06 mm que el laminador suelda. Soldar con más tolerancia no sirve y `meshio.separate_pinches` devuelve None. Sin resolver: hace falta un arreglo geométrico del barrido (mueve dorados).
+**Tests.** En los archivos relacionados fallan 4, todos también en `main` limpio: `test_catalog_import::test_parse_builds_the_arguments_of_catalog_ops`, `test_catalog_ops::test_every_catalog_subcommand_is_registered_for_the_window`, `test_catalog_roles::test_cut_piece_uses_figure_similarity_not_moments`, `test_color_catalog_head::test_head_fbx_that_does_not_fit_is_reported_and_the_head_stays_flat`. No se corrió la suite completa ni la ventana GTK.
+**No hecho.** Camino B (21–34 d [I]); arreglo del barrido; Belgrano (holgura mínima vs. compactación); etiqueta del pie en el gestor GUI; tope/clic del tobillo.
+
+### Todo List
+- [x] Done: clase `tobillo` y tipo `pie`; golden de Güemes
+- [ ] Todo: decidir Belgrano (tolerancia del chequeo o `compact`); arreglo del barrido de la rodilla
+- [ ] Todo (cliente): etapa 1 del camino B cuando lo pida; probetas H1 y H2
+
 ## Current Focus — Plugins de articulación, Fase 3 (corte 12): el pie, camino A (tobillo como giro en cadena con la rodilla) (2026-11-29, sobre main 4148789)
 **Decisión del cliente.** Pie: A y después B. Las probetas H1 (giro) y H2 (rótula) quedan en pausa: se le rompió la impresora.
 **Hecho.** Camino A verificado en el motor: `rodilla` + `tobillo` (`swivel`, lugar `tobillo`, canilla → pie) en la pierna del muñeco arman `muslo`/`canilla`/`pie`, validan sin problemas (tobillo: pared 3,98 mm, holgura 0,48 mm, recorrido 0 mm³, cautivo) y pasan por `flat_for_print`. No hizo falta código del motor: los lugares y nombres ya estaban desde el corte 4. `tests/test_joint_ankle_chain.py` (3). `PLAN_pie_tobillo.md` y `PLAN_plugins_articulacion.md` P7 con la respuesta.

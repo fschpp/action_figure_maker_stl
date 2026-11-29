@@ -28,7 +28,7 @@ from .ports import PORT_CLASSES, Port, PortError, PortFrame, face_from_mesh, por
 
 PIECE_FORMAT = "afm-pieza-1"
 TYPES = ("cabeza", "torso", "torso_sup", "pelvis", "brazo", "pierna", "mano",
-         "antebrazo", "pantorrilla", "bota", "accesorio")
+         "antebrazo", "pantorrilla", "bota", "pie", "accesorio")
 STATES = ("borrador", "validada", "impresa")
 TAGS = ("estandar", "propia")
 SIDES = ("izq", "der", "centro")
@@ -43,11 +43,12 @@ PORT_SPEC: dict[str, dict[str, tuple[str, bool]]] = {
                   "cintura": ("toma", True)},
     "pelvis": {"cintura": ("enchufe", True), "cadera_izq": ("toma", True), "cadera_der": ("toma", True)},
     "brazo": {"hombro": ("enchufe", True), "muneca": ("toma", False), "codo": ("enchufe", False)},
-    "pierna": {"cadera": ("enchufe", True), "rodilla": ("enchufe", False)},
+    "pierna": {"cadera": ("enchufe", True), "rodilla": ("enchufe", False), "tobillo": ("toma", False)},
     "mano": {"muneca": ("enchufe", True)},
     "antebrazo": {"codo": ("toma", True), "muneca": ("toma", False)},
-    "pantorrilla": {"rodilla": ("toma", True)},
+    "pantorrilla": {"rodilla": ("toma", True), "tobillo": ("toma", False)},
     "bota": {"rodilla": ("enchufe", True)},
+    "pie": {"tobillo": ("enchufe", True)},
     "accesorio": {},
 }
 
