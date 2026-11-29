@@ -26,7 +26,7 @@ from .ports import Port
 FORMAT = "afm-interfaz-1"
 VERSION = 1
 
-HARD_CLASSES = ("hombro", "cadera", "muneca")      # contrato duro: talles (y posición lateral, salvo la muñeca)
+HARD_CLASSES = ("hombro", "cadera", "muneca", "tobillo")      # contrato duro: talles (y posición lateral, salvo la muñeca y el tobillo)
 LATERAL_CLASSES = ("hombro", "cadera")              # clases cuya cara tiene una x que fijar; el origen de la mano no es una posición
 SOFT_CLASSES = ("cuello", "cintura")                # contrato blando: escala con tope, sin talles
 SOFT_SCALE_MAX = 0.10                               # ±10 % de escala (plan G5)
@@ -400,7 +400,7 @@ def propose(cat, radius_tol_mm: float = DEFAULT_RADIUS_TOL_MM, metrica: str = DE
     for clase in SOFT_CLASSES:
         classes[clase] = ClassContract(clase, escala_max=SOFT_SCALE_MAX)
     if not any(c in classes for c in HARD_CLASSES):
-        notas.append("el catálogo no tiene enchufes con cara de hombro, cadera ni muñeca: no hay de dónde sacar talles")
+        notas.append("el catálogo no tiene enchufes con cara de hombro, cadera, muñeca ni tobillo: no hay de dónde sacar talles")
     return Proposal(Contract(h_line, classes), notas, samples)
 
 

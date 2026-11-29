@@ -172,6 +172,7 @@ def build_plan(limbs, p, *, parts=None, head=None, waist=None, hand=None, joints
     if head is not None:
         out.append(Stage("Separando la cabeza", 4))
     wrist_arms = {s.name for s in limbs if s.kind == "arm" and s.name in parts and "muneca" in parts[s.name].meta.puertos}
+    ankle_legs = {s.name for s in limbs if s.kind == "leg" and s.name in parts and "tobillo" in parts[s.name].meta.puertos}
     if hand is not None and not wrist_arms:
         out.append(Stage("Pegando la mano estándar", 2))
     by_limb = {j.limb: j for j in joints}
@@ -179,6 +180,8 @@ def build_plan(limbs, p, *, parts=None, head=None, waist=None, hand=None, joints
         out.append(Stage(f"Separando {spec.name}", 3))
         if spec.name in wrist_arms and (hand is not None or "mano" in parts):
             out.append(Stage(f"Mano estándar en {spec.name}", 2))
+        if spec.name in ankle_legs and "pie" in parts:
+            out.append(Stage(f"Pie estándar en {spec.name}", 2))
         if DT.detent_spec_for(spec, p) is not None:
             out.append(Stage(f"Clic de {spec.name}", 5))
         else:

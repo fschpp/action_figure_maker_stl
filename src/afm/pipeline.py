@@ -168,6 +168,7 @@ def build(body: S.Manifold, limbs: list[LimbSpec], p: Params, sym: Plane | None 
         if lname not in parts:
             raise ValueError(f"«{lname}»: hay una toma sintetizada pero no una pieza de catálogo para ese lugar")
     hand_source = _catalog_hand(parts.pop("mano")) if "mano" in parts else None      # (hand_local, meta) de la pieza `mano`
+    foot_source = _catalog_hand(parts.pop("pie"), "pie") if "pie" in parts else None   # (pie_local, meta) de la pieza `pie`
     head_part = parts.pop("cabeza", None)                                           # pieza `cabeza` (puerto `cuello`)
     if head_part is not None and head is None:
         raise ValueError(f"la cabeza de catálogo «{head_part.meta.ref}» necesita el plano del cuello del modelo (HeadSpec)")
@@ -200,16 +201,22 @@ def build(body: S.Manifold, limbs: list[LimbSpec], p: Params, sym: Plane | None 
     foot_build = None
     foot_cover: dict[str, float] = {}
     foot_pocket_in_body = 0.0
-    if foot is not None:
-        if foot.kind != "pie":
-            raise ValueError(f"`foot` tiene que ser una extremidad «pie» (es «{foot.kind}»)")
-        if not foot.points:
+    # Piernas de catálogo con puerto `tobillo`: el pie va en ESE puerto (no en el plano del tobillo del modelo), como la mano en la muñeca.
+    ankle_legs = {s.name for s in limbs if s.kind == "leg" and s.name in parts and "tobillo" in parts[s.name].meta.puertos}
+    foot_spec = foot if foot is not None else (EndSpec(path=foot_source[1].get("archivo", ""), kind="pie") if foot_source else None)
+    if foot_spec is not None and foot_spec.kind != "pie":
+        raise ValueError(f"`foot` tiene que ser una extremidad «pie» (es «{foot_spec.kind}»)")
+    host_foot = None if ankle_legs else foot_spec
+    if host_foot is not None:
+        if not host_foot.points:
             raise ValueError("el pie estándar necesita el plano del tobillo del modelo (EndSpec.points)")
+    if foot_spec is not None:
         if any("pie" in j.names() for j in joints):
             raise ValueError("el pie estándar y la articulación de tobillo que llama «pie» a su pieza distal se llaman igual: "
                              "renombrá la pieza del tobillo (dist_name) o usá solo uno de los dos")
+    if host_foot is not None:
         say("Pegando el pie estándar…")
-        foot_build = apply_hand(half, foot, p.ref_height, p)
+        foot_build = apply_hand(half, host_foot, p.ref_height, p, source=foot_source)
         half = foot_build.body                                # el pie nuevo viaja con la pierna que se corta abajo
     half_nocav = half                                         # con «giro» la cavidad del pasador se talla aparte (ver abajo)
     pocket_in_body = 0.0
@@ -277,6 +284,24 @@ def build(body: S.Manifold, limbs: list[LimbSpec], p: Params, sym: Plane | None 
             limb_raw = hand_build.body                       # «solape»: brazo + mano soldados; «giro»: el brazo solo
             if hand_build.pocket is not None:
                 pocket_in_body = float(S.intersection(limb_raw, hand_build.pocket).volume())
+        if spec.name in ankle_legs and foot_spec is None:
+            part_notes.setdefault(spec.name, []).append(
+                "la pierna de catálogo no trae pie y no se pidió ninguno (pieza «pie»): queda sin pie")
+        elif spec.name in ankle_legs:
+            if foot_build is not None:
+                raise ValueError("el pie estándar solo puede ir en una pierna de catálogo")
+            say(f"Pie estándar en {spec.name}…")
+            fp = parts[spec.name].meta.puertos["tobillo"].transformed(placed[spec.name].T)
+            ff = WristFrame(fp.frame.center.copy(), fp.frame.axis.copy(), fp.frame.ref.copy())
+            fsrc = foot_source or load_standard_hand(foot_spec.path)
+            face_r = float(fp.face.radius_eq) if fp.face is not None else 0.0
+            fsplit = WristSplit(hand=S.Manifold(), rest=limb_raw, frame=ff,
+                                face_area=float(np.pi * face_r ** 2), face_radius=face_r, hand_volume=0.0,
+                                rest_volume=float(limb_raw.volume()))
+            foot_build = attach_hand(fsplit, foot_spec, fsrc[0], fsrc[1], p.ref_height, p)
+            limb_raw = foot_build.body                        # «solape»: pierna + pie soldados; «giro»: la pierna sola
+            if foot_build.pocket is not None:
+                foot_pocket_in_body = float(S.intersection(limb_raw, foot_build.pocket).volume())
         if hand_build is not None and spec.kind != "leg":
             if hand_build.pocket is None:
                 hand_cover[spec.name] = _hand_coverage(limb_raw, hand_build.hand)
@@ -451,7 +476,7 @@ def build(body: S.Manifold, limbs: list[LimbSpec], p: Params, sym: Plane | None 
         report["derecha"] = right_res.report
     elif not p.torso_mirror:
         say("Torso sin espejar: lado −X…")
-        other, why = _other_side_half(body, p, head, host_hand, hand_source, foot)
+        other, why = _other_side_half(body, p, head, host_hand, hand_source, host_foot)
         if other is None:
             log.warning("Torso sin espejar: %s; se espeja el lado +X", why)
             report["torso"] = {"espejado": True, "aviso": why}
@@ -662,10 +687,11 @@ def _other_side_half(body: S.Manifold, p: Params, head: HeadSpec | None, hand: H
     return half, None
 
 
-def _catalog_hand(choice) -> tuple:
-    """Pieza `mano` de catálogo -> (mano en el marco estándar, metadatos), igual que `hand.load_standard_hand`."""
-    if choice.meta.tipo != "mano" or "muneca" not in choice.meta.puertos:
-        raise ValueError(f"«{choice.meta.ref}» es una pieza «{choice.meta.tipo}» y ese lugar pide una «mano» con puerto «muneca»")
+def _catalog_hand(choice, tipo: str = "mano") -> tuple:
+    """Pieza `mano` (o `pie`) de catálogo -> (extremidad en el marco estándar, metadatos), igual que `hand.load_standard_hand`."""
+    port = "tobillo" if tipo == "pie" else "muneca"
+    if choice.meta.tipo != tipo or port not in choice.meta.puertos:
+        raise ValueError(f"«{choice.meta.ref}» es una pieza «{choice.meta.tipo}» y ese lugar pide un{'a' if tipo == 'mano' else ''} «{tipo}» con puerto «{port}»")
     return S.to_manifold(choice.mesh), {"altura_figura_mm": choice.meta.altura_figura_mm, "archivo": choice.meta.ref}
 
 

@@ -217,7 +217,13 @@
   "ninguna_figura_ni_receta_que_se": "nenhuma figura ou receita conhecida",
   "sin_vista_previa": "sem visualização",
   "agarre_para_taladro_taladro_mm_mm": "Pegada: para furo Ø%{taladro_mm} mm · haste Ø%{get} · dentado Ø%{get2} · lingueta %{get3} mm · canal %{get4} mm",
-  "sin_certificar": "sem certificar"
+  "sin_certificar": "sem certificar",
+  "elegi_una_pierna": "Escolha uma perna da lista.",
+  "ref_ya_esta_sin_pie_tiene": "“%{ref}” já está sem pé (tem a porta “tobillo”): escolha a versão com o pé colado.",
+  "pie_punto_1_de_3": "Ponto 1 de 3: toque o lado INTERNO do tornozelo (sempre no mesmo lugar: define como o pé fica girado).",
+  "pie_punto_2_de_3": "Ponto 2 de 3: toque um lado do tornozelo, no outro lado da perna.",
+  "pie_punto_3_de_3": "Ponto 3 de 3: toque o terceiro ponto do tornozelo (os 3 têm de formar um triângulo, não uma linha).",
+  "pie_cortado_verde_tobillo": "Pé cortado (verde): tornozelo Ø%{v} mm, %{hand_volume_mm3} mm³. Se o verde não for o pé, use “Inverter lado”; se estiver certo, confira o id do pé e “Salvar”."
  },
  "catalog_window": {
   "solo_recoloca_la_pieza_distal_en": "Só reposiciona a peça distal na visualização: não muda o que é salvo.",
@@ -1132,7 +1138,9 @@
   "pie_articulado_vastago_mm_se_achica": "Pé articulado: Ø da haste (mm; só diminui se não couber no tornozelo)",
   "pie_articulado_largo_vastago_mm_labio": "Pé articulado: comprimento da haste (mm; lábio atrás da cabeça = comprimento − 2·folga)",
   "pie_articulado_cabeza_mm": "Pé articulado: Ø da cabeça (mm)",
-  "pie_articulado_alto_cabeza_mm": "Pé articulado: altura da cabeça (mm)"
+  "pie_articulado_alto_cabeza_mm": "Pé articulado: altura da cabeça (mm)",
+  "pierna_sin_pie_ref_pie_ref2": "Perna sem pé: %{ref}; pé: %{ref2} (tornozelo Ø%{v} mm). %{from_ref} não foi alterado.",
+  "no_se_corto_el_pie_e": "O pé não foi cortado: %{e}"
  },
  "figure_builder": {
   "sin_soportes_resumen": "Sem suportes: corte a %{corte} mm sobre a cauda; braços girados para frente: %{giro}",

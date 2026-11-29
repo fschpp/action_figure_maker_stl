@@ -134,11 +134,14 @@ def add_parsers(sub) -> None:
     root(a)
     a.add_argument("stl")
     a.add_argument("proyecto")
-    a.add_argument("--lugares", default="todos", help="todos o una lista separada por comas de: cabeza, torso, brazo, pierna, mano")
+    a.add_argument("--lugares", default="todos", help="todos o una lista separada por comas de: cabeza, torso, brazo, pierna, mano, pie")
     a.add_argument("--prefijo", default=None, help="nombre del personaje para los ids (p. ej. guemes → pierna-guemes-01); por defecto el del STL")
     a.add_argument("--muneca", type=float, nargs=9, default=None, metavar="N",
                    help="x1 y1 z1 x2 y2 z2 x3 y3 z3 de la muñeca izquierda (marco de trabajo): el brazo sale sin mano y la mano como pieza aparte")
     a.add_argument("--muneca-invertir", action="store_true", help="la mano es el lado grande del corte de muñeca")
+    a.add_argument("--tobillo", type=float, nargs=9, default=None, metavar="N",
+                   help="x1 y1 z1 x2 y2 z2 x3 y3 z3 del tobillo izquierdo (marco de trabajo): la pierna sale sin pie (puerto «tobillo») y el pie como pieza aparte")
+    a.add_argument("--tobillo-invertir", action="store_true", help="el pie es el lado grande del corte de tobillo")
     a.add_argument("--etiqueta", action="append", default=[], choices=P.TAGS, help="estandar / propia (se aplica a todas las piezas)")
     a.add_argument("--nueva-version", action="store_true", help="si un id ya existe, guardar la versión siguiente")
     a = cs.add_parser("cortar-muneca", help="cortarle la mano a un brazo que ya está en el catálogo: guarda una versión nueva del brazo sin mano (puerto «muneca») y la mano como pieza aparte")
@@ -692,7 +695,8 @@ def _run(args) -> int:
         body, _rep = load_body(args.stl, project, progress=print)
         try:
             res = extract_all(body, project, prefix, places, args.muneca, args.muneca_invertir,
-                              figure=os.path.basename(args.stl), project_name=os.path.basename(args.proyecto))
+                              figure=os.path.basename(args.stl), project_name=os.path.basename(args.proyecto),
+                              ankle_points=args.tobillo, invert_ankle=args.tobillo_invertir)
         except ExtractError as exc:
             raise CatalogError(str(exc)) from exc
         if abs(project.params.clearance - cat.params.clearance) > 1e-9:

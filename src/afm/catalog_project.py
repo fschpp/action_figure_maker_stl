@@ -18,7 +18,7 @@ KEY = "catalogo_solo"
 
 def project_from_assembled(asm) -> Project:
     """`Project` equivalente a lo armado: el huésped sintetizado (`asm.host`) da miembros, cuello y cintura."""
-    from .recipe import hand_spec
+    from .recipe import foot_spec, hand_spec
 
     recipe, cat, host = asm.recipe, asm.catalog, asm.host
     if host is None or cat is None:
@@ -35,7 +35,7 @@ def project_from_assembled(asm) -> Project:
         meta = cat.meta(ref)
         accs.append(AccessoryRef(catalogo=os.path.abspath(cat.root), pieza=meta.ref, sha256=meta.sha256))
     return Project(params=asm.params, symmetry=None, limbs=list(host.limbs), head=host.head, waist=host.waist,
-                   hand=hand_spec(recipe), parts=parts, accesorios=accs)
+                   hand=hand_spec(recipe), foot=foot_spec(recipe), parts=parts, accesorios=accs)
 
 
 def to_dict(asm) -> dict:
