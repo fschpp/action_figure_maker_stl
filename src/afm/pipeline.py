@@ -94,6 +94,14 @@ def _pin_spec(spec: LimbSpec, p: Params):
     return base
 
 
+def _swivel_spec(joint: JointSpec, p: Params):
+    """Medidas del pasador de un giro (`swivel`): las del tipo (`DEFAULT_PIN`) con encima las del perfil de línea y las propias de la articulación."""
+    from .joint_types.resolve import joint_overrides, replace_params
+    base = JT.get("swivel").default_params(p, joint.kind)
+    over = joint_overrides(joint, p)
+    return replace_params(base, over, joint.name) if over else base
+
+
 def _ball_spec(spec: LimbSpec, p: Params):
     """Medidas de la rótula del miembro: las del tipo (`BallSpec()`) con encima las del perfil de línea y las propias del miembro."""
     from .joint_types.resolve import limb_overrides, replace_params
@@ -287,6 +295,7 @@ def build(body: S.Manifold, limbs: list[LimbSpec], p: Params, sym: Plane | None 
         built[spec.name] = {"limb": limb, "face": face, "axis": axis, "spec": spec,
                             "angles": jr.report["angles"], "pin_margin": jr.report["pin_margin"]}
     joint_builds: dict[str, list[JointBuild]] = {}        # por miembro, del torso a la punta
+    joint_info: dict[str, dict] = {}                      # por articulación: lo que el informe suma si no es una bisagra (`tipo`, `giro`)
     for lname in list(by_limb):
         chain = _order_chain(chains.get(lname) or [by_limb[lname]], built[lname])
         chains[lname] = chain
@@ -294,10 +303,16 @@ def build(body: S.Manifold, limbs: list[LimbSpec], p: Params, sym: Plane | None 
         child, toward, jbs = built[lname]["limb"], built[lname]["face"].center, []
         for k, j in enumerate(chain):
             tid = JT.resolve.joint_type_id(j, p)
-            if k and tid != "hinge":
-                raise ValueError(f"«{lname}»: «{j.name}» es de tipo «{tid}»; en una cadena solo se arman bisagras por ahora")
-            jr = JT.get(tid).build(JT.JointSite(slot=j.name, side="izq", child=child, face=built[lname]["face"],
-                                                params=p, jp=j, say=say))
+            if tid == "swivel":                           # giro sobre el eje del miembro: parte `child` por `j.plane` (no por `build_joint`)
+                site = JT.JointSite(slot=j.name, side="izq", child=child, face=built[lname]["face"], params=p,
+                                    jp=_swivel_spec(j, p), plane=j.plane, say=say)
+            elif tid == "hinge":
+                site = JT.JointSite(slot=j.name, side="izq", child=child, face=built[lname]["face"], params=p, jp=j, say=say)
+            else:
+                raise ValueError(f"«{lname}»: «{j.name}» es de tipo «{tid}»; en una cadena solo se arman bisagras y giros (swivel)")
+            jr = JT.get(tid).build(site)
+            if tid != "hinge":
+                joint_info[j.name] = {"tipo": tid, "giro": dict(jr.report)}
             if k:
                 jr.native.warnings.append(f"cadena: «{j.name}» se arma sobre la pieza distal de «{chain[k - 1].name}» a flexión 0°")
             jbs.append(jr.native)
@@ -356,6 +371,7 @@ def build(body: S.Manifold, limbs: list[LimbSpec], p: Params, sym: Plane | None 
                     "center": jb.center.tolist(), "axis": jb.axis.tolist(), "flex": list(jb.flex),
                     "shoulder_h": round(jb.shoulder_h, 3), "radius": round(jb.radius, 3), "avisos": jb.warnings,
                     "piezas": [pn, dn], "limb": name, "print_flex": flexes[k], "print_hip": float(th)}
+                report["joints"][j.name].update(joint_info.get(j.name, {}))
                 if len(chain) > 1:
                     report["joints"][j.name]["cadena"] = {"indice": k, "previa": chain[k - 1].name if k else None}
                 if id(jb) in carved:
@@ -1458,12 +1474,48 @@ def joint_wall_mm(jb: JointBuild, hinge, rays: int = 16) -> float | None:
     return best
 
 
+SWIVEL_SPIN_STEP_DEG = 30.0
+
+
+def _validate_swivel(jb: JointBuild, jname: str, p: Params, out: dict) -> dict:
+    """Giro (`swivel`): gira libre 360° (cada `SWIVEL_SPIN_STEP_DEG`°, sin tocar la proximal), la luz mínima es la holgura y la pieza distal
+    es cautiva (desplazarla `RETENTION_MM` sobre el eje, o de lado, choca con la proximal)."""
+    rec: dict = {}
+    worst = max(float((S.rotate_about_axis(jb.distal, jb.center, jb.axis, float(a)) ^ jb.proximal).volume())
+                for a in np.arange(0.0, 360.0, SWIVEL_SPIN_STEP_DEG))
+    rec["recorrido_mm3"] = round(worst, 5)
+    if worst > JOINT_TOL_MM3:
+        out["problems"].append(f"{jname}: la pieza distal interfiere con la proximal al girar ({worst:.4f} mm³)")
+    need = 0.9 * float(p.clearance)
+    gap = float(jb.distal.min_gap(jb.proximal, min(5.0, max(2.0, 3.0 * need))))
+    rec["holgura_mm"] = round(gap, 4)
+    if gap < need:
+        out["problems"].append(f"{jname}: holgura mínima {gap:.3f} mm < {need:.3f} mm")
+    n = np.asarray(jb.axis, float)
+    u = np.cross(n, (1.0, 0.0, 0.0) if abs(n[0]) < 0.9 else (0.0, 1.0, 0.0))
+    u /= np.linalg.norm(u)
+    v = np.cross(n, u)
+    free = []
+    for lbl, vec in (("+eje", n), ("-eje", -n), ("+u", u), ("-u", -u), ("+v", v), ("-v", -v)):
+        moved = jb.distal.translate(tuple(float(RETENTION_MM * c) for c in vec))
+        if float((moved ^ jb.proximal).volume()) <= JOINT_TOL_MM3:
+            free.append(lbl)
+    rec["retencion_libre"] = free
+    if free:
+        out["problems"].append(f"{jname}: la pieza distal sale sin chocar al desplazarla {RETENTION_MM:g} mm hacia {', '.join(free)}")
+    out["avisos"].extend(jb.warnings)
+    return rec
+
+
 def _validate_joints(res: BuildResult, p: Params, joints, out: dict, step: float) -> dict:
     """Rodilla / codo: recorrido libre dentro del rango, tope efectivo fuera de él, holgura mínima,
     retención (la pieza distal no sale al desplazarla) y medidas mínimas (plan de articulaciones §4, Fase 4)."""
     info: dict = {}
     by_name = {j.name: j for j in (joints or [])}
     for jname, jb in res.joints.items():
+        if res.report.get("joints", {}).get(jname, {}).get("tipo") == "swivel":
+            info[jname] = _validate_swivel(jb, jname, p, out)
+            continue
         j = by_name.get(jname)
         hinge = hinge_for(j, p) if j is not None else p.hinge_pin
         lo, hi = jb.flex

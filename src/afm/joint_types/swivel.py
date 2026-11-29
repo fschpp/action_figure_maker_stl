@@ -14,6 +14,7 @@ from __future__ import annotations
 import numpy as np
 
 from .. import solids as S
+from ..joints import JointBuild
 from ..limbs import ContactFace
 from ..params import Params, PinSpec
 from ..pins import mushroom_pin
@@ -35,7 +36,7 @@ class Swivel:
     api_version = API_VERSION
     labels = {"es": "Giro (pivote)", "en": "Swivel", "pt": "Giro (pivô)"}
     params_cls = PinSpec
-    slots = frozenset({"biceps", "muslo", "canilla"})
+    slots = frozenset({"biceps", "muslo", "canilla", "tobillo"})
 
     def default_params(self, params: Params, slot: str) -> PinSpec:
         return DEFAULT_PIN
@@ -84,8 +85,12 @@ class Swivel:
         if spec.shaft_d < p.min_pin_d:
             warnings.append(f"{site.slot}: el vástago es de Ø{spec.shaft_d:g} mm (< mínimo {p.min_pin_d:g} mm)")
         motion = RevoluteMotion(dist, c, n, FULL_TURN)
+        # `native`: el mismo `JointBuild` que la bisagra, para que la cadena de `pipeline.build` (informe, pose, colores) lo lea igual.
+        # No flexiona (rango 0°…0°): el giro libre de 360° lo valida `pipeline._validate_swivel`, no el recorrido de flexión.
+        native = JointBuild(proximal=prox, distal=dist, center=c, axis=n, sign=1, flex=(0.0, 0.0), angles=[0.0], shoulder_h=0.0,
+                            radius=float(spec.head_d) / 2, warnings=warnings)
         return JointResult(pieces={"prox": prox, "dist": dist}, cutters={"parent": [], "host": []}, motion=motion,
-                           report={"collar_mm": collar, "avisos": list(warnings)}, warnings=warnings)
+                           report={"collar_mm": collar, "avisos": list(warnings)}, warnings=warnings, native=native)
 
     def test_site(self):
         """Antebrazo de ejemplo: cilindro Ø12 de 40 mm de largo, partido a 20 mm de la cara de contacto (arriba)."""

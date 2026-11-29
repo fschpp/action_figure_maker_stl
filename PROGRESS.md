@@ -1,3 +1,22 @@
+## Current Focus — Plugins de articulación, Fase 3 (corte 4): `swivel` en la cadena de un miembro (2026-11-28, sobre el corte 8 92d5311)
+**Objetivo.** Que un miembro lleve un giro libre (bíceps, muslo, canilla, tobillo) junto a una bisagra: muslo + rodilla, bíceps + codo, canilla + tobillo (`docs/PLAN_plugins_articulacion.md` §4.1, Fase 3).
+**Hecho.**
+- `joints.py`: `SWIVEL_KINDS = (biceps, muslo, canilla, tobillo)` como lugares de `JointSpec.kind`, con nombres de pieza por defecto; `flex_range` = 0°…0° y `print_flex` = 0° para ellos (un giro no flexiona).
+- `Swivel` (slots + `tobillo`) devuelve `native=JointBuild` (rango 0°, eje = normal del plano): la cadena, el informe, `posed_pieces`, `flat_for_print` y las semillas de color lo leen como cualquier eslabón.
+- `pipeline.build`: la cadena arma `swivel` (`_swivel_spec`: `DEFAULT_PIN` + perfil `Params.joints` + `type_params`) y `hinge`; otro tipo sigue dando error claro. `report["joints"][nombre]` suma `tipo` y `giro` solo si no es bisagra (bisagra: mismas claves de siempre).
+- `_validate_swivel`: giro libre de 360° (cada 30°), luz mínima = holgura y pieza cautiva (desplazar 1 mm sobre el eje o de lado choca).
+**Pruebas.** `tests/test_joint_swivel_chain.py` (7: lugares y nombres, el hongo/bisagra no vale en un lugar de giro, muslo + rodilla en el muñeco = 3 piezas en orden, validación sin problemas, pose, impresión plana y semillas de color, medidas por `type_params`). `test_joint_swivel.py` ajustada (slots). **Golden `muneco`: idéntica a la dorada.**
+**No hecho.** Piezas de catálogo con giro (`pipeline` exige que `kind` de la pieza coincida con el miembro); pared del proximal alrededor de la cavidad (≥ `min_wall`) en `_validate_swivel`; `joint_preview`/`joint_edit` y GUI para estos lugares; ejemplo en `examples/`; el tobillo del camino A de `docs/PLAN_pie_tobillo.md` espera la respuesta del cliente (¿A, B o A y después B?); dorados con STL reales; probeta H1 impresa.
+
+### Todo List
+- [x] Done: `swivel` en cadena (motor, informe, validación)
+- [ ] Todo: swivel en piezas de catálogo; pared del proximal; GUI/preview; ejemplo en `examples/`
+- [ ] Todo (cliente): A, B o A y después B para el pie; imprimir probetas H1 (giro) y H2 (rótula)
+
+### Latest Blockers/Discoveries
+- El `kind` de la articulación hace de «lugar»: para entrar en cadena, el giro necesitó lugares propios (antes `swivel` no era válido en rodilla/codo).
+- La cabeza del pasador del giro queda en el cuerpo distal que luego parte la bisagra: la cadena la pasa entera como `child`, sin cambios en `build_joint`.
+
 ## Current Focus — Plugins de articulación, Fase 5 reducida (corte 8): `afm joint-type` y guía de tipos (2026-11-28, sobre main 05eec8e)
 **Decisión del cliente.** Los tipos son solo de uso interno: la Fase 5 se achica a herramientas para escribirlos (sin entry point, consentimiento ni `plugins.json`).
 **Hecho.** `afm joint-type list` (ids, lugares, parámetros) y `afm joint-type check [ids] [--clase MODULO:CLASE]` (kit de conformidad sobre un tipo registrado, todos o uno en desarrollo sin registrar; código 1 si falla). `docs/GUIA_tipos_de_articulacion.md`. `tests/test_cli_joint_type.py` (4).

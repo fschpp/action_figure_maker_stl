@@ -27,6 +27,11 @@ from .planes import Plane
 KINDS = ("knee", "elbow")
 JOINT_KIND_BY_LIMB = {"leg": "knee", "arm": "elbow"}
 DEFAULT_NAMES = {"knee": ("muslo", "pantorrilla"), "elbow": ("brazo", "antebrazo")}
+# Lugares del tipo `swivel` (giro libre sobre el eje del miembro; plan de plugins §4.1, Fase 3 corte 4): no flexionan, así que su rango y su
+# flexión de pose impresa son 0°. Van en cadena con rodilla/codo (bíceps + codo, muslo + rodilla, canilla + tobillo): se dan `prox_name`/`dist_name`.
+SWIVEL_KINDS = ("biceps", "muslo", "canilla", "tobillo")
+DEFAULT_NAMES.update({"biceps": ("brazo_alto", "brazo_bajo"), "muslo": ("muslo_alto", "muslo_bajo"),
+                      "canilla": ("canilla_alta", "canilla_baja"), "tobillo": ("canilla", "pie")})
 BOLT_OVERLAP = 0.3       # cuánto entra el bulón en la lengüeta (unión sólida)
 BOLT_CHAMFER = 0.4
 SHOULDER_WALL = 1.0      # pared mínima recomendada entre el bulón (con su holgura) y el barrido del hombro
@@ -118,6 +123,8 @@ def flex_range(joint: JointSpec, p: Params) -> tuple[float, float]:
     """(mínimo, máximo) de flexión en grados; el mínimo es −hiperextensión."""
     if joint.flex_range is not None:
         return float(joint.flex_range[0]), float(joint.flex_range[1])
+    if joint.kind in SWIVEL_KINDS:
+        return 0.0, 0.0
     lo, hi = p.knee_range if joint.kind == "knee" else p.elbow_range
     hyper = p.knee_hyperext if joint.kind == "knee" else p.elbow_hyperext
     return float(lo) - float(hyper), float(hi)
@@ -126,6 +133,8 @@ def flex_range(joint: JointSpec, p: Params) -> tuple[float, float]:
 def print_flex(joint: JointSpec, p: Params) -> float:
     if joint.print_flex is not None:
         return float(joint.print_flex)
+    if joint.kind in SWIVEL_KINDS:
+        return 0.0
     return p.knee_print_angle if joint.kind == "knee" else p.elbow_print_angle
 
 

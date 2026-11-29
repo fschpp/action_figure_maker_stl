@@ -25,7 +25,7 @@ def _vol(m):
 
 def test_swivel_is_registered_builtin_and_offers_its_slots():
     t = JT.get("swivel")
-    assert t.slots == frozenset({"biceps", "muslo", "canilla"}) and "swivel" in JT.BUILTIN
+    assert t.slots == frozenset({"biceps", "muslo", "canilla", "tobillo"}) and "swivel" in JT.BUILTIN
     assert set(t.labels) == {"es", "en", "pt"}
     assert JT.cache_key_info(Params(joints={})) == {}          # un tipo interno no cambia la clave de caché
 
