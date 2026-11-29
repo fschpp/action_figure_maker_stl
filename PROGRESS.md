@@ -1,3 +1,13 @@
+## Current Focus — Camino B del pie: decisión de la pose de impresión (2026-11-29, sobre main 2a0e9b4)
+**Decidido por el cliente: opción (a).** El pie queda con la base plana que ya da `flat_for_print` al cortarlo por el mismo plano que la pierna (el pie del muñeco pierde 4 mm y queda con base plana a z = 35). No se implementa pose con la planta apoyada: con la pierna horizontal ningún giro del pie apoya la planta, y (b) pie aparte rompe el armado en una sola impresión y (c) solo con rodilla limita la pose. Sin cambios de código. Si más adelante se quiere (b) o (c), se retoma desde este punto.
+**Estado del camino B del pie.** Etapas 1–6 hechas (motor, `Project.foot`, CLI, catálogo con `cut_ankle` / `agregar --tobillo` / receta con pie, GUI del pie estándar, botón «Cortar el pie…», lugar «pie» y sus controles en «Armar figura»). La arista ≠2 caras del pie `giro` ya está arreglada (entrada de más abajo).
+**Pendiente (cliente).** Probar en GTK «Cortar el pie…», el desplegable «Pie» y la sección «Pie: giro y articulación»; `golden comparar` de las figuras reales; arreglar los 8 tests que ya fallaban en main.
+
+### Todo List
+- [x] Done: pose de impresión del pie, decidida (a): se deja como está
+- [ ] Todo (cliente): probar la GUI del pie en GTK; `golden comparar` de las figuras reales
+- [ ] Todo: arreglar los 8 tests que fallan en main (`test_catalog_import`, `test_catalog_ops`, `test_catalog_roles`, `test_color_catalog_head`, `test_color_cli`, `test_ports` tilted, `test_progress` ×2)
+
 ## Current Focus — Camino B del pie: controles del pie en «Armar figura» (2026-11-29, sobre main 747a798)
 **Hecho.** `figure_window.py`: sección «Pie: giro y articulación» (giro, «Pie articulado», solape) con `_build_foot_section` / `_on_foot`, sincronizada en `_sync_controls` y habilitada solo con un pie elegido. `figure_builder.set_foot` valida por su cuenta y sus mensajes dicen «del pie» (ya no reusan los de la mano; un valor malo no cambia nada). 9 claves es/en/pt nuevas.
 **Verificado.** `test_figure_builder_pie`, `test_figure_builder`, `test_i18n` (24 pasan); `py_compile` de `figure_window.py` y `figure_builder.py`. **No verificado:** la ventana GTK (sin `gi` acá): la sección nueva está escrita sin abrirla.
