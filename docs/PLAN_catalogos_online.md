@@ -553,6 +553,7 @@ todo ─► D28 ─► D29 ─► D30
 **D10 · `afm catalogo paquete enviar`.** *Depende de:* D09, D12.
 - Hacer: genera `paquetes/<Autor>@<id>/` con `meta.json` (copiado de `paquete.json`), `descripcion.md` (del README) y `portada` (de `previews/portada.png`, tope de 2 MB) y, si `gh` está instalado, abre el Pull Request; si no, deja la carpeta lista para copiar o para el ayudante web (D32).
 - Listo cuando: un alta de prueba entra al índice tras la corrida del bot.
+- **Hecho (2026-11-29, lado del autor):** `alta.py` y `afm catalogo paquete enviar` (`tests/test_alta.py`, 12): valida en estricto antes de escribir, arma `paquetes/<Autor>@<id>/`, y con `--indice OWNER/REPO` y `gh` abre el PR (con confirmación). Falta la prueba contra un índice real (D12, bloqueada por D00).
 
 ### Fase 3 — Índice y cliente remoto
 

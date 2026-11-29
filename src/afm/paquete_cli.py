@@ -1,5 +1,5 @@
 """Subcomandos de paquetes de `afm catalogo …` (plan de catálogos en línea, §5.6): `exportar` (D03), `paquete validar` (D04), `instalar` (D06)
-y las herramientas de autor `paquete init|github|empaquetar` (D09).
+las herramientas de autor `paquete init|github|empaquetar` (D09) y `paquete enviar` (D10).
 
 Se enchufa desde `catalog_cli.add_parsers` / `_run` para no engordar ese archivo; los siguientes (`paquete …`, `remoto …`)
 cuelgan de acá. La lógica vive en `exportar.py`: este módulo solo lee argumentos e imprime.
@@ -64,7 +64,7 @@ def add_parsers(cs, root) -> None:
     i.add_argument("--autor", action="append", default=[], metavar="NOMBRE[:github]", help="solo zips heredados (repetible)")
     i.add_argument("--id", default="", help="solo zips heredados: id del paquete (por defecto el nombre de la línea)")
     i.add_argument("--version-paquete", default="", metavar="X.Y.Z", help="solo zips heredados (por defecto 1.0.0)")
-    pq = cs.add_parser("paquete", help="herramientas de paquetes .zip (validar, fichas) y de autor (init, github, empaquetar)")
+    pq = cs.add_parser("paquete", help="herramientas de paquetes .zip (validar, fichas) y de autor (init, github, empaquetar, enviar)")
     ps = pq.add_subparsers(dest="paqcmd", required=True)
     v = ps.add_parser("validar", help="revisar un paquete .zip (lint CK101–CK403): manifiesto, hashes, archivos, color, línea y `verify` del contenido")
     v.add_argument("zip", metavar="paquete.zip")
@@ -105,6 +105,51 @@ def _add_author_parsers(ps) -> None:
     e.add_argument("-o", "--salida", default="", metavar="paquete.zip", help="por defecto dist/<id>-<version>.zip dentro de DIR")
     e.add_argument("--version-paquete", default="", metavar="X.Y.Z", help="usar esta versión solo en el zip (el manifiesto del repo no cambia)")
     e.add_argument("--sobrescribir", action="store_true")
+    v = ps.add_parser("enviar", help="preparar el alta en el índice: valida en estricto y arma paquetes/<Autor>@<id>/ (meta.json, descripcion.md, portada.png); "
+                                     "con --indice y `gh` abre el Pull Request")
+    v.add_argument("dir", nargs="?", default=".", metavar="DIR", help="carpeta del paquete (por defecto la actual)")
+    v.add_argument("-o", "--salida", default="", metavar="CARPETA", help="dónde dejar paquetes/…: por defecto DIR/dist/alta (la carpeta <Autor>@<id> se crea adentro)")
+    v.add_argument("--autor-indice", default="", metavar="USUARIO", help="el <Autor> de la carpeta (por defecto el dueño de `github`)")
+    v.add_argument("--seguimiento", default="ultimo", choices=["ultimo", "fijo"], help="ultimo (por defecto): el índice toma el último Release; fijo: sigue solo --release-fijo")
+    v.add_argument("--release-fijo", default="", metavar="TAG", help="con --seguimiento fijo: el tag que se sigue")
+    v.add_argument("--indice", default="", metavar="OWNER/REPO", help="repo del índice donde abrir el Pull Request (hace falta `gh`; sin esto solo se deja la carpeta lista)")
+    v.add_argument("--si", action="store_true", help="no pedir confirmación antes de bifurcar el índice y abrir el Pull Request")
+    v.add_argument("--sin-validar", action="store_true", help="no correr la validación estricta (el bot del índice la corre igual y rechaza el alta si falla)")
+    v.add_argument("--sobrescribir", action="store_true", help="reemplazar meta.json, descripcion.md y portada.png si la carpeta del alta ya existe")
+
+
+def run_enviar(args) -> int:
+    """`paquete enviar` (D10). 0 = carpeta lista (y PR abierto si se pidió); 2 = falta algo o falló (el mensaje dice qué corregir)."""
+    from . import alta as AL
+    from . import autor as A
+
+    try:
+        res = AL.prepare_alta(args.dir, args.salida, autor=args.autor_indice, seguimiento=args.seguimiento, release_fijo=args.release_fijo,
+                              overwrite=args.sobrescribir, validar=not args.sin_validar)
+        print(f"Alta «{res.folder}» {res.meta['version']} → {res.path}")
+        for name in res.archivos:
+            print(f"  {name}")
+        for w in res.avisos:
+            print("AVISO:", w)
+        if not args.indice:
+            print("Para listarlo: copiá esa carpeta a paquetes/ del repo del índice y abrí el Pull Request "
+                  "(o repetí con --indice OWNER/REPO para que lo haga `gh`). Las versiones nuevas las toma el índice del último Release.")
+            return 0
+        repo = AL.check_index_repo(args.indice)
+        if not AL.gh_available():
+            print(f"`gh` no está instalado: la carpeta quedó lista; copiala a paquetes/ de {repo} y abrí el Pull Request a mano.")
+            return 0
+        if not args.si:
+            ans = _ask(f"Voy a bifurcar {repo} en tu cuenta y abrir un Pull Request con esta alta. ¿Seguir? [s/N] ")
+            if ans.lower() not in ("s", "si", "sí", "y", "yes"):
+                print("No se abrió nada; la carpeta quedó lista.")
+                return 0
+        url = AL.open_pr(res, repo)
+    except (AL.AltaError, A.AutorError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+    print("Pull Request abierto:" + (f" {url}" if url else " (gh no devolvió la URL: mirá tus Pull Requests en GitHub)"))
+    return 0
 
 
 def run_exportar(cat: Catalog, args) -> int:
@@ -128,7 +173,9 @@ def run_exportar(cat: Catalog, args) -> int:
 
 
 def run_paquete(args) -> int:
-    """`afm catalogo paquete validar|fichas|init|github|empaquetar`."""
+    """`afm catalogo paquete validar|fichas|init|github|empaquetar|enviar`."""
+    if args.paqcmd == "enviar":
+        return run_enviar(args)
     if args.paqcmd in ("init", "github", "empaquetar"):
         return run_autor(args)
     return run_fichas(args) if args.paqcmd == "fichas" else run_validar(args)
