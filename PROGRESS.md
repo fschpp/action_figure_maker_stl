@@ -1,3 +1,14 @@
+## Current Focus — Plugins de articulación, Fase 5 reducida (corte 8): `afm joint-type` y guía de tipos (2026-11-28, sobre main 05eec8e)
+**Decisión del cliente.** Los tipos son solo de uso interno: la Fase 5 se achica a herramientas para escribirlos (sin entry point, consentimiento ni `plugins.json`).
+**Hecho.** `afm joint-type list` (ids, lugares, parámetros) y `afm joint-type check [ids] [--clase MODULO:CLASE]` (kit de conformidad sobre un tipo registrado, todos o uno en desarrollo sin registrar; código 1 si falla). `docs/GUIA_tipos_de_articulacion.md`. `tests/test_cli_joint_type.py` (4).
+**Falta de la Fase 5.** Formularios de parámetros de la GUI generados desde `params_cls` (hoy `PARAM_FIELDS` en `controller.py` es una tupla fija con textos traducidos; los tipos nuevos no tienen campos); decidir si vale la pena para un solo usuario.
+**Pausa.** La impresora del cliente está rota: la probeta de rótula (H2) espera.
+
+### Todo List
+- [x] Done: `afm joint-type list/check`, guía
+- [ ] Todo: formularios desde `params_cls` (opcional)
+- [ ] Todo (cliente): imprimir la probeta de rótula cuando vuelva la impresora
+
 ## Current Focus — Plugins de articulación, Fase 4 (corte 7): relieve del anfitrión para la rótula (2026-11-28, sobre el corte 6 8729680)
 **Objetivo.** Que el cono declarado de una rótula sea el recorrido real: hasta ahora lo limitaba el cuerpo de la hija contra el anfitrión (≈1–4°, ver corte 3/4).
 **Hecho.**

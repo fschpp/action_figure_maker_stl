@@ -1,0 +1,36 @@
+# Guía: escribir un tipo de articulación
+
+Uso interno (plan de plugins, Fase 5 reducida: sin carga de terceros ni consentimiento). Un tipo es una clase en `src/afm/joint_types/`; `ball.py` es el ejemplo más completo y `mushroom.py` el más corto.
+
+## 1. Qué tiene que tener la clase
+- `id`, `labels` (es/en/pt), `api_version = API_VERSION`, `slots` (lugares donde se ofrece: `hombro`, `cadera`, `brazo`, `pierna`, `biceps`, `muslo`, `canilla`, `codo`, `rodilla`).
+- `params_cls`: un `@dataclass(frozen=True)` con sus medidas, todas con valor por defecto, en mm absolutos de impresión.
+- `default_params(params, slot)`, `requires(jp, params, slot)` → `FaceRequirements` (cuerpo necesario detrás de la cara; la guía de cortes lo usa para ofrecer o descartar el tipo) o `None`, `pin_shift(...)`.
+- `build(site: JointSite) -> JointResult`:
+  - `pieces["child"]`: la hija con su parte del mecanismo (cuello, bola, vástago…).
+  - `cutters["parent"]`: lo que se **resta** al anfitrión (la cavidad con holgura `site.params.clearance`).
+  - `motion`: `RevoluteMotion(limb, centro, eje, (a0, a1))` si gira sobre un eje, `ConeMotion(...)` si es una rótula.
+  - `warnings` / `report`: avisos y datos para el informe de armado.
+- `test_site()` (opcional): un corte sintético chico donde el tipo debe cumplir todo; sin él se usa uno genérico.
+
+El motor trabaja el lado `+X` y espeja; el tipo no se ocupa del lado izquierdo/derecho.
+
+## 2. Probarlo sin registrarlo
+```
+afm joint-type check --clase mi_paquete.mi_tipo:MiTipo     # el kit de conformidad, sin tocar REGISTRY
+afm joint-type check ball                                  # uno ya registrado
+afm joint-type check                                       # todos
+afm joint-type list                                        # ids, lugares y parámetros
+```
+El kit comprueba: determinismo, mallas válidas, giro libre en todo el recorrido (`motion.poses()`), material alrededor de la cavidad, espejo exacto, `requires()` coherente y que el módulo solo importe lo permitido. Sale con código 1 si algo falla.
+
+## 3. Registrarlo
+1. Importarlo y sumarlo a `BUILTIN` en `joint_types/__init__.py`.
+2. Si se despacha por `mechanism` en un miembro, `pipeline.build` ya lo toma del registro; un tipo que no es un eje devuelve un `ConeMotion` y la validación de recorrido lo recorre por grilla de poses.
+3. Pruebas: una `tests/test_joint_<id>.py` con el kit (`failures(check_type(Mi()))`) y una por cada propiedad propia (retención, labio, holgura…).
+4. Probeta física: sumar un `tipo` a `probes.py` (`probe_files`), a `afm probe --tipo` y a `profile.probe_cell_*`, como `rotula`.
+
+## 4. Cuidados que ya costaron
+- El cuerpo de la hija limita el recorrido más que el mecanismo: medir con `motion_interference` antes de declarar un rango.
+- Un relieve en el anfitrión puede desconectar el torso (`torso: N componentes` en la validación).
+- Ningún tipo puede asumir que el ángulo de la pose impresa es 90°: una rótula imprime de pie (`print_pose()`).

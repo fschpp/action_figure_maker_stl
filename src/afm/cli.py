@@ -532,6 +532,37 @@ def _run_ajustar_cm(args) -> int:
     return 0 if all(r.error is None for r in results) else 1
 
 
+def _joint_type_cmd(args) -> int:
+    """`afm joint-type list|check`: sin interfaz gráfica, para escribir un tipo nuevo y saber si cumple el contrato."""
+    import dataclasses
+    import importlib
+    from . import joint_types as JT
+    from .joint_types.testing import check_type
+    if args.jt_cmd == "list":
+        for i in JT.ids():
+            t = JT.get(i)
+            fields = ", ".join(f.name for f in dataclasses.fields(t.params_cls)) if dataclasses.is_dataclass(t.params_cls) else "-"
+            print(f"{i:10s} lugares: {', '.join(sorted(t.slots)) or '-':34s} parámetros: {fields}")
+        return 0
+    types = []
+    if args.clase:
+        mod, _, cls = args.clase.partition(":")
+        if not cls:
+            print("--clase va como MODULO:CLASE", file=sys.stderr)
+            return 2
+        types.append(getattr(importlib.import_module(mod), cls)())
+    types += [JT.get(i) for i in (args.tipo or ([] if args.clase else JT.ids()))]
+    bad = 0
+    for t in types:
+        checks = check_type(t)
+        fails = [c for c in checks if not c.ok]
+        bad += len(fails)
+        print(f"{t.id}: {len(checks) - len(fails)}/{len(checks)} verificaciones")
+        for c in fails:
+            print(f"  ✗ {c.n}. {c.name}: {c.detail}")
+    return 1 if bad else 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="afm", description=__doc__)
     ap.add_argument("--version", action="version", version=f"afm {__version__}")
@@ -658,6 +689,12 @@ def main(argv=None) -> int:
     e.add_argument("--out", default="out/mano")
     e.add_argument("--name", default="mano")
     e.add_argument("--invertir", action="store_true", help="la mano es el lado grande del corte (por defecto es el chico)")
+    jt = sub.add_parser("joint-type", help="tipos de articulación: listar y correr el kit de conformidad (plan de plugins, Fase 5)")
+    jts = jt.add_subparsers(dest="jt_cmd", required=True)
+    jts.add_parser("list", help="tipos registrados, con sus lugares y parámetros")
+    jc = jts.add_parser("check", help="kit de conformidad sobre un tipo registrado, todos, o uno nuevo sin registrar")
+    jc.add_argument("tipo", nargs="*", help="ids registrados (sin ids: todos)")
+    jc.add_argument("--clase", default=None, metavar="MODULO:CLASE", help="un tipo en desarrollo, p. ej. mi_paquete.mi_tipo:MiTipo (no hace falta registrarlo)")
     pr = sub.add_parser("probe", help="generar placa de probetas de articulación (§8.11)")
     pr.add_argument("--out", default="out/probetas")
     pr.add_argument("--clearances", default=None, help="holguras radiales a probar (mm)")
@@ -717,6 +754,8 @@ def main(argv=None) -> int:
     add_horse_parsers(sub)
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO)
+    if args.cmd == "joint-type":
+        return _joint_type_cmd(args)
     if args.cmd == "catalogo":
         from .catalog_cli import run_catalogo
         return run_catalogo(args)
