@@ -117,6 +117,7 @@ class WristCut:
     warnings: list
     hand_volume_mm3: float
     wrist_radius_mm: float
+    kind: str = "mano"             # «mano» | «pie»: con «pie», `arm` es la pierna sin pie y `hand` el pie (cut_ankle); el radio es el del tobillo
 
 
 @dataclass
@@ -132,6 +133,19 @@ class WristPlan:
     warnings: list
     hand_volume_mm3: float
     wrist_radius_mm: float
+    kind: str = "mano"             # «mano» | «pie» (ver `WristCut.kind`)
+
+
+# Lo que cambia entre cortarle la mano a un brazo y cortarle el pie a una pierna (el resto del corte es el mismo).
+END_CUTS: dict[str, dict] = {
+    "mano": {"src": ("brazo",), "port": "muneca", "tipo": "mano", "plane": "muñeca", "plane_pl": "el plano de muñeca", "with_": "la mano pegada",
+             "without": "sin mano", "rest": "brazo (sin mano)", "end": "mano", "cut": "corte de muñeca", "example": "mano-guemes-01",
+             "prefix": "mano-", "strip": "brazo-", "desc": "Mano de {src}", "note": "mano cortada de {ref}", "note_src": "sin mano: muñeca cortada de {ref}"},
+    "pie": {"src": ("pierna", "pantorrilla"), "port": "tobillo", "tipo": "pie", "plane": "tobillo", "plane_pl": "el plano del tobillo",
+            "with_": "el pie pegado", "without": "sin pie", "rest": "pierna (sin pie)", "end": "pie", "cut": "corte de tobillo",
+            "example": "pie-guemes-01", "prefix": "pie-", "strip": "pierna-", "desc": "Pie de {src}", "note": "pie cortado de {ref}",
+            "note_src": "sin pie: tobillo cortado de {ref}"},
+}
 
 
 class Catalog:
@@ -732,6 +746,11 @@ class Catalog:
         """Id de la mano que sale de cortar un brazo: `brazo-guemes-01` → `mano-guemes-01` (como en `agregar`)."""
         return f"mano-{re.sub(r'^brazo-', '', arm_id)}"
 
+    @staticmethod
+    def default_foot_id(leg_id: str) -> str:
+        """Id del pie que sale de cortar una pierna: `pierna-guemes-01` → `pie-guemes-01`."""
+        return f"pie-{re.sub(r'^pierna-', '', leg_id)}"
+
     def plan_wrist_cut(self, ref: str, points, invert: bool = False, hand_id: str | None = None) -> "WristPlan":
         """Calcula el corte de muñeca de un brazo del catálogo SIN escribir nada (la ventana lo muestra antes de guardar).
 
@@ -740,6 +759,15 @@ class Catalog:
         espejan a +X. El punto 1 es la referencia de giro (siempre en el mismo lugar anatómico, p. ej. el lado del pulgar).
         `hand_id`: id de la mano (por defecto `mano-<resto del id del brazo>`, como en `agregar`). Que ese id ya exista no
         se mira acá sino al guardar (`save_wrist_plan`): se puede mirar el corte y después elegir otro id."""
+        return self._plan_end_cut(ref, points, invert, hand_id, "mano")
+
+    def plan_ankle_cut(self, ref: str, points, invert: bool = False, foot_id: str | None = None) -> "WristPlan":
+        """Lo mismo que `plan_wrist_cut` para el tobillo: `ref` es una `pierna` (o `pantorrilla`) sin puerto `tobillo`, los 3 puntos
+        son los del tobillo y el pie sale como pieza `pie` (por defecto `pie-<resto del id de la pierna>`). El plan es un
+        `WristPlan` con `kind = "pie"`: `arm_meta` es la pierna sin pie y `hand_meta` el pie."""
+        return self._plan_end_cut(ref, points, invert, foot_id, "pie")
+
+    def _plan_end_cut(self, ref: str, points, invert: bool, end_id: str | None, kind: str) -> "WristPlan":
         import copy
 
         import numpy as np
@@ -749,21 +777,23 @@ class Catalog:
         from .hand import HandError, WristFrame, split_at_wrist, to_local
         from .ports import Port, PortError, PortFrame, face_from_mesh
 
+        w = END_CUTS[kind]
+        port = w["port"]
         arm_meta, arm_mesh = self.load(ref)
-        if arm_meta.tipo != "brazo":
-            raise CatalogError(f"«{arm_meta.ref}» es una pieza «{arm_meta.tipo}»: el corte de muñeca es para un «brazo»")
-        if "muneca" in arm_meta.puertos:
-            raise CatalogError(f"«{arm_meta.ref}» ya tiene el puerto «muneca» (ya está sin mano); elegí la versión con la mano pegada")
+        if arm_meta.tipo not in w["src"]:
+            raise CatalogError(f"«{arm_meta.ref}» es una pieza «{arm_meta.tipo}»: el {w['cut']} es para un «{w['src'][0]}»")
+        if port in arm_meta.puertos:
+            raise CatalogError(f"«{arm_meta.ref}» ya tiene el puerto «{port}» (ya está {w['without']}); elegí la versión con {w['with_']}")
         later = [v for v in self.versions(arm_meta.id) if v > arm_meta.version]
-        pid = hand_id or self.default_hand_id(arm_meta.id)
+        pid = end_id or (self.default_hand_id(arm_meta.id) if kind == "mano" else self.default_foot_id(arm_meta.id))
         if not P.ID_RE.match(pid):
-            raise CatalogError(f"id de mano inválido «{pid}»: minúsculas, números y guiones (p. ej. mano-guemes-01)")
-        if self.versions(pid) and self.meta(pid).tipo != "mano":
-            raise CatalogError(f"«{pid}» es una pieza «{self.meta(pid).tipo}», no una mano")
+            raise CatalogError(f"id de {w['end']} inválido «{pid}»: minúsculas, números y guiones (p. ej. {w['example']})")
+        if self.versions(pid) and self.meta(pid).tipo != w["tipo"]:
+            raise CatalogError(f"«{pid}» es una pieza «{self.meta(pid).tipo}», no {'una mano' if kind == 'mano' else 'un pie'}")
 
         pts = np.asarray(points, float).reshape(-1, 3)
         if pts.shape != (3, 3):
-            raise CatalogError("el plano de muñeca necesita 3 puntos (x, y, z)")
+            raise CatalogError(f"{w['plane_pl']} necesita 3 puntos (x, y, z)")
         mirrored = bool(pts[:, 0].mean() < 0)
         if mirrored:
             pts = pts * np.array([-1.0, 1.0, 1.0])
@@ -774,39 +804,39 @@ class Catalog:
             warnings.append(f"«{arm_meta.id}» ya tiene versiones más nuevas ({later}); la nueva sale de la {arm_meta.version} y las pasa por encima")
 
         try:
-            ws = split_at_wrist(S.to_manifold(arm_mesh), WristFrame.from_points(pts), invert=invert)
+            ws = split_at_wrist(S.to_manifold(arm_mesh), WristFrame.from_points(pts, kind), invert=invert, kind=kind)
         except (HandError, S.MeshNotManifold) as exc:
-            raise CatalogError(f"muñeca de «{arm_meta.ref}»: {exc}") from exc
-        rest = _clean(ws.rest, "brazo (sin mano)", warnings)
-        hand_local = _clean(to_local(ws.hand, ws.frame), "mano", warnings)
+            raise CatalogError(f"{w['plane']} de «{arm_meta.ref}»: {exc}") from exc
+        rest = _clean(ws.rest, w["rest"], warnings)
+        hand_local = _clean(to_local(ws.hand, ws.frame), w["end"], warnings)
         wf = PortFrame.from_wrist(ws.frame, toward_hand=True)
         hf = PortFrame.hand_standard()
         try:
-            wrist_port = Port("muneca", "toma", wf, face_from_mesh(rest, wf, place="muneca"))
-            hand_port = Port("muneca", "enchufe", hf, face_from_mesh(hand_local, hf, place="muneca"))
+            wrist_port = Port(port, "toma", wf, face_from_mesh(rest, wf, place=port))
+            hand_port = Port(port, "enchufe", hf, face_from_mesh(hand_local, hf, place=port))
         except PortError as exc:
-            raise CatalogError(f"muñeca de «{arm_meta.ref}»: {exc}") from exc
+            raise CatalogError(f"{w['plane']} de «{arm_meta.ref}»: {exc}") from exc
 
         arm_new = copy.deepcopy(arm_meta)
-        arm_new.puertos["muneca"] = wrist_port
+        arm_new.puertos[port] = wrist_port
         arm_new.estado = "borrador"
-        arm_new.origen = {**arm_new.origen, "nota": f"sin mano: muñeca cortada de {arm_meta.ref}", "fecha": P.make_origin()["fecha"],
+        arm_new.origen = {**arm_new.origen, "nota": w["note_src"].format(ref=arm_meta.ref), "fecha": P.make_origin()["fecha"],
                           "motor": __version__}
         origin = {**P.make_origin(arm_meta.origen.get("figura", ""), arm_meta.origen.get("proyecto", ""),
-                                  note=f"mano cortada de {arm_meta.ref}")}
-        hand_meta = P.PieceMeta(id=pid, version=1, tipo="mano", puertos={"muneca": hand_port}, descripcion=f"Mano de {arm_meta.id}",
+                                  note=w["note"].format(ref=arm_meta.ref))}
+        hand_meta = P.PieceMeta(id=pid, version=1, tipo=w["tipo"], puertos={port: hand_port}, descripcion=w["desc"].format(src=arm_meta.id),
                                 origen=origin, altura_figura_mm=arm_meta.altura_figura_mm, lado=arm_meta.lado,
                                 espejable=arm_meta.espejable, etiquetas=list(arm_meta.etiquetas))
         for m in (arm_new, hand_meta):                       # todo se valida antes de escribir: o se guardan las dos o ninguna
             bad = m.problems()
             if bad:
                 raise CatalogError(f"{m.id}: {'; '.join(bad)}")
-        for label, tm in (("brazo", rest), ("mano", hand_local)):
+        for label, tm in ((w["src"][0], rest), (w["end"], hand_local)):
             if not tm.is_watertight:
-                raise CatalogError(f"el corte dejó la malla del {label} sin cerrar: no se guarda (probá otros 3 puntos de muñeca)")
+                raise CatalogError(f"el corte dejó la malla del {label} sin cerrar: no se guarda (probá otros 3 puntos de {w['plane']})")
         return WristPlan(from_ref=arm_meta.ref, arm_meta=arm_new, hand_meta=hand_meta, arm_mesh=rest, hand_mesh=hand_local,
                          hand_world=S.to_trimesh(ws.hand), warnings=warnings, hand_volume_mm3=float(ws.hand_volume),
-                         wrist_radius_mm=float(ws.face_radius))
+                         wrist_radius_mm=float(ws.face_radius), kind=kind)
 
     def save_wrist_plan(self, plan: "WristPlan", new_hand_version: bool = False) -> "WristCut":
         """Guarda el resultado de `plan_wrist_cut`: la mano primero y el brazo nuevo después (versión siguiente del id). Si el id
@@ -814,12 +844,12 @@ class Catalog:
         pid = plan.hand_meta.id
         have = self.versions(pid)
         if have and not new_hand_version:
-            raise CatalogError(f"la mano «{pid}» ya existe (versiones {have}): pasá otro id o pedí una versión nueva")
+            raise CatalogError(f"{'la mano' if plan.kind == 'mano' else 'el pie'} «{pid}» ya existe (versiones {have}): pasá otro id o pedí una versión nueva")
         hand_saved, w1 = self.add_piece(plan.hand_mesh, plan.hand_meta, new_version=bool(have))
         arm_saved, w2 = self.add_piece(plan.arm_mesh, plan.arm_meta, new_version=True)
         return WristCut(arm=arm_saved, hand=hand_saved, from_ref=plan.from_ref,
                         warnings=list(plan.warnings) + [w for w in dict.fromkeys(w1 + w2)],
-                        hand_volume_mm3=plan.hand_volume_mm3, wrist_radius_mm=plan.wrist_radius_mm)
+                        hand_volume_mm3=plan.hand_volume_mm3, wrist_radius_mm=plan.wrist_radius_mm, kind=plan.kind)
 
     def retune_joint(self, ref: str, joint, note: str = "") -> tuple[P.PieceMeta, list[str]]:
         """Guarda una versión nueva de la pieza `ref` (un `brazo` o una `pierna`) con la articulación `joint` (`JointSpec` en el
@@ -868,6 +898,13 @@ class Catalog:
         marco estándar. Ver `plan_wrist_cut` para los argumentos. Si el id de la mano ya existe hace falta `new_hand_version=True`.
         No se escribe nada hasta que el corte, las mallas y los puertos son válidos."""
         return self.save_wrist_plan(self.plan_wrist_cut(ref, points, invert, hand_id), new_hand_version)
+
+    def cut_ankle(self, ref: str, points, invert: bool = False, foot_id: str | None = None,
+                  new_foot_version: bool = False) -> "WristCut":
+        """Le corta el pie a una pierna que ya está en el catálogo: igual que `cut_wrist`. Guarda una versión nueva de la pierna SIN
+        pie, con el puerto `tobillo` (toma), más una pieza `pie` aparte (enchufe) en el marco estándar. Devuelve un `WristCut` con
+        `kind = "pie"` (`arm` es la pierna sin pie, `hand` el pie, `wrist_radius_mm` el radio del tobillo)."""
+        return self.save_wrist_plan(self.plan_ankle_cut(ref, points, invert, foot_id), new_foot_version)
 
     def add_accessory(self, mesh, piece_id: str, agarre: dict, new_version: bool = False, descripcion: str = "", figura: str = "",
                       extra: dict | None = None):

@@ -17,7 +17,7 @@ from .recipe import RecipeError
 
 
 def add_parsers(sub) -> None:
-    c = sub.add_parser("catalogo", help="catálogo de piezas de una línea (crear, listar, verificar, importar-mano, taladrar-mano, agregar, agregar-stl, guardar-montura, cortar-muneca, usos, eliminar, estado, compat, certificar, matriz, cobertura, contrato, capacidad, paleta, color, color-girar, retoque, exportar, instalar, paquete, remoto, referencia)")
+    c = sub.add_parser("catalogo", help="catálogo de piezas de una línea (crear, listar, verificar, importar-mano, taladrar-mano, agregar, agregar-stl, guardar-montura, cortar-muneca, cortar-tobillo, usos, eliminar, estado, compat, certificar, matriz, cobertura, contrato, capacidad, paleta, color, color-girar, retoque, exportar, instalar, paquete, remoto, referencia)")
     cs = c.add_subparsers(dest="catcmd", required=True)
 
     def root(p):
@@ -150,6 +150,15 @@ def add_parsers(sub) -> None:
     a.add_argument("--muneca-invertir", action="store_true", help="la mano es el lado grande del corte")
     a.add_argument("--mano-id", default=None, help="id de la mano (por defecto mano-<resto del id del brazo>)")
     a.add_argument("--mano-nueva-version", action="store_true", help="si el id de la mano ya existe, guardar la versión siguiente")
+    a = cs.add_parser("cortar-tobillo", help="cortarle el pie a una pierna que ya está en el catálogo: guarda una versión nueva de la pierna sin pie (puerto «tobillo») y el pie como pieza aparte")
+    root(a)
+    a.add_argument("ref", metavar="PIERNA", help="id o id@n de la pierna con el pie pegado (la original no se toca)")
+    a.add_argument("--tobillo", type=float, nargs=9, required=True, metavar="N",
+                   help="x1 y1 z1 x2 y2 z2 x3 y3 z3 del tobillo, en el marco de la pieza; el punto 1 fija el giro: marcalo siempre en el mismo "
+                        "lugar (p. ej. el lado interno del tobillo). Con signo igual (--tobillo=-3 …) si el primer número es negativo")
+    a.add_argument("--tobillo-invertir", action="store_true", help="el pie es el lado grande del corte")
+    a.add_argument("--pie-id", default=None, help="id del pie (por defecto pie-<resto del id de la pierna>)")
+    a.add_argument("--pie-nueva-version", action="store_true", help="si el id del pie ya existe, guardar la versión siguiente")
     a = cs.add_parser("compat", help="compatibilidad completa (build + validate) de las recetas del catálogo; el resultado queda en compat.json")
     root(a)
     a.add_argument("--receta", action="append", default=[], metavar="ARCHIVO",
@@ -708,6 +717,14 @@ def _run(args) -> int:
         for w in res.warnings:
             print("AVISO:", w)
         print(f"Las recetas que usan {res.from_ref} siguen armando igual; para usar la mano separada, apuntalas a {res.arm.ref} y poné {res.hand.id} en el lugar «mano».")
+        return 0
+    if cmd == "cortar-tobillo":
+        res = cat.cut_ankle(args.ref, args.tobillo, args.tobillo_invertir, args.pie_id, args.pie_nueva_version)
+        print(f"Pierna sin pie: {res.arm.ref} (desde {res.from_ref}; {res.arm.volumen_mm3:.0f} mm³; puertos: {', '.join(res.arm.puertos)})")
+        print(f"Pie: {res.hand.ref} (tobillo Ø{2 * res.wrist_radius_mm:.2f} mm, {res.hand.volumen_mm3:.0f} mm³)")
+        for w in res.warnings:
+            print("AVISO:", w)
+        print(f"Las recetas que usan {res.from_ref} siguen armando igual; para usar el pie separado, apuntalas a {res.arm.ref} y poné {res.hand.id} en el lugar «pie».")
         return 0
     if cmd == "compat":
         from . import compat

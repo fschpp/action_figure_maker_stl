@@ -32,6 +32,7 @@ COMMANDS: dict[str, tuple[str, bool, bool]] = {
     "agregar-stl": (GUI, False, True),         # «Importar ▾ → Pieza suelta…» (archivo + 3 puntos por puerto, escritos; elegirlos con clics queda pendiente)
     "agregar": (GUI, True, True),              # «Catalogar esta figura…» de la ventana principal
     "cortar-muneca": (GUI, False, True),
+    "cortar-tobillo": (CONSOLE, False, True),  # camino B del pie, etapa 4; la ventana del pie es la etapa 6 (PLAN_pie_tobillo.md)
     "compat": (GUI, True, False),
     "certificar": (GUI, True, False),
     "matriz": (GUI, True, True),
