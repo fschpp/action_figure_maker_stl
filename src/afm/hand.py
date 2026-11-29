@@ -63,9 +63,8 @@ def end_words(kind: str) -> dict:
 
 
 def end_pin(p: Params, kind: str = "mano") -> PinSpec:
-    """Pasador base de la extremidad. El pie usa `Params.foot_pin` cuando exista (etapa 3 del plan del pie) y, mientras
-    tanto, el de la mano: así elegir «pie» no inventa un valor."""
-    return getattr(p, end_words(kind)["pin_attr"], None) or p.hand_pin
+    """Pasador base de la extremidad: `Params.hand_pin` para la mano y `Params.foot_pin` para el pie (etapa 3 del plan del pie)."""
+    return getattr(p, end_words(kind)["pin_attr"])
 
 
 class HandError(ValueError):

@@ -53,10 +53,10 @@ def test_project_round_trips_a_foot_spec():
     assert back.hand.kind == "pie" and back.hand == pr.hand
 
 
-def test_end_pin_uses_hand_pin_until_foot_pin_exists():
+def test_end_pin_uses_hand_pin_and_foot_pin():
     p = Params()
     assert end_pin(p, "mano") is p.hand_pin
-    assert end_pin(p, "pie") is getattr(p, "foot_pin", None) or end_pin(p, "pie") is p.hand_pin
+    assert end_pin(p, "pie") is p.foot_pin and p.foot_pin.shaft_d > p.hand_pin.shaft_d
     with pytest.raises(HandError):
         end_pin(p, "ala")
 
@@ -94,7 +94,27 @@ def test_split_and_fit_are_the_same_geometry_for_pie():
     b = split_at_wrist(body, fr, kind="pie")
     assert a.hand_volume == pytest.approx(b.hand_volume) and a.rest_volume == pytest.approx(b.rest_volume)
     assert np.allclose(a.frame.center, b.frame.center)
-    p = Params()
+    import dataclasses
+    p = dataclasses.replace(Params(), foot_pin=Params().hand_pin)       # mismo pasador: lo que se compara es la geometría
     pa = fit_hand_pin(a.rest, a.frame, p)
     pb = fit_hand_pin(b.rest, b.frame, p, kind="pie")
     assert pa[1:] == pb[1:] and pa[0] == pb[0]
+
+
+def test_foot_pin_roundtrip_and_old_lines_unchanged():
+    import dataclasses
+    from afm.params import PinSpec
+    p = Params()
+    assert "foot_pin" not in p.to_dict()                                   # por defecto no se escribe: la clave de caché no cambia
+    q = dataclasses.replace(p, foot_pin=PinSpec(3.6, 3.0, 5.6, 1.4))
+    assert Params.from_dict(q.to_dict()).foot_pin == q.foot_pin
+    old = p.to_dict()
+    old.pop("hand_pin")
+    assert Params.from_dict(old).foot_pin == Params().foot_pin            # proyectos y líneas viejas sin foot_pin
+
+
+def test_mushroom_offers_foot_pin_at_the_ankle():
+    from afm.joint_types import REGISTRY
+    p = Params()
+    assert REGISTRY["mushroom"].default_params(p, "tobillo") is p.foot_pin
+    assert REGISTRY["mushroom"].default_params(p, "hombro") is p.shoulder_pin

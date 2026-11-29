@@ -22,10 +22,12 @@ class Mushroom:
     api_version = API_VERSION
     labels = {"es": "Hongo", "en": "Mushroom", "pt": "Cogumelo"}
     params_cls = PinSpec
-    slots = frozenset({"hombro", "cadera", "brazo", "pierna"})
+    slots = frozenset({"hombro", "cadera", "brazo", "pierna", "tobillo"})
 
     def default_params(self, params: Params, slot: str) -> PinSpec:
-        """El pasador de la línea para ese lugar: cadera/pierna → `hip_pin`; el resto → `shoulder_pin`."""
+        """El pasador de la línea para ese lugar: cadera/pierna → `hip_pin`; tobillo → `foot_pin`; el resto → `shoulder_pin`."""
+        if slot == "tobillo":
+            return params.foot_pin
         return params.hip_pin if slot in MIRROR_SLOTS else params.shoulder_pin
 
     def requires(self, jp: PinSpec, params: Params, slot: str | None = None) -> FaceRequirements:

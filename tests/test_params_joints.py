@@ -14,7 +14,7 @@ from afm.params import Params
 def test_default_params_do_not_write_joints_so_old_lines_and_hashes_do_not_change():
     d = Params().to_dict()
     assert "joints" not in d
-    assert set(d) == {f.name for f in dataclasses.fields(Params)} - {"joints"}
+    assert set(d) == {f.name for f in dataclasses.fields(Params)} - {"joints", "foot_pin"}
     assert Params.from_dict(d) == Params()                      # una línea sin `joints` carga igual
 
 
