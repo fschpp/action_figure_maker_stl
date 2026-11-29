@@ -25,9 +25,9 @@ from ..ride import RideSpec, geometry_hash, resolve_horse
 
 # lugar -> tipos de pieza que acepta (el torso puede ser entero o solo la parte de arriba)
 PLACE_TYPES = {"torso": ("torso", "torso_sup"), "pelvis": ("pelvis",), "cabeza": ("cabeza",), "brazo": ("brazo",),
-               "pierna": ("pierna",), "mano": ("mano",)}
-PLACE_ORDER = ("torso", "pelvis", "cabeza", "brazo", "pierna", "mano")
-PLACE_LABELS = {"torso": lz("figure_builder.torso"), "pelvis": lz("figure_builder.pelvis"), "cabeza": lz("common.cabeza"), "brazo": lz("figure_builder.brazo"), "pierna": lz("figure_builder.pierna"), "mano": lz("figure_builder.mano")}
+               "pierna": ("pierna",), "mano": ("mano",), "pie": ("pie",)}
+PLACE_ORDER = ("torso", "pelvis", "cabeza", "brazo", "pierna", "mano", "pie")
+PLACE_LABELS = {"torso": lz("figure_builder.torso"), "pelvis": lz("figure_builder.pelvis"), "cabeza": lz("common.cabeza"), "brazo": lz("figure_builder.brazo"), "pierna": lz("figure_builder.pierna"), "mano": lz("figure_builder.mano"), "pie": lz("figure_builder.pie")}
 NONE_LABEL = lz("common.ninguna")
 HAND_JOINS = ("solape", "giro")
 MOUNT_DEFAULT_DIRECTION = (0.0, 0.0, -1.0)      # empuñadura arriba y punta hacia abajo: la gravedad apoya la guarda en el puente (M07)
@@ -49,6 +49,7 @@ class FigureBuilder:
         self.choices: dict[str, str | None] = {p: None for p in PLACE_ORDER}      # lugar -> "id@versión"
         self.options = {"clic_hombro": False, "clic_cadera": False, "torso_mirror": True, "codo": True, "rodilla": True}
         self.hand = {"yaw": 0.0, "union": "solape", "solape": DEFAULT_OVERLAP_MM}     # ajustes de la mano (grados, unión, mm)
+        self.foot = {"yaw": 0.0, "union": "solape", "solape": DEFAULT_OVERLAP_MM}     # ajustes del pie (los mismos que los de la mano)
         self.scales: dict[str, list[float]] = {}                                        # lugar -> [sx, sy, sz] (solo los ≠ ×1)
         self.accessories: list[str] = []                                                # «id@versión» de los accesorios que acompañan a la figura
         self.mounts: list[MountSpec] = []                                               # M13: armas enganchadas al cuerpo (`Recipe.ajustes["monturas"]`)
@@ -102,6 +103,8 @@ class FigureBuilder:
             return c.get("pelvis") if self.waist and c.get("pelvis") else c.get("torso")
         if place == "mano":
             return c.get("brazo")
+        if place == "pie":
+            return c.get("pierna")
         return None
 
     def fit_labels(self, place: str, cat: Catalog | None = None) -> dict[str, str]:
@@ -279,6 +282,14 @@ class FigureBuilder:
             if not 0.0 <= float(solape) <= 5.0:
                 raise ValueError(tr("figure_builder.el_solape_de_la_mano_va"))
             self.hand["solape"] = float(solape)
+
+    def set_foot(self, yaw: float | None = None, union: str | None = None, solape: float | None = None) -> None:
+        """Lo mismo que `set_hand` para el pie (giro extra alrededor del tobillo, unión «solape» o «giro», solape en mm)."""
+        keep, self.hand = self.hand, self.foot
+        try:
+            self.set_hand(yaw, union, solape)
+        finally:
+            self.hand, self.foot = keep, self.hand
 
     def set_scale(self, place: str, factor) -> None:
         """Escala de la pieza de un lugar: un número (uniforme) o (sx, sy, sz) en X lateral, Y adelante-atrás, Z alto.
@@ -508,6 +519,11 @@ class FigureBuilder:
             if self.hand["union"] == "solape":
                 h["solape"] = self.hand["solape"]
             ajustes["mano"] = h
+        if lugares.get("pie") and self.foot != {"yaw": 0.0, "union": "solape", "solape": DEFAULT_OVERLAP_MM}:
+            f = {"yaw": self.foot["yaw"], "union": self.foot["union"]}
+            if self.foot["union"] == "solape":
+                f["solape"] = self.foot["solape"]
+            ajustes["pie"] = f
         esc = {p: normalize_scale(k) for p, k in self.scales.items() if lugares.get(p)}
         if esc:
             ajustes["escalas"] = esc
@@ -576,6 +592,8 @@ class FigureBuilder:
         self.options = {k: bool(o.get(k, JOINT_OPTIONS.get(k, False))) for k in ("clic_hombro", "clic_cadera", "torso_mirror", *JOINT_OPTIONS)}
         self.hand = {"yaw": 0.0, "union": "solape", "solape": DEFAULT_OVERLAP_MM}
         self.set_hand(**{k: v for k, v in (r.ajustes.get("mano") or {}).items() if k in self.hand})
+        self.foot = {"yaw": 0.0, "union": "solape", "solape": DEFAULT_OVERLAP_MM}
+        self.set_foot(**{k: v for k, v in (r.ajustes.get("pie") or {}).items() if k in self.foot})
         self.scales = {}
         for place, k in (r.ajustes.get("escalas") or {}).items():
             if place in SCALE_PLACES:
@@ -814,6 +832,8 @@ class FigureBuilder:
             out.append(tr("figure_builder.el_torso_elegido_es_solo_la"))
         if self.choices.get("mano") and not self.choices.get("brazo"):
             out.append(tr("figure_builder.la_mano_se_acopla_a_la"))
+        if self.choices.get("pie") and not self.choices.get("pierna"):
+            out.append(tr("figure_builder.el_pie_se_acopla_a_la"))
         out += self.recipe().problems()
         out += self.ride_problems()
         return list(dict.fromkeys(out))

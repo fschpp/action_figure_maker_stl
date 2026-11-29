@@ -495,7 +495,11 @@
   "eliminar_catalogo_tip": "Move para a lixeira do sistema a pasta do catálogo aberto com todas as peças (pede confirmação). Não mexe no projeto.",
   "eliminar_el_catalogo_pregunta": "Enviar este catálogo para a lixeira?",
   "eliminar_el_catalogo_detalle": "A pasta %{root} com suas %{total} versões de peças vai para a lixeira do sistema, de onde dá para recuperá-la. O projeto aberto não é alterado.",
-  "eliminar_catalogo_accion": "Excluir catálogo"
+  "eliminar_catalogo_accion": "Excluir catálogo",
+  "cortar_el_pie": "Cortar o pé…",
+  "le_corta_el_pie_a_la_pierna": "Corta o pé da perna: toque 3 pontos do tornozelo na pré-visualização e é salva uma versão nova da perna sem pé mais o pé como peça separada (a perna original não é alterada).",
+  "elegi_una_sola_pierna": "Escolha uma única perna.",
+  "id_del_pie": "Id do pé"
  },
  "controller": {
   "arista_de_la_caja_mm": "Aresta da caixa (mm)",
@@ -1211,7 +1215,9 @@
   "falta_asiento_para_comprobar": "Falta escolher o cavalo e marcar o assento para verificar a pose.",
   "bambu_sin_figura": "Para escolher as cores do 3MF, monte primeiro a figura (com cor).",
   "bambu_color_desconocido": "%{hex} não é uma das cores da figura montada.",
-  "bambu_al_menos_un_color": "Pelo menos uma cor deve permanecer."
+  "bambu_al_menos_un_color": "Pelo menos uma cor deve permanecer.",
+  "pie": "Pé",
+  "el_pie_se_acopla_a_la": "O pé se acopla à perna: escolha também uma perna."
  },
  "figure_window": {
   "sin_soportes_altura_del_corte": "Altura do corte sobre a cauda (mm)",
