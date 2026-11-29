@@ -425,7 +425,7 @@ Esfuerzos **[I]**: días de trabajo de una persona con el repo ya conocido; sin 
 4. **¿Plugins de terceros o solo extensibilidad interna?** Si es solo interna, la Fase 5 se achica a perfiles (N1) y la API puede cambiar sin avisar.
 5. **Cintura, cuello y muñeca**: ¿pasan a ser tipos intercambiables (usan `mushroom_pin` por separado) o se dejan fijos? Propuesta: dejarlos para después de la Fase 3; son los de más efectos laterales.
 6. **Catálogo**: ¿una línea fija un tipo por lugar (propuesta) o se quiere mezclar tipos entre líneas?
-7. **Pie y tobillo** _(respondida 2026-11-27: el pie puede cortarse como se hace con la mano; consecuencias y dos caminos en `PLAN_pie_tobillo.md`)_: ¿el pie es parte de la pierna en tus figuras o una pieza aparte?
+7. **Pie y tobillo** _(respondida 2026-11-27: el pie puede cortarse como se hace con la mano; consecuencias y dos caminos en `PLAN_pie_tobillo.md`; 2026-11-29: camino A primero y después B)_: ¿el pie es parte de la pierna en tus figuras o una pieza aparte?
 8. **Durabilidad**: ¿el criterio de «miles de cambios de pose» del clic aplica también a `swivel` y rótula? Define si hace falta una probeta de ciclado.
 9. **Orden entre este plan y el de catálogos en línea**: hoy D05–D07 ya están en `main`; si se quiere que los paquetes viajen con `tipos_articulacion` desde el primer día, la Fase 1 conviene antes de publicar paquetes con perfiles nuevos.
 

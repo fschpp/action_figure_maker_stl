@@ -1,3 +1,14 @@
+## Current Focus — Plugins de articulación, Fase 3 (corte 12): el pie, camino A (tobillo como giro en cadena con la rodilla) (2026-11-29, sobre main 4148789)
+**Decisión del cliente.** Pie: A y después B. Las probetas H1 (giro) y H2 (rótula) quedan en pausa: se le rompió la impresora.
+**Hecho.** Camino A verificado en el motor: `rodilla` + `tobillo` (`swivel`, lugar `tobillo`, canilla → pie) en la pierna del muñeco arman `muslo`/`canilla`/`pie`, validan sin problemas (tobillo: pared 3,98 mm, holgura 0,48 mm, recorrido 0 mm³, cautivo) y pasan por `flat_for_print`. No hizo falta código del motor: los lugares y nombres ya estaban desde el corte 4. `tests/test_joint_ankle_chain.py` (3). `PLAN_pie_tobillo.md` y `PLAN_plugins_articulacion.md` P7 con la respuesta.
+**Sin hacer del camino A.** Clase de puerto `tobillo` para piezas de catálogo (la cadena ya funciona dentro de una pieza); tope/clic del tobillo (P5.3 del plan del pie: hoy gira libre 360°); probeta del tobillo (sin impresora). Sin imprimir: la rótula (R3) sigue sin validar físicamente, `ball` va con esa advertencia.
+**No hecho.** Camino B (21–34 d [I]); aristas de 4 caras giro + rodilla; `golden comparar` de Güemes; ventana GTK; suite completa.
+
+### Todo List
+- [x] Done: camino A del pie verificado en cadena con la rodilla
+- [ ] Todo: clase de puerto `tobillo` para catálogo; decidir tope/clic del tobillo; etapa 1 del camino B (`EndSpec`) cuando el cliente lo pida
+- [ ] Todo (cliente): imprimir probetas H1 y H2 cuando tenga impresora
+
 ## Current Focus — Plugins de articulación, Fase 3 (corte 11): el orden de la cadena ya no se adivina (2026-11-29, sobre main e72a52f)
 **Objetivo.** Cerrar el riesgo del corte 10: el orden de una cadena dependía de una componente pequeña de la dirección cara→centro.
 **Hecho.** `joint_chain.order_along` exige que la dirección del miembro forme ≤ 60° (`MIN_ALIGNMENT = 0.5`) con la línea que une dos planos consecutivos; si no, error que dice el ángulo y que el orden «se adivinaría». Medí el muñeco: la pierna (cara en la cadera, 41 % del largo) está a ~12°, no era frágil; el brazo con la cara a media altura queda a 90° y ya fallaba por empate, ahora también falla si está cerca de él. Una articulación por miembro: sin cambios.

@@ -53,6 +53,9 @@ Total B: 21–34 d si se suma todo; 19–30 d con los solapes habituales. Las et
 
 ## 5. Preguntas para el cliente **[P]**
 
+> **Respondida 2026-11-29: A y después B.** El camino A ya arma en el motor (rodilla + tobillo `swivel` en la pierna del muñeco: muslo / canilla / pie, sin problemas de validación; `tests/test_joint_ankle_chain.py`). B queda para después de A. Sin probeta del tobillo por ahora: la impresora del cliente está rota.
+
+
 1. **¿A, B o A y después B?** ¿Los pies tienen que ser **intercambiables** entre figuras de la línea (como las manos) o alcanza con que el tobillo gire en cada figura?
 2. **¿El pie gira libre (360°) o solo flexiona (planta)?** Un pasador normal al plano gira libre como la mano; si debe balancear adelante/atrás, es una bisagra de rango corto (`hinge`) o una rótula.
 3. **¿La planta tiene que quedar apoyada y la figura de pie?** Un tobillo que gira libre deja el pie rotar hacia los lados: ¿se acepta, o hace falta un tope (clic con `detent`)?
