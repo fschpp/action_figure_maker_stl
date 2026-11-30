@@ -420,7 +420,7 @@ def test_default_root_y_linea_ausente(srv, monkeypatch, tmp_path):
 
 def test_config_de_indices(tmp_path):
     path = str(tmp_path / "cfg" / "remoto.json")
-    assert R.load_config(path) == []                                            # sin archivo: todavía no hay un índice oficial (D00)
+    assert R.load_config(path) == [R.OFFICIAL_INDEX]                            # sin archivo: el índice oficial (D00)
     R.save_config(["https://a.github.io/x/", "https://b.github.io/y/"], path)
     assert R.load_config(path) == ["https://a.github.io/x/", "https://b.github.io/y/"]
     open(path, "w").write("{roto")

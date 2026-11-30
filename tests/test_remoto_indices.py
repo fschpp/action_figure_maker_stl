@@ -16,6 +16,7 @@ from test_remoto_cli import publish, real  # noqa: F401
 def entorno(tmp_path, monkeypatch):
     monkeypatch.setenv("AFM_CACHE", str(tmp_path / "cache"))
     monkeypatch.setenv("AFM_REMOTO", str(tmp_path / "remoto.json"))
+    R.save_config([])                      # sin archivo la app usa el índice oficial (D00): estas pruebas parten de una lista vacía
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
     monkeypatch.delenv("AFM_CATALOGO", raising=False)
     monkeypatch.setattr(R, "policy_for", lambda url, **kw: POLICY)

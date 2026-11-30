@@ -40,7 +40,14 @@ def real(srv, cat, tmp_path, version="1.0.0", name="p.zip"):
     return d, pkg.id
 
 
+def test_sin_archivo_de_configuracion_se_usa_el_indice_oficial():
+    assert R.load_config() == [R.OFFICIAL_INDEX]            # D00: fschpp/afm-catalog-index
+    R.save_config([])                                       # quien quitó el oficial no lo ve volver
+    assert R.load_config() == []
+
+
 def test_sin_indices_configurados(capsys):
+    R.save_config([])
     assert run("buscar") == 2
     assert "no hay índices configurados" in capsys.readouterr().err
 

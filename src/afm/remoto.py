@@ -44,6 +44,7 @@ from . import ziplector as Z
 from .catalog import CatalogError
 
 INDEX_SCHEMA_SUPPORTED = 1                # la `schema_version` más alta que esta versión de afm sabe leer
+OFFICIAL_INDEX = "https://fschpp.github.io/afm-catalog-index/data/index.json"    # D00: el índice oficial (repo fschpp/afm-catalog-index)
 INDEX_FILE = "data/index.json"            # donde Pages publica el feed (se agrega si la URL dada no termina en .json)
 CONFIG_FORMAT = "afm-remoto-1"
 BASE_ALLOWED_HOSTS = ("github.com", "raw.githubusercontent.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com")
@@ -287,12 +288,15 @@ def config_path() -> str:
 
 
 def load_config(path: str | None = None) -> list[str]:
-    """Las URL de los índices configurados (en orden). Sin archivo (o ilegible) ⇒ lista vacía: todavía no hay un índice oficial (D00)."""
+    """Las URL de los índices configurados (en orden). **Sin archivo** ⇒ el índice oficial (`OFFICIAL_INDEX`, D00). Con archivo, lo que diga: quien
+    quitó el oficial (lista vacía guardada) no lo ve reaparecer. Archivo ilegible ⇒ lista vacía."""
     path = path or config_path()
     try:
         with open(path, encoding="utf-8") as f:
             d = json.load(f)
         items = d.get("indices", []) if isinstance(d, dict) else []
+    except FileNotFoundError:
+        return [OFFICIAL_INDEX]
     except (OSError, ValueError):
         return []
     urls = []
