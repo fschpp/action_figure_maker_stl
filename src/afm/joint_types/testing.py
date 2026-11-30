@@ -3,9 +3,9 @@
 `check_type(t)` arma el tipo sobre un corte sintético (un bloque hijo pegado a un bloque padre) y devuelve la lista de verificaciones
 con su resultado. Lo corre un test sobre CADA tipo de `REGISTRY` (también los internos): quien escribe un tipo nuevo lo prueba igual.
 
-Hecho en la Fase 0: 1 determinismo · 2 piezas y cortadores válidos (manifold), volumen > 0, sin NaN · 3 giro libre en todas las poses del recorrido ·
-5 pared del padre alrededor de la cavidad · 6 espejo (`S.mirror_x`) · 7 `requires()` coherente · 8 solo importa la superficie pública
-permitida. El giro libre (3) recorre `motion.poses()`, sea de un eje o una rótula. Falta: 4 retención por desplazamiento ±1 mm.
+Hecho: 1 determinismo · 2 piezas y cortadores válidos (manifold), volumen > 0, sin NaN · 3 giro libre en todas las poses del recorrido ·
+4 retención: desplazar la hija 1 mm en ±X, ±Y, ±Z choca (no sale sola) · 5 pared del padre alrededor de la cavidad · 6 espejo (`S.mirror_x`) · 7 `requires()` coherente · 8 solo importa la superficie pública
+permitida. El giro libre (3) recorre `motion.poses()`, sea de un eje o una rótula.
 """
 from __future__ import annotations
 
@@ -23,6 +23,8 @@ from .base import JointSite
 ALLOWED_IMPORTS = {"afm", "numpy", "shapely", "dataclasses", "typing", "__future__", "math"}
 FREE_TURN_TOL_MM3 = 1e-4
 TURN_STEP_DEG = 5.0
+RETAIN_SHIFT_MM = 1.0           # cuánto se corre la hija para probar que queda retenida
+RETAIN_MIN_MM3 = 1e-3          # choque mínimo para decir que la pared la frena
 
 
 @dataclass(frozen=True)
@@ -97,6 +99,19 @@ def check_type(t, site: JointSite | None = None, parent: S.Manifold | None = Non
             worst = max(worst, _volume(S.intersection(r1.motion.limb.transform(T[:3, :]), target)))
         free = worst < FREE_TURN_TOL_MM3
     out.append(Check(3, "giro libre en todo el recorrido", free, f"interferencia máxima {worst:.4g} mm³" if not free else ""))
+
+    # 4 retención: con la hija corrida 1 mm en cualquiera de las seis direcciones tiene que chocar con el padre tallado (la pieza
+    # proximal en una bisagra). Si en alguna no choca, esa dirección es una salida: la hija se suelta al tirar de ella.
+    escapes: list[str] = []
+    if target is not None:
+        for axis, name in enumerate("XYZ"):
+            for sign in (1.0, -1.0):
+                T = np.eye(4)
+                T[axis, 3] = sign * RETAIN_SHIFT_MM
+                if _volume(S.intersection(r1.motion.limb.transform(T[:3, :]), target)) < RETAIN_MIN_MM3:
+                    escapes.append(("+" if sign > 0 else "-") + name)
+    out.append(Check(4, "retención: la hija no sale 1 mm en ±X, ±Y, ±Z", not escapes,
+                     f"sale hacia {', '.join(escapes)}" if escapes else ""))
 
     wall_ok, wall_msg = True, ""
     if parent is not None:

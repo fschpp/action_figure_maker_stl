@@ -1,3 +1,13 @@
+## Current Focus — Plugins de articulación, kit de conformidad: verificación 4 (retención ±1 mm) (2026-11-30, sobre main d76d89c)
+**Hecho.** El plan (§3.8) pedía 8 verificaciones y el kit solo tenía 7: faltaba la 4. `joint_types/testing.check_type` ahora corre «retención»: con la hija corrida 1 mm en cada una de las seis direcciones (±X, ±Y, ±Z) tiene que chocar con el padre tallado (la proximal en una bisagra); si en alguna no choca, el hallazgo dice hacia dónde sale. Se midió antes sobre los cinco tipos internos: los cinco retienen en las seis direcciones (la menor interferencia es 3,3 mm³), así que ninguno cambia. `docs/GUIA_tipos_de_articulacion.md` y la tabla de §3.8 del plan al día.
+**Verificado.** `tests/test_joint_registry.py` (16, +1: un tipo sin vástago ni cabeza sale por +X y falla la 4; el kit sobre cada tipo del registro ahora exige 1–8), `test_cli_joint_type`, `test_joint_ball`, `test_joint_swivel`: 44 pasan. Ningún STL cambia (solo el kit de pruebas). No corrí la suite completa ni `golden comparar`.
+**No hecho.** La verificación 5 sigue siendo «el padre conserva material» y no «pared ≥ `min_wall`» como pide el plan; Fase 6 (`JointStack`, `double_hinge`, `tcrotch`, `disc_pin`) espera la decisión del cliente (P2, P3).
+
+### Todo List
+- [x] Done: verificación 4 del kit (código, prueba, guía, plan)
+- [ ] Todo: verificación 5 con `min_wall` real (medir el espesor de pared alrededor de la cavidad)
+- [ ] Todo (cliente): P2 («double pin») y P3 (pasador suelto) para decidir la Fase 6
+
 ## Current Focus — Plugins de articulación, Fase 4: rótula + codo/rodilla en el mismo miembro ya no rompe la validación (2026-11-29, sobre el panel de tipos 0189467)
 **Hecho.** Encontrado con la ventana real (Güemes: rótula en el hombro + codo → «Falló la generación: 'antebrazo_izq'» al validar). `pipeline.posed_pieces` trataba a la rótula como UNA pieza (`<miembro>_izq`) y nunca armaba la cadena del miembro, así que `_validate_chain` pedía `antebrazo_izq` / `pantorrilla_izq` y daba `KeyError`. Ahora la rótula arma la cadena como cualquier miembro (proximal, distal, manos/pies) y a cada pieza le aplica la pose impresa del cono (`JT.moved`) en lugar del giro de cadera. Con un miembro sin articulaciones da lo mismo que antes.
 **Verificado.** Reproducido con el muñeco (brazo con codo, rótula por `Params.joints`): antes `KeyError`, ahora valida. `tests/test_joint_ball_pipeline.py` +2 (las dos fallan sin el arreglo; 19 pasan), `test_joint_chain`, `test_joint_ankle_chain`, `test_joint_swivel_chain`, `test_joint_ball`, `test_joint_motion`, `test_guide_offer`: 54 pasan; `golden comparar muneco`: idéntica. No corrí la suite completa ni los dorados de las figuras reales.

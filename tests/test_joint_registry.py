@@ -36,7 +36,7 @@ def test_duplicate_id_and_wrong_api_are_rejected():
 def test_every_registered_type_passes_the_conformance_kit(type_id):
     checks = K.check_type(JT.get(type_id))
     assert not K.failures(checks), [(c.n, c.name, c.detail) for c in K.failures(checks)]
-    assert {c.n for c in checks} >= {1, 2, 3, 5, 6, 7, 8}
+    assert {c.n for c in checks} >= {1, 2, 3, 4, 5, 6, 7, 8}
 
 
 def test_kit_catches_a_type_that_does_not_clear_its_pin():
@@ -55,6 +55,27 @@ def test_kit_catches_a_type_that_does_not_clear_its_pin():
 
     bad = {c.n for c in K.failures(K.check_type(NoCavity()))}
     assert 3 in bad
+
+
+def test_kit_catches_a_type_that_does_not_retain_its_child():
+    """Un hongo sin cabeza ni cavidad que lo trabe: la hija sale hacia +X sin chocar (verificación 4) y las demás pasan."""
+    base = JT.get("mushroom")
+
+    class Loose:
+        id, api_version, labels, params_cls, slots = "suelto", JT.API_VERSION, base.labels, PinSpec, base.slots
+        default_params = base.default_params
+        requires = base.requires
+
+        def build(self, site):
+            r = base.build(site)
+            r.pieces = {"child": site.child}          # sin vástago ni cabeza: nada que la trabe
+            r.motion = JT.RevoluteMotion(site.child, site.face.center, site.face.outward, (0.0, 20.0))
+            r.cutters["parent"] = []
+            return r
+
+    bad = K.failures(K.check_type(Loose()))
+    assert 4 in {c.n for c in bad}
+    assert "+X" in next(c.detail for c in bad if c.n == 4)
 
 
 def test_mushroom_requires_matches_capacity_demand():

@@ -299,7 +299,7 @@ Para que un tercero pueda *comprobar* que su tipo sirve, `afm.joint_types.testin
 | 1 | `build` es determinista (dos corridas dan los mismos volúmenes) | regla del contrato |
 | 2 | piezas estancas, volumen > 0, sin NaN | `Manifold.status()` y `S.to_printable_trimesh` (`S.to_manifold` lanza `MeshNotManifold` con una malla abierta) |
 | 3 | giro libre: interferencia hija–(padre − cortadores) < 1e-4 mm³ en todas las poses de `motion.poses(2,5)` | criterio del plan de rodilla/codo |
-| 4 | retención: desplazar la hija ≥ 1 mm en ±X, ±Y, ±Z choca | prueba «subir 1 mm choca» de `validate` |
+| 4 | retención: desplazar la hija ≥ 1 mm en ±X, ±Y, ±Z choca _(hecho 2026-11-30: `testing.check_type`, verificación 4)_ | prueba «subir 1 mm choca» de `validate` |
 | 5 | pared del padre alrededor de la cavidad ≥ `min_wall` | `Params.min_wall` |
 | 6 | espejo: el lado `der` es `S.mirror_x` del `izq` (mismo volumen) | regla de espejado del motor |
 | 7 | `requires()` coherente: una cara que no cumple lo pedido lanza un error claro o avisa, nunca devuelve basura | §3.5 |

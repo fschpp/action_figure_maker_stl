@@ -23,7 +23,7 @@ afm joint-type check ball                                  # uno ya registrado
 afm joint-type check                                       # todos
 afm joint-type list                                        # ids, lugares y parámetros
 ```
-El kit comprueba: determinismo, mallas válidas, giro libre en todo el recorrido (`motion.poses()`), material alrededor de la cavidad, espejo exacto, `requires()` coherente y que el módulo solo importe lo permitido. Sale con código 1 si algo falla.
+El kit comprueba: determinismo, mallas válidas, giro libre en todo el recorrido (`motion.poses()`), retención (la hija corrida 1 mm en ±X, ±Y, ±Z choca: no sale sola), material alrededor de la cavidad, espejo exacto, `requires()` coherente y que el módulo solo importe lo permitido. Sale con código 1 si algo falla.
 
 ## 3. Registrarlo
 1. Importarlo y sumarlo a `BUILTIN` en `joint_types/__init__.py`.
