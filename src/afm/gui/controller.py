@@ -6325,6 +6325,8 @@ class Controller:
         rep = self.pose_report
         bad = set(rep["torso"]) | {n for pair in rep["pairs"] for n in pair}
         meshes = self._torso_meshes(out)
+        if HEAD_NAME in out.result.pieces:                          # la cabeza no gira con la cadera, pero es parte de la figura generada
+            meshes[HEAD_NAME] = S.to_trimesh(out.result.pieces[HEAD_NAME])
         colors = {n: (0.62, 0.68, 0.78, 1.0) for n in meshes}
         for name, mf in self._posed_pieces(rep["angle"]).items():
             meshes[name] = S.to_trimesh(mf)

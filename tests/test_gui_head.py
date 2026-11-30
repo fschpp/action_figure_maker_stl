@@ -77,6 +77,25 @@ def test_generate_head_only_and_pose_ignores_head(ctrl):
     ctrl.session.outcome = out
     assert ctrl.pose_limit() is None                   # la cabeza no cuenta como cadera
     assert ctrl._posed_pieces(90.0) == {}              # ni entra en la pose sentada
+    # …pero la vista de la figura generada sí la dibuja (quieta, con el torso): no se pierde la cabeza
+    class _Scene:
+        def __init__(self):
+            self.items = {}
+
+        def __getattr__(self, name):                   # el resto de la API del visor no importa acá
+            return lambda *a, **k: None
+
+        def set_mesh(self, name, mesh, color=None, **k):
+            self.items[name] = mesh
+
+        def clear(self):
+            self.items.clear()
+
+    ctrl.set_pose_view(True)
+    sc = _Scene()
+    ctrl._sync_pose(sc)
+    assert {"pose:torso", "pose:cabeza"} <= set(sc.items)
+    ctrl.set_pose_view(False)
 
 
 def test_front_change_clears_head(ctrl):
