@@ -9,6 +9,7 @@ from gi.repository import Gtk  # noqa: E402
 
 from .. import param_meta as PM
 from ..controller import Controller, JOINT_PREVIEW_FLEX_MAX, JOINT_PREVIEW_FLEX_MIN, PARAM_FIELDS
+from ..joint_profile_panel import JointProfilePanel
 from ..param_diagram_view import ParamDiagramView
 from ..session import Session
 from ..widgets import collapsible as _collapsible
@@ -74,6 +75,10 @@ def build(win) -> None:
             groups[PM.group_of(key)].append(win._param_row(key, label, lo, hi, step, digits))
     win.lbl_param_none = Gtk.Label(label=tr("parametros.ningun_parametro_coincide_con_la_busqueda"), xalign=0, visible=False)
     sec.append(win.lbl_param_none)
+
+    sec = _collapsible(box, tr("parametros.tipo_de_articulacion_por_lugar"), expanded=False)       # plan de plugins, Fase 5: un tipo por lugar
+    _help(sec, tr("parametros.tipo_por_lugar_ayuda"))
+    win.joint_profile = JointProfilePanel(win, sec)
 
     sec = _collapsible(box, tr("common.color"), expanded=False)
     _help(sec, tr("color.panel_ayuda"))

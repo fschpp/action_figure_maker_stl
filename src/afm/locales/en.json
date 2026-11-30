@@ -1843,7 +1843,40 @@
   "cargar_tirada_anterior": "Load a previous batch (probetas.json)…",
   "sin_tirada_de_probetas": "(no batch: generate or load one)",
   "olvidar_valores_por_defecto_propios": "Forget my own defaults",
-  "agarre_mano_mango": "Grip: hand + handle"
+  "agarre_mano_mango": "Grip: hand + handle",
+  "tipo_de_articulacion_por_lugar": "Joint type per location",
+  "tipo_por_lugar_ayuda": "Choose which mechanism each location of the line uses and tune its dimensions (mm). “Default” keeps the previous behaviour (mushroom, or click if enabled). The profile is saved with the line and with the line profile “Save”. After changing anything you must generate again. Bicep, thigh and shin swivels only set their dimensions: the swivel is created when you cut the limb.",
+  "tipo_de_siempre": "Default",
+  "restaurar_valor_del_tipo": "Back to the type's value",
+  "lugar": {
+   "hombro": "Shoulder",
+   "cadera": "Hip",
+   "codo": "Elbow",
+   "rodilla": "Knee",
+   "biceps": "Bicep (swivel)",
+   "muslo": "Thigh (swivel)",
+   "canilla": "Shin (swivel)",
+   "tobillo": "Ankle"
+  },
+  "campo": {
+   "shaft_d": "Shaft Ø",
+   "shaft_len": "Shaft length",
+   "head_d": "Head Ø",
+   "head_h": "Head height",
+   "ball_d": "Ball Ø",
+   "neck_d": "Neck Ø",
+   "neck_len": "Neck length",
+   "half_angle": "Cone half-angle (°)",
+   "twist": "Own twist (°)",
+   "relief_step": "Host relief",
+   "pin_d": "Pin Ø",
+   "pin_len": "Pin length",
+   "tongue_t": "Tongue thickness",
+   "end_r": "End radius",
+   "neck": "With neck",
+   "rod": "With rod",
+   "rod_wall": "Rod wall"
+  }
  },
  "plane_panel": {
   "planos_del_proyecto": "Project planes",

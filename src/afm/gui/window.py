@@ -803,6 +803,8 @@ class MainWindow(Gtk.ApplicationWindow):
             self._rebuild_plane_list()
             self._rebuild_trim_ui()
             self._refresh_joint_preview()
+            if getattr(self, "joint_profile", None) is not None:      # el panel «Tipo de articulación por lugar» se arma con la pestaña Parámetros
+                self.joint_profile.refresh()
         finally:
             self._updating = False
         self.gl.queue_render()

@@ -1843,7 +1843,40 @@
   "cargar_tirada_anterior": "Carregar uma série anterior (probetas.json)…",
   "sin_tirada_de_probetas": "(sem série: gere ou carregue uma)",
   "olvidar_valores_por_defecto_propios": "Esquecer os valores padrão próprios",
-  "agarre_mano_mango": "Pegada: mão + cabo"
+  "agarre_mano_mango": "Pegada: mão + cabo",
+  "tipo_de_articulacion_por_lugar": "Tipo de articulação por lugar",
+  "tipo_por_lugar_ayuda": "Escolha qual mecanismo cada lugar da linha usa e ajuste suas medidas (mm). «O de sempre» mantém o comportamento anterior (cogumelo, ou clique se estiver ativado). O perfil é salvo com a linha e com «Salvar» do perfil de linha. Depois de mudar algo é preciso gerar de novo. Os giros de bíceps, coxa e canela só fixam suas medidas: o giro é criado ao cortar o membro.",
+  "tipo_de_siempre": "O de sempre",
+  "restaurar_valor_del_tipo": "Voltar ao valor do tipo",
+  "lugar": {
+   "hombro": "Ombro",
+   "cadera": "Quadril",
+   "codo": "Cotovelo",
+   "rodilla": "Joelho",
+   "biceps": "Bíceps (giro)",
+   "muslo": "Coxa (giro)",
+   "canilla": "Canela (giro)",
+   "tobillo": "Tornozelo"
+  },
+  "campo": {
+   "shaft_d": "Ø da haste",
+   "shaft_len": "Comprimento da haste",
+   "head_d": "Ø da cabeça",
+   "head_h": "Altura da cabeça",
+   "ball_d": "Ø da esfera",
+   "neck_d": "Ø do pescoço",
+   "neck_len": "Comprimento do pescoço",
+   "half_angle": "Semiângulo do cone (°)",
+   "twist": "Giro próprio (°)",
+   "relief_step": "Alívio do hospedeiro",
+   "pin_d": "Ø do pino",
+   "pin_len": "Comprimento do pino",
+   "tongue_t": "Espessura da lingueta",
+   "end_r": "Raio da ponta",
+   "neck": "Com pescoço",
+   "rod": "Com haste",
+   "rod_wall": "Parede da haste"
+  }
  },
  "plane_panel": {
   "planos_del_proyecto": "Planos do projeto",

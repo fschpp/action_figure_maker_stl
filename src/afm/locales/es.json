@@ -1843,7 +1843,40 @@
   "cargar_tirada_anterior": "Cargar una tirada anterior (probetas.json)…",
   "sin_tirada_de_probetas": "(sin tirada: generá o cargá una)",
   "olvidar_valores_por_defecto_propios": "Olvidar los valores por defecto propios",
-  "agarre_mano_mango": "Agarre mano + mango"
+  "agarre_mano_mango": "Agarre mano + mango",
+  "tipo_de_articulacion_por_lugar": "Tipo de articulación por lugar",
+  "tipo_por_lugar_ayuda": "Elegí qué mecanismo usa cada lugar de la línea y ajustá sus medidas (mm). «El de siempre» deja lo de antes (hongo, o clic si está activado). El perfil se guarda con la línea y con «Guardar» del perfil de línea. Después de cambiar algo hay que generar de nuevo. Los giros de bíceps, muslo y canilla solo fijan sus medidas: el giro se crea al cortar el miembro.",
+  "tipo_de_siempre": "El de siempre",
+  "restaurar_valor_del_tipo": "Volver al valor del tipo",
+  "lugar": {
+   "hombro": "Hombro",
+   "cadera": "Cadera",
+   "codo": "Codo",
+   "rodilla": "Rodilla",
+   "biceps": "Bíceps (giro)",
+   "muslo": "Muslo (giro)",
+   "canilla": "Canilla (giro)",
+   "tobillo": "Tobillo"
+  },
+  "campo": {
+   "shaft_d": "Ø del vástago",
+   "shaft_len": "Largo del vástago",
+   "head_d": "Ø de la cabeza",
+   "head_h": "Alto de la cabeza",
+   "ball_d": "Ø de la bola",
+   "neck_d": "Ø del cuello",
+   "neck_len": "Largo del cuello",
+   "half_angle": "Semiángulo del cono (°)",
+   "twist": "Giro propio (°)",
+   "relief_step": "Relieve del anfitrión",
+   "pin_d": "Ø del bulón",
+   "pin_len": "Largo del bulón",
+   "tongue_t": "Espesor de la lengüeta",
+   "end_r": "Radio del extremo",
+   "neck": "Con cuello",
+   "rod": "Con varilla",
+   "rod_wall": "Pared de la varilla"
+  }
  },
  "plane_panel": {
   "planos_del_proyecto": "Planos del proyecto",
