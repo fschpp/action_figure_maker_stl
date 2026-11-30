@@ -196,3 +196,41 @@ def test_shoulder_relief_frees_the_cone_but_the_flush_doll_arm_cuts_its_own_shou
     v = P.validate(res, p, limbs, True, 5.0)
     assert v["recorrido"]["brazo"] < 1e-4 and not any("cono de giro" in x for x in v["problems"])
     assert any("3 componentes" in x for x in v["problems"])
+
+
+# --- rótula + articulación en el mismo miembro (antes: KeyError 'antebrazo_izq' en `_validate_chain`) ----------------------------
+def _elbow_and_knee():
+    from afm.joints import JointSpec
+    from afm.params import HingeSpec
+    from afm.planes import Plane
+    elbow = JointSpec(name="codo", limb="brazo", kind="elbow", plane=Plane.from_normal((0, 0, 59.0), (0, 0, 1), "art"),
+                      axis_center=(18.5, 0.0, 62.0), hinge=HingeSpec(pin_d=2.0, pin_len=0.6, tongue_t=2.0, end_r=3.0))
+    knee = JointSpec(name="rodilla", limb="pierna", kind="knee", plane=Plane.from_normal((0, 0, 14.0), (0, 0, 1), "art"),
+                     axis_center=(9.0, 0.0, 17.4))
+    return elbow, knee
+
+
+@pytest.fixture(scope="module")
+def ball_with_elbow_and_knee():
+    proj = demo_project()
+    p = dataclasses.replace(proj.params, decimate=0, joints={"hombro": {"type": "ball", "params": {"half_angle": 1.0}},
+                                                            "cadera": {"type": "ball", "params": {"half_angle": 1.0}}})
+    joints = list(_elbow_and_knee())
+    return P.build(S.to_manifold(make_doll()), proj.limbs, p, proj.symmetry, joints=joints), p, proj, joints
+
+
+def test_posed_pieces_of_a_ball_limb_include_every_piece_of_its_chain(ball_with_elbow_and_knee):
+    res, *_ = ball_with_elbow_and_knee
+    assert all(isinstance(m, ConeMotion) for m in res.motion.values() if m is not res.motion.get(P.HEAD_NAME))
+    posed = P.posed_pieces(res, 0.0)
+    for nm in ("brazo", "antebrazo", "muslo", "pantorrilla"):
+        assert f"{nm}_izq" in posed and f"{nm}_der" in posed, nm
+    # la pieza proximal llevada por la pose impresa es la misma cuenta de siempre (JT.moved)
+    arm = res.motion["brazo"]
+    assert abs(float(posed["brazo_izq"].volume()) - float(JT.moved(res.joints["codo"].proximal, arm.print_pose()).volume())) < 1e-6
+
+
+def test_validate_does_not_raise_with_a_ball_and_an_elbow_or_knee_in_the_same_limb(ball_with_elbow_and_knee):
+    res, p, proj, joints = ball_with_elbow_and_knee
+    val = P.validate(res, p, proj.limbs, joints=joints)               # antes: KeyError: 'antebrazo_izq'
+    assert "cadena" in val and not any("KeyError" in x for x in val["problems"])

@@ -1149,12 +1149,11 @@ def posed_pieces(res: BuildResult, hip_angle: float, flex: dict | None = None,
         if name == HEAD_NAME:
             continue
         if JT.as_revolute(mo) is None:                       # rótula: sin ángulo de cadera que aplicar, va en su pose impresa
-            mf = JT.moved(mo.limb, mo.print_pose())
-            out[f"{name}_izq"] = mf
-            out[f"{name}_der"] = S.mirror_x(mf)
-            continue
-        limb0, center, axis, (a0, a1) = mo
-        turns = a1 > a0
+            limb0, center, axis, turns = mo.limb, None, None, False
+            cone_pose = mo.print_pose()                      # la cadena del miembro (codo, rodilla) se arma igual que con un eje
+        else:
+            limb0, center, axis, (a0, a1) = mo
+            turns, cone_pose = a1 > a0, None
         if name in by_limb:
             links = by_limb[name]
             jbs = [res.joints[jn] for jn, _r in links]
@@ -1173,7 +1172,9 @@ def posed_pieces(res: BuildResult, hip_angle: float, flex: dict | None = None,
                 if h["limb"] == name:
                     parts[kind] = h["piece0"]
         for nm, mf in parts.items():
-            if turns:
+            if cone_pose is not None:
+                mf = JT.moved(mf, cone_pose)
+            elif turns:
                 mf = S.rotate_about_axis(mf, center, axis, hip_angle)
             out[f"{nm}_izq"] = mf
             out[f"{nm}_der"] = S.mirror_x(mf)
