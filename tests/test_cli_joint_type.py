@@ -13,6 +13,15 @@ def test_list_shows_every_registered_type_with_its_slots_and_params(capsys):
     assert "ball_d, neck_d, neck_len, half_angle" in out and "hombro" in out
 
 
+def test_campos_prints_the_form_of_each_type(capsys):
+    assert main(["joint-type", "campos", "swivel"]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("swivel:") and "shaft_d" in out and "rango 2–8" in out and "paso 0.1" in out
+    assert main(["joint-type", "campos"]) == 0
+    out = capsys.readouterr().out
+    assert all(f"{i}:" in out for i in JT.ids())
+
+
 def test_check_a_registered_type_passes(capsys):
     assert main(["joint-type", "check", "ball"]) == 0
     assert capsys.readouterr().out.startswith("ball: ")

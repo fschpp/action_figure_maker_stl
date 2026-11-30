@@ -11,6 +11,7 @@ Uso interno (plan de plugins, Fase 5 reducida: sin carga de terceros ni consenti
   - `cutters["parent"]`: lo que se **resta** al anfitrión (la cavidad con holgura `site.params.clearance`).
   - `motion`: `RevoluteMotion(limb, centro, eje, (a0, a1))` si gira sobre un eje, `ConeMotion(...)` si es una rótula.
   - `warnings` / `report`: avisos y datos para el informe de armado.
+- Formulario de parámetros (opcional): los campos numéricos y booleanos del `params_cls` salen solos en `Controller.joint_profile_fields(lugar)` (`joint_types.fields.fields_of`), con rango de 0 a 4 veces el valor por defecto. Para un rango propio, `param_ranges = {campo: (mín, máx, paso)}`. Si lo que se edita no es el `params_cls` (la bisagra recibe un `JointSpec`, pero sus medidas son las de `HingeSpec`), `form_cls` y `form_defaults(params, slot)`. `afm joint-type campos [ids]` muestra cómo queda.
 - `test_site()` (opcional): un corte sintético chico donde el tipo debe cumplir todo; sin él se usa uno genérico.
 
 El motor trabaja el lado `+X` y espeja; el tipo no se ocupa del lado izquierdo/derecho.

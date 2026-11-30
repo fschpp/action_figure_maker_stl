@@ -1334,6 +1334,98 @@ class Controller:
         self._changed(tr("controller.label_value_hay_que_generar_de", label=label, value=f"{value:g}"), scene=False)
         return True
 
+    # ------------------------------------------------- perfil de línea por lugar: formularios de los tipos de articulación
+    # Lo que se edita es `Params.joints[lugar] = {"type": id, "params": {campo: valor}}` (plan de plugins §3.6). Los campos de cada tipo
+    # salen de su `params_cls` (`joint_types.fields`), así que un tipo nuevo trae su formulario sin tocar `PARAM_FIELDS`.
+    def joint_profile_slots(self) -> list[str]:
+        """Lugares donde algún tipo registrado se puede elegir para la línea."""
+        from .. import joint_types as JT
+        return sorted({s for i in JT.ids() for s in JT.get(i).slots})
+
+    def joint_profile_types(self, slot: str) -> list[str]:
+        """Ids de los tipos registrados que sirven en `slot`."""
+        from .. import joint_types as JT
+        return [i for i in JT.ids() if slot in JT.get(i).slots]
+
+    def joint_profile_type(self, slot: str) -> str | None:
+        """Tipo que el perfil de la línea fija para `slot` (None si no fija ninguno: se usa lo de siempre)."""
+        e = (self.session.project.params.joints or {}).get(slot)
+        return e["type"] if isinstance(e, dict) and e.get("type") else None
+
+    def joint_profile_fields(self, slot: str) -> list:
+        """`ParamField` del tipo que el perfil fija para `slot` ([] si no fija ninguno)."""
+        from ..joint_types.fields import fields_of
+        tid = self.joint_profile_type(slot)
+        return fields_of(tid, self.session.project.params, slot) if tid else []
+
+    def _joint_field(self, slot: str, name: str):
+        return next((f for f in self.joint_profile_fields(slot) if f.name == name), None)
+
+    def get_joint_param(self, slot: str, name: str) -> float:
+        """Valor vigente de una medida del tipo del lugar: la del perfil si la pisa, si no la del tipo."""
+        f = self._joint_field(slot, name)
+        if f is None:
+            raise KeyError(f"{slot}.{name}")
+        own = ((self.session.project.params.joints or {}).get(slot) or {}).get("params") or {}
+        return float(own.get(name, f.default))
+
+    def joint_param_modified(self, slot: str, name: str) -> bool:
+        return abs(self.get_joint_param(slot, name) - self._joint_field(slot, name).default) > 1e-9
+
+    def set_joint_type(self, slot: str, type_id: str | None) -> bool:
+        """Fija (o con None, quita) el tipo de articulación de la línea para `slot`. Cambiar de tipo descarta las medidas del anterior.
+        Devuelve False (con el motivo en `message`) si el tipo no existe o no sirve en ese lugar."""
+        params = self.session.project.params
+        joints = dict(params.joints or {})
+        if type_id is None:
+            if slot not in joints:
+                return True
+            del joints[slot]
+            msg = f"{slot}: vuelve al tipo de siempre."
+        else:
+            if type_id not in self.joint_profile_types(slot):
+                self._changed(f"«{type_id}» no sirve para {slot} (válidos: {', '.join(self.joint_profile_types(slot)) or 'ninguno'}).", scene=False)
+                return False
+            if self.joint_profile_type(slot) == type_id:
+                return True
+            joints[slot] = {"type": type_id}
+            msg = f"{slot}: tipo {type_id}."
+        params.joints = joints
+        self.session.outcome = None
+        self._changed(msg + " Hay que generar de nuevo.", scene=False)
+        return True
+
+    def set_joint_param(self, slot: str, name: str, value: float) -> bool:
+        """Cambia una medida del tipo del lugar. Un valor igual al del tipo borra la pisada (el perfil queda como el de fábrica)."""
+        f = self._joint_field(slot, name)
+        if f is None:
+            self._changed(f"{slot}: no hay un parámetro «{name}» (¿falta elegir el tipo del lugar?).", scene=False)
+            return False
+        value = float(value)
+        if not f.clamp_ok(value):
+            self._changed(f"{slot}.{name}: {value:g} está fuera de rango ({f.lo:g} a {f.hi:g}).", scene=False)
+            return False
+        params = self.session.project.params
+        joints = {k: dict(v) if isinstance(v, dict) else v for k, v in (params.joints or {}).items()}
+        entry = joints[slot]
+        own = dict(entry.get("params") or {})
+        if abs(value - f.default) < 1e-9:
+            own.pop(name, None)
+        else:
+            own[name] = f.coerce(value)
+        if own:
+            entry["params"] = own
+        else:
+            entry.pop("params", None)
+        params.joints = joints
+        self.session.outcome = None
+        self._changed(f"{slot}.{name}: {value:g}. Hay que generar de nuevo.", scene=False)
+        return True
+
+    def reset_joint_param(self, slot: str, name: str) -> bool:
+        f = self._joint_field(slot, name)
+        return self.set_joint_param(slot, name, f.default) if f is not None else False
+
     # ------------------------------------------------- figura asimétrica (cortes propios para cada lado)
     def set_asymmetric(self, on: bool) -> bool:
         """Activa o desactiva «Cortes distintos para cada lado». Devuelve False (con el motivo en `message`) si no se pudo."""

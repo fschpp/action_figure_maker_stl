@@ -547,6 +547,14 @@ def _joint_type_cmd(args) -> int:
             fields = ", ".join(f.name for f in dataclasses.fields(t.params_cls)) if dataclasses.is_dataclass(t.params_cls) else "-"
             print(f"{i:10s} lugares: {', '.join(sorted(t.slots)) or '-':34s} parámetros: {fields}")
         return 0
+    if args.jt_cmd == "campos":
+        from .joint_types.fields import fields_of
+        for i in (args.tipo or JT.ids()):
+            fs = fields_of(i)
+            print(f"{i}:" + ("" if fs else " (sin campos editables)"))
+            for f in fs:
+                print(f"  {f.name:12s} {f.kind:5s} por defecto {f.default:g}  rango {f.lo:g}–{f.hi:g}  paso {f.step:g}")
+        return 0
     types = []
     if args.clase:
         mod, _, cls = args.clase.partition(":")
@@ -716,6 +724,8 @@ def main(argv=None) -> int:
     jt = sub.add_parser("joint-type", help="tipos de articulación: listar y correr el kit de conformidad (plan de plugins, Fase 5)")
     jts = jt.add_subparsers(dest="jt_cmd", required=True)
     jts.add_parser("list", help="tipos registrados, con sus lugares y parámetros")
+    jf = jts.add_parser("campos", help="formulario de parámetros de cada tipo (campo, tipo, valor por defecto, rango y paso)")
+    jf.add_argument("tipo", nargs="*", help="ids registrados (sin ids: todos)")
     jc = jts.add_parser("check", help="kit de conformidad sobre un tipo registrado, todos, o uno nuevo sin registrar")
     jc.add_argument("tipo", nargs="*", help="ids registrados (sin ids: todos)")
     jc.add_argument("--clase", default=None, metavar="MODULO:CLASE", help="un tipo en desarrollo, p. ej. mi_paquete.mi_tipo:MiTipo (no hace falta registrarlo)")

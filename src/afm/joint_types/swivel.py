@@ -37,6 +37,8 @@ class Swivel:
     labels = {"es": "Giro (pivote)", "en": "Swivel", "pt": "Giro (pivô)"}
     params_cls = PinSpec
     slots = frozenset({"biceps", "muslo", "canilla", "tobillo"})
+    # Rango y paso de cada medida en el formulario de parámetros (`joint_types.fields`): (mín, máx, paso)
+    param_ranges = {"shaft_d": (2.0, 8.0, 0.1), "shaft_len": (0.5, 8.0, 0.1), "head_d": (3.0, 12.0, 0.1), "head_h": (0.5, 4.0, 0.05)}
 
     def default_params(self, params: Params, slot: str) -> PinSpec:
         return DEFAULT_PIN

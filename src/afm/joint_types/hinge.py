@@ -21,6 +21,12 @@ class Hinge:
     labels = {"es": "Bisagra", "en": "Hinge", "pt": "Dobradiça"}
     params_cls = JointSpec
     slots = frozenset({"rodilla", "codo"})
+    param_ranges = {"pin_d": (2.0, 6.0, 0.1), "pin_len": (0.5, 4.0, 0.1), "tongue_t": (1.0, 6.0, 0.1), "end_r": (2.0, 8.0, 0.1),
+                    "rod_wall": (0.0, 4.0, 0.1)}      # los mismos rangos que los campos «Rodilla/codo» de `PARAM_FIELDS`
+    form_cls = HingeSpec          # lo que se edita en el formulario de parámetros (`joint_types.fields`): las medidas de la bisagra, no el JointSpec
+
+    def form_defaults(self, params: Params, slot: str) -> HingeSpec:
+        return params.hinge_pin
 
     def default_params(self, params: Params, slot: str):
         raise ValueError("la bisagra necesita un JointSpec (plano y eje): no hay valor por defecto")

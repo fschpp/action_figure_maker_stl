@@ -78,6 +78,9 @@ class Ball:
     labels = {"es": "Rótula", "en": "Ball joint", "pt": "Rótula"}
     params_cls = BallSpec
     slots = frozenset({"hombro", "cadera", "brazo", "pierna"})
+    # Rango y paso de cada medida en el formulario de parámetros (`joint_types.fields`): (mín, máx, paso)
+    param_ranges = {"ball_d": (4.0, 12.0, 0.1), "neck_d": (2.0, 8.0, 0.1), "neck_len": (0.5, 5.0, 0.1), "half_angle": (5.0, 45.0, 1.0),
+                    "twist": (0.0, 90.0, 5.0), "relief_step": (0.0, 30.0, 1.0)}
 
     def default_params(self, params: Params, slot: str) -> BallSpec:
         return BallSpec()
