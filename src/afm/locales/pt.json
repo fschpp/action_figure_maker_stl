@@ -1144,7 +1144,9 @@
   "pie_articulado_cabeza_mm": "Pé articulado: Ø da cabeça (mm)",
   "pie_articulado_alto_cabeza_mm": "Pé articulado: altura da cabeça (mm)",
   "pierna_sin_pie_ref_pie_ref2": "Perna sem pé: %{ref}; pé: %{ref2} (tornozelo Ø%{v} mm). %{from_ref} não foi alterado.",
-  "no_se_corto_el_pie_e": "O pé não foi cortado: %{e}"
+  "no_se_corto_el_pie_e": "O pé não foi cortado: %{e}",
+  "radiografia_activada": "Radiografia ativada: a figura fica translúcida e dá para ver por dentro os pinos, furos e paredes das articulações.",
+  "radiografia_desactivada": "Radiografia desativada."
  },
  "figure_builder": {
   "sin_soportes_resumen": "Sem suportes: corte a %{corte} mm sobre a cauda; braços girados para frente: %{giro}",
@@ -1758,7 +1760,9 @@
   "ver_la_figura_generada_en_la": "Ver a figura gerada na pose de quadril",
   "frente_hacia": "Frente para",
   "angulo_maximo_desde_la_vertical": "Ângulo máximo da vertical (°)",
-  "angulo_de_cadera": "Ângulo do quadril (°)"
+  "angulo_de_cadera": "Ângulo do quadril (°)",
+  "radiografia": "Radiografia (ver o interior da figura)",
+  "radiografia_tip": "Desenha a figura translúcida, como a vista «Raio-X» do Bambu Studio, para ver por dentro os pinos, furos e articulações. É só visual: não altera a figura nem o que é exportado."
  },
  "generar": {
   "generar_figura": "Gerar figura",

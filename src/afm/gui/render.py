@@ -41,6 +41,7 @@ uniform vec4 u_color;
 uniform float u_clip_x;
 uniform vec3 u_clip_n;      // plano de recorte genérico: se descarta lo que cumple dot(n, p) > d
 uniform float u_clip_d;
+uniform float u_xray;       // 1: radiografía (el alfa crece hacia el contorno; lo de adentro se ve por transparencia); 0: opaco
 in vec3 v_nrm;
 in vec3 v_pos;
 #ifdef TEXTURED
@@ -61,7 +62,14 @@ void main() {
 #ifdef TEXTURED
     if (u_use_tex == 1) base = texture(u_tex, v_uv).rgb;
 #endif
-    f_color = vec4(min(base * l, vec3(1.0)), u_color.a);
+    float a = u_color.a;
+    if (u_xray > 0.5) {
+        // como la vista «Radiografía» de Bambu Studio: la piel casi no tapa de frente y se marca hacia el contorno; las
+        // superficies de adentro (pasadores, huecos, paredes de las articulaciones) se suman y se ven más oscuras
+        float rim = 1.0 - clamp(abs(n.z), 0.0, 1.0);
+        a = clamp(u_color.a * (0.55 + 2.2 * rim * rim), 0.0, 0.85);
+    }
+    f_color = vec4(min(base * l, vec3(1.0)), a);
 }
 """
 _FLAT_VS = """
@@ -115,6 +123,11 @@ void main() {
     gl_Position.z -= u_bias * gl_Position.w;
 }
 """
+
+
+# Objetos del visor que son «la figura» (y no marcas, planos ni fantasmas): los únicos que la radiografía vuelve translúcidos.
+XRAY_PREFIXES = ("figura", "voladizos", "pose:", "parte:", "espejo:", "bambu:", "cabeza:", "mano:", "pie:")
+XRAY_ALPHA = 0.30
 
 
 def _with_define(src: str, name: str) -> str:
@@ -241,6 +254,8 @@ class SceneRenderer:
         self.thick_prog = ctx.program(vertex_shader=_THICK_VS, fragment_shader=_FLAT_FS)
         self.items: dict[str, Item] = {}
         self.background = (0.13, 0.14, 0.16, 1.0)
+        self.xray = False                  # vista «Radiografía»: la figura translúcida, con lo de adentro a la vista
+        self.xray_alpha = XRAY_ALPHA
         self.textures_on = True            # el botón «Textura»: apagado, las mallas con UV se dibujan de su color plano
 
     # ------------------------------------------------------------- objetos
@@ -295,6 +310,13 @@ class SceneRenderer:
     def set_textures(self, on: bool) -> None:
         """Enciende o apaga el color por textura de todas las mallas que lo tienen (las demás no cambian)."""
         self.textures_on = bool(on)
+
+    def set_xray(self, on: bool) -> None:
+        """Enciende o apaga la radiografía (no sube nada: es solo cómo se dibuja la figura)."""
+        self.xray = bool(on)
+
+    def _xray_item(self, name: str, it: Item) -> bool:
+        return bool(self.xray and it.kind == "mesh" and it.visible and not it.ghost and name.startswith(XRAY_PREFIXES))
 
     def has_textures(self) -> bool:
         return any(it.tex is not None for it in self.items.values())
@@ -404,6 +426,7 @@ class SceneRenderer:
     # --------------------------------------------------------------- dibujo
     def draw(self, camera: OrbitCamera, width: int, height: int, fbo=None) -> None:
         ctx, mgl = self.ctx, self.mgl
+        target = fbo if fbo is not None else ctx.fbo      # la máscara de profundidad es del framebuffer (`Context.depth_mask` no existe en moderngl)
         if fbo is not None:
             fbo.use()
         ctx.viewport = (0, 0, width, height)
@@ -412,11 +435,12 @@ class SceneRenderer:
         view_rot = camera.view()[:3, :3].astype("f4")
         ctx.enable(mgl.DEPTH_TEST | mgl.PROGRAM_POINT_SIZE)
         ctx.disable(mgl.BLEND)
-        def draw_mesh(it: Item) -> None:
+        def draw_mesh(it: Item, xray: bool = False) -> None:
             prog = self.tex_prog if it.tex is not None else self.mesh_prog
             prog["u_mvp"].write(mvp.T.tobytes())
             prog["u_view_rot"].write(view_rot.T.tobytes())
-            prog["u_color"].value = it.color
+            prog["u_color"].value = (*it.color[:3], self.xray_alpha) if xray else it.color
+            prog["u_xray"].value = 1.0 if xray else 0.0
             prog["u_clip_x"].value = it.clip_x
             cp = it.clip_plane if it.clip_plane is not None else (0.0, 0.0, 0.0, 1e9)
             prog["u_clip_n"].value = tuple(float(x) for x in cp[:3])
@@ -427,12 +451,15 @@ class SceneRenderer:
                 prog["u_use_tex"].value = 1 if self.textures_on else 0
             it.vao.render(mgl.TRIANGLES, vertices=it.count)
 
-        for it in self.items.values():
-            if it.kind == "mesh" and it.visible and not it.ghost:
+        xray = [n for n, it in self.items.items() if self._xray_item(n, it)]      # en orden de inserción: el resultado no depende del azar
+        for n, it in self.items.items():
+            if it.kind == "mesh" and it.visible and not it.ghost and n not in xray:
                 draw_mesh(it)
         ctx.enable(mgl.BLEND)
         ctx.blend_func = mgl.SRC_ALPHA, mgl.ONE_MINUS_SRC_ALPHA
-        ctx.depth_mask = False
+        target.depth_mask = False
+        for n in xray:                                      # radiografía: todas las caras (también las de atrás), sin escribir profundidad
+            draw_mesh(self.items[n], xray=True)
         for it in self.items.values():                      # fantasmas: translúcidos, con prueba de profundidad pero sin escribirla
             if it.kind == "mesh" and it.visible and it.ghost:
                 if it.cull:
@@ -443,7 +470,7 @@ class SceneRenderer:
         for it in self.items.values():
             if it.kind == "quad" and it.visible:
                 self._flat(it, mvp, mgl.TRIANGLES)
-        ctx.depth_mask = True
+        target.depth_mask = True
         for on_top in (False, True):
             if on_top:
                 ctx.disable(mgl.DEPTH_TEST)

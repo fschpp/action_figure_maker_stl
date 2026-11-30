@@ -130,3 +130,68 @@ def test_translucent_figure_lets_an_inside_ghost_show_and_restores(off, doll):
     assert np.abs(off.render(cam)[py, px, :3].astype(int) - opaque).max() < 4        # vuelve a opaca: el fantasma interior otra vez tapado
     off.scene.set_translucent("no-existe", 0.5)                        # un nombre que no está no rompe
     off.scene.clear()
+
+
+# ----------------------------------------------------------------- radiografía (vista translúcida, como Bambu Studio)
+def _px(img, cam, off, pt):
+    px, py, _ = cam.project(np.array(pt), off.width, off.height)[0]
+    return img[int(py), int(px), :3].astype(int)
+
+
+def test_xray_makes_the_figure_translucent_and_shows_what_is_inside(off, doll):
+    import trimesh
+    pt = [0.0, 0.0, 55.0]
+    cam = _cam(doll)
+    bg = _bg(off)[:3]
+    pin = trimesh.creation.cylinder(radius=3.0, height=30.0, transform=trimesh.transformations.translation_matrix(pt))
+
+    def shot(xray: bool, with_pin: bool):
+        off.scene.clear()
+        off.scene.set_xray(xray)
+        off.scene.set_mesh("figura", doll)
+        if with_pin:                                      # un pasador metido dentro del torso
+            off.scene.set_mesh("pose:pasador", pin, color=(0.05, 0.2, 0.9, 1.0))
+        return _px(off.render(cam), cam, off, pt)
+
+    opaque, opaque_pin = shot(False, False), shot(False, True)
+    xr, xr_pin = shot(True, False), shot(True, True)
+    off.scene.set_xray(False)
+    assert np.abs(opaque_pin - opaque).max() < 4                         # opaco: el pasador de adentro queda tapado
+    assert np.abs(xr - bg).max() < np.abs(opaque - bg).max()             # el torso deja pasar el fondo: más cerca de él que opaco
+    assert np.abs(xr_pin - xr).max() > 12                                # radiografía: el pasador de adentro se nota
+
+
+def test_xray_leaves_marks_and_ghosts_alone(off, doll):
+    off.scene.clear()
+    off.scene.set_xray(True)
+    off.scene.set_mesh("figura", doll)
+    off.scene.set_mesh("pasador:cara", doll, color=(1.0, 0.0, 0.0, 1.0))      # no es «la figura»: sigue opaco
+    assert off.scene._xray_item("figura", off.scene.items["figura"])
+    assert not off.scene._xray_item("pasador:cara", off.scene.items["pasador:cara"])
+    off.scene.set_mesh("pose:x", doll, color=(1, 1, 1, 0.5), ghost=True)
+    assert not off.scene._xray_item("pose:x", off.scene.items["pose:x"])       # los fantasmas ya son translúcidos
+    off.scene.set_xray(False)
+    assert not off.scene._xray_item("figura", off.scene.items["figura"])
+    off.scene.clear()
+
+
+def test_xray_shows_the_inner_piece_whichever_is_drawn_first(off, doll):
+    import trimesh
+    pt = [0.0, 0.0, 55.0]
+    cam = _cam(doll)
+    pin = trimesh.creation.cylinder(
+        radius=3.0, height=30.0, transform=trimesh.transformations.translation_matrix(pt))
+    off.scene.clear()
+    off.scene.set_xray(True)
+    off.scene.set_mesh("figura", doll)
+    alone = _px(off.render(cam), cam, off, pt)
+    for pin_first in (False, True):                        # sin escribir profundidad, el pasador se ve antes o después de la piel
+        off.scene.clear()
+        off.scene.set_xray(True)
+        if pin_first:
+            off.scene.set_mesh("pose:pasador", pin, color=(0.05, 0.2, 0.9, 1.0))
+        off.scene.set_mesh("figura", doll)
+        if not pin_first:
+            off.scene.set_mesh("pose:pasador", pin, color=(0.05, 0.2, 0.9, 1.0))
+        assert np.abs(_px(off.render(cam), cam, off, pt) - alone).max() > 12
+    off.scene.set_xray(False)

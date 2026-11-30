@@ -778,6 +778,7 @@ class MainWindow(Gtk.ApplicationWindow):
             self.chk_mirror.set_active(ctrl.mirror_live)
             self.chk_pose.set_sensitive(ctrl.session.outcome is not None)
             self.chk_pose.set_active(ctrl.pose_active())
+            self.chk_xray.set_active(ctrl.xray)
             self.spin_pose.set_sensitive(ctrl.pose_active())
             self.spin_pose.set_value(ctrl._pose_angle())
             gate(self.btn_trim_add, ctrl.blocked("sym"))
@@ -1075,6 +1076,7 @@ class MainWindow(Gtk.ApplicationWindow):
         if self.ctrl.scene_dirty:
             self.ctrl.sync(self.scene)
             self.ctrl.scene_dirty = False
+        self.scene.set_xray(self.ctrl.xray)                  # radiografía: solo cambia cómo se dibuja la figura
         self.scene.draw(self.ctrl.camera, w, h, self.mgl.detect_framebuffer())
         self.cube_area.queue_draw()          # el cubo sigue a la cámara
         return True

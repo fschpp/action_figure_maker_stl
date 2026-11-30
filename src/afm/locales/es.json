@@ -1144,7 +1144,9 @@
   "pie_articulado_cabeza_mm": "Pie articulado: Ø cabeza (mm)",
   "pie_articulado_alto_cabeza_mm": "Pie articulado: alto cabeza (mm)",
   "pierna_sin_pie_ref_pie_ref2": "Pierna sin pie: %{ref}; pie: %{ref2} (tobillo Ø%{v} mm). %{from_ref} no se tocó.",
-  "no_se_corto_el_pie_e": "No se cortó el pie: %{e}"
+  "no_se_corto_el_pie_e": "No se cortó el pie: %{e}",
+  "radiografia_activada": "Radiografía activada: la figura se ve translúcida y se distinguen por dentro los pasadores, huecos y paredes de las articulaciones.",
+  "radiografia_desactivada": "Radiografía desactivada."
  },
  "figure_builder": {
   "sin_soportes_resumen": "Sin soportes: corte a %{corte} mm sobre la cola; brazos girados hacia adelante: %{giro}",
@@ -1758,7 +1760,9 @@
   "ver_la_figura_generada_en_la": "Ver la figura generada en la pose de cadera",
   "frente_hacia": "Frente hacia",
   "angulo_maximo_desde_la_vertical": "Ángulo máximo desde la vertical (°)",
-  "angulo_de_cadera": "Ángulo de cadera (°)"
+  "angulo_de_cadera": "Ángulo de cadera (°)",
+  "radiografia": "Radiografía (ver el interior de la figura)",
+  "radiografia_tip": "Dibuja la figura translúcida, como la vista «Radiografía» de Bambu Studio, para ver por dentro los pasadores, los huecos y las articulaciones. Es solo visual: no cambia la figura ni lo que se exporta."
  },
  "generar": {
   "generar_figura": "Generar figura",

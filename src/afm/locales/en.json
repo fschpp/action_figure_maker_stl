@@ -1144,7 +1144,9 @@
   "pie_articulado_cabeza_mm": "Articulated foot: head Ø (mm)",
   "pie_articulado_alto_cabeza_mm": "Articulated foot: head height (mm)",
   "pierna_sin_pie_ref_pie_ref2": "Footless leg: %{ref}; foot: %{ref2} (ankle Ø%{v} mm). %{from_ref} was not touched.",
-  "no_se_corto_el_pie_e": "The foot was not cut off: %{e}"
+  "no_se_corto_el_pie_e": "The foot was not cut off: %{e}",
+  "radiografia_activada": "X-ray on: the figure is drawn translucent so the pins, sockets and joint walls inside can be seen.",
+  "radiografia_desactivada": "X-ray off."
  },
  "figure_builder": {
   "sin_soportes_resumen": "No supports: cut %{corte} mm above the tail; arms rotated forward: %{giro}",
@@ -1758,7 +1760,9 @@
   "ver_la_figura_generada_en_la": "View the generated figure in the hip pose",
   "frente_hacia": "Front toward",
   "angulo_maximo_desde_la_vertical": "Maximum angle from vertical (°)",
-  "angulo_de_cadera": "Hip angle (°)"
+  "angulo_de_cadera": "Hip angle (°)",
+  "radiografia": "X-ray (see inside the figure)",
+  "radiografia_tip": "Draws the figure translucent, like Bambu Studio's X-ray view, to see the pins, sockets and joints inside. Display only: it changes neither the figure nor what is exported."
  },
  "generar": {
   "generar_figura": "Generate figure",

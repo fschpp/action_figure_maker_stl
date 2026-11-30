@@ -428,3 +428,25 @@ def test_export_keeps_the_hip_pose_head_up(built, tmp_path):
     torso = next(v for k, v in zc.items() if k.endswith("torso"))
     legs = [v for k, v in zc.items() if "pierna" in k]
     assert legs and torso > max(legs)                         # el torso arriba y las piernas más abajo: no patas para arriba
+
+
+# ------------------------------------------------------------------ radiografía (vista translúcida del modelo articulado)
+def test_xray_is_view_only_and_opens_the_articulated_pose_view(built):
+    c = built
+    try:
+        before = c.session.project.to_dict()
+        assert c.xray is False and not c.pose_view
+        c.set_xray(True)
+        assert c.xray and c.pose_active() and "Radiografía activada" in c.message     # con la figura generada: el modelo articulado
+        c.set_xray(False)
+        assert not c.xray and "Radiografía desactivada" in c.message
+        assert c.session.project.to_dict() == before                                    # solo visual: el proyecto no cambia
+    finally:
+        c.set_xray(False)
+        c.set_pose_view(False)
+
+
+def test_xray_without_a_generated_figure_does_not_force_the_pose_view(limbs):
+    limbs.set_xray(True)
+    assert limbs.xray and not limbs.pose_view
+    limbs.set_xray(False)

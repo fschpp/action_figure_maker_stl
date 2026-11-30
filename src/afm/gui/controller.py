@@ -271,6 +271,7 @@ class Controller:
         self.progress_stages: list | None = None      # pasos esperados de la tarea en curso (`progress.Stage`); None = sin plan
         self.progress_prefix = tr("controller.generando")           # encabezado de los mensajes de progreso de la tarea en curso
         self.show_overhangs = False                  # pintar de rojo los voladizos de impresión
+        self.xray = False                            # vista «Radiografía» (como Bambu Studio): la figura translúcida para ver pasadores y huecos por dentro
         self.overhang_angle = 45.0                   # grados desde la vertical (como `--max-angle`)
         self.draft: PolygonDraft | None = None      # polígono de silueta en edición (modo POLYGON)
         self.edit_limb: str | None = None
@@ -3077,6 +3078,18 @@ class Controller:
         if self.show_overhangs and self.session.outcome is not None and not self.pose_view:
             self.set_pose_view(True)          # con la figura generada, los voladizos se ven en la pose de cadera
         self._changed(self._overhang_message() if self.show_overhangs and self.loaded else None)
+
+    def set_xray(self, on: bool) -> None:
+        """Radiografía: dibuja la figura translúcida y con lo de adentro a la vista (pasadores, huecos, paredes de las articulaciones).
+        Es solo de visualización: no cambia la geometría ni el proyecto. Con la figura generada la muestra en la vista de pose (el
+        modelo articulado, pieza por pieza); sin generar, se ve el modelo cargado."""
+        on = bool(on)
+        if on == self.xray:
+            return
+        self.xray = on
+        if on and self.session.outcome is not None and not self.pose_view:
+            self.set_pose_view(True)
+        self._changed(tr("controller.radiografia_activada") if on else tr("controller.radiografia_desactivada"))
 
     def set_overhang_angle(self, angle: float) -> None:
         self.overhang_angle = float(np.clip(angle, 10.0, 80.0))
