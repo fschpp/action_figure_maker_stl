@@ -35,6 +35,7 @@ COMMANDS: dict[str, tuple[str, bool, bool]] = {
     "cortar-tobillo": (GUI, False, True),      # camino B del pie: botón «Cortar el pie…» de la ventana (mismo panel de 3 clics que la mano)
     "guardar-montura": (CONSOLE, False, True), # hornea el puente de una montura de arma en la malla de un torso/pelvis y lo guarda como pieza
     "bloqueados": (CONSOLE, False, True),      # bloqueados.json: validar, rechazar altas bloqueadas (IX106) y retirar lo listado del índice
+    "salud": (CONSOLE, False, False),          # D31: strikes, puerta de releases y descargas del índice (lo llama el bot del repo del índice; no abre catálogo)
     "retoque": (GUI, False, True),             # R01–R10: ventana «Retocar color» de la pestaña Catálogo (`gui/retouch_editor.py`)
     "compat": (GUI, True, False),
     "certificar": (GUI, True, False),
