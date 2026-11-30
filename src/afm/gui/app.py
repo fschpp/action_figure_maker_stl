@@ -31,6 +31,13 @@ def main(argv=None) -> int:
     except (ImportError, ValueError) as e:
         print(tr("app.faltan_dependencias", error=e), file=sys.stderr)
         return 1
+    try:
+        from ..joint_types.plugins import load_approved
+        for r in load_approved():       # tipos de terceros ya aprobados con `afm joint-type plugins aprobar` (los demás no se importan)
+            if r.status in ("error", "cambiado"):
+                print(f"plugin {r.key}: no se cargó ({r.error or 'el código cambió desde la aprobación'})", file=sys.stderr)
+    except Exception as e:  # noqa: BLE001 — un plugin roto no puede impedir abrir la ventana
+        print(f"plugins: {e}", file=sys.stderr)
     stl, project = args.stl, None
     if args.archivo:
         if args.archivo.lower().endswith(".stl"):

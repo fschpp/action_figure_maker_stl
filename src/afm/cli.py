@@ -541,11 +541,15 @@ def _joint_type_cmd(args) -> int:
     import importlib
     from . import joint_types as JT
     from .joint_types.testing import check_type
+    if args.jt_cmd == "plugins":
+        return _plugins_cmd(args)
     if args.jt_cmd == "list":
+        from .joint_types.plugins import PLUGIN_INFO
         for i in JT.ids():
             t = JT.get(i)
             fields = ", ".join(f.name for f in dataclasses.fields(t.params_cls)) if dataclasses.is_dataclass(t.params_cls) else "-"
-            print(f"{i:10s} lugares: {', '.join(sorted(t.slots)) or '-':34s} parámetros: {fields}")
+            src = f"  [{PLUGIN_INFO[i].key}]" if i in PLUGIN_INFO else ""
+            print(f"{i:10s} lugares: {', '.join(sorted(t.slots)) or '-':34s} parámetros: {fields}{src}")
         return 0
     if args.jt_cmd == "campos":
         from .joint_types.fields import fields_of
@@ -574,9 +578,47 @@ def _joint_type_cmd(args) -> int:
     return 1 if bad else 0
 
 
+def _plugins_cmd(args) -> int:
+    """`afm joint-type plugins listar|aprobar|revocar`. Nada de esto importa el código de un plugin sin aprobar."""
+    from .joint_types import plugins as PL
+    try:
+        approved = PL.load_approvals()
+    except ValueError as exc:
+        print(exc, file=sys.stderr)
+        return 1
+    srcs = {s.key: s for s in PL.discover()}
+    if args.pl_cmd == "listar":
+        if PL.disabled():
+            print("(plugins desactivados: AFM_SIN_PLUGINS o versión web)")
+        for k, s in srcs.items():
+            st = PL.status_of(s, approved)
+            print(f"{k:24s} {st:12s} {s.origin:10s} {s.sha256[:12]}  {s.where}")
+        for k in sorted(set(approved) - set(srcs)):
+            print(f"{k:24s} {'ausente':12s} (aprobado pero ya no está instalado)")
+        if not srcs and not approved:
+            print(f"(ninguno; entry points del grupo «{PL.GROUP}» o archivos en {PL.plugins_dir()})")
+        return 0
+    if args.pl_cmd == "revocar":
+        ok = PL.revoke(args.clave)
+        print("aprobación quitada" if ok else "esa clave no estaba aprobada")
+        return 0 if ok else 1
+    s = srcs.get(args.clave)
+    if s is None or s.sha256.startswith("error"):
+        print(f"no se encontró el plugin «{args.clave}» (mirá `afm joint-type plugins listar`)", file=sys.stderr)
+        return 1
+    print(f"Un plugin es código que corre con tus permisos y no está aislado.\n  {s.key} ({s.origin}) {s.where}\n  {len(s.files)} archivo(s) .py\n  sha256 {s.sha256}")
+    if not args.si and (input("¿Aprobarlo con esta huella? [s/N] ").strip().lower() not in ("s", "si", "sí", "y", "yes")):
+        print("no se aprobó")
+        return 1
+    PL.approve(s)
+    print("aprobado; si el código cambia vuelve a pedir aprobación")
+    return 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="afm", description=__doc__)
     ap.add_argument("--version", action="version", version=f"afm {__version__}")
+    ap.add_argument("--sin-plugins", action="store_true", help="no cargar los tipos de articulación de terceros aprobados")
     sub = ap.add_subparsers(dest="cmd", required=True)
     d = sub.add_parser("demo", help="figura sintética de ejemplo")
     d.add_argument("--out", default="out/demo")
@@ -726,6 +768,14 @@ def main(argv=None) -> int:
     jts.add_parser("list", help="tipos registrados, con sus lugares y parámetros")
     jf = jts.add_parser("campos", help="formulario de parámetros de cada tipo (campo, tipo, valor por defecto, rango y paso)")
     jf.add_argument("tipo", nargs="*", help="ids registrados (sin ids: todos)")
+    jp = jts.add_parser("plugins", help="tipos de terceros: ver, aprobar y revocar (nunca se importa uno sin aprobar)")
+    jps = jp.add_subparsers(dest="pl_cmd", required=True)
+    jps.add_parser("listar", help="plugins encontrados, su huella y si están aprobados")
+    ja = jps.add_parser("aprobar", help="aprobar un plugin con la huella que tiene ahora")
+    ja.add_argument("clave", help="clave que muestra «listar» (ep:<nombre> o dir:<archivo>)")
+    ja.add_argument("--si", action="store_true", help="no preguntar")
+    jr = jps.add_parser("revocar", help="quitar la aprobación de un plugin")
+    jr.add_argument("clave")
     jc = jts.add_parser("check", help="kit de conformidad sobre un tipo registrado, todos, o uno nuevo sin registrar")
     jc.add_argument("tipo", nargs="*", help="ids registrados (sin ids: todos)")
     jc.add_argument("--clase", default=None, metavar="MODULO:CLASE", help="un tipo en desarrollo, p. ej. mi_paquete.mi_tipo:MiTipo (no hace falta registrarlo)")
@@ -787,6 +837,13 @@ def main(argv=None) -> int:
     add_guia_parser(sub)
     add_horse_parsers(sub)
     args = ap.parse_args(argv)
+    if not args.sin_plugins and not (args.cmd == "joint-type" and args.jt_cmd == "plugins"):
+        from .joint_types.plugins import load_approved
+        for r in load_approved():       # solo los aprobados con su huella actual; los demás se avisan y no se importan
+            if r.status == "error":
+                print(f"plugin {r.key}: no se cargó ({r.error})", file=sys.stderr)
+            elif r.status == "cambiado":
+                print(f"plugin {r.key}: el código cambió desde que lo aprobaste; no se cargó (afm joint-type plugins aprobar {r.key})", file=sys.stderr)
     logging.basicConfig(level=logging.INFO)
     if args.cmd == "joint-type":
         return _joint_type_cmd(args)

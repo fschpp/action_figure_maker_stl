@@ -422,7 +422,7 @@ Esfuerzos **[I]**: días de trabajo de una persona con el repo ya conocido; sin 
 1. **¿Qué tipos y en qué orden?** Propuesta: `swivel` y tobillo primero (bajo riesgo), rótula con probeta previa. ¿Hay una figura concreta que mande?
 2. **«Double pin»**: ¿es un doble pivote (más rango) o dos pasadores en un mismo pivote (más firmeza)? Cambia la Fase 3 y la 6.
 3. **Pasador suelto del render del brazo**: ¿qué hace el cilindro amarillo y la ranura superior? ¿Se acepta una pieza extra (no print-in-place, no todo en una impresión) o los tipos con pieza suelta quedan fuera?
-4. **¿Plugins de terceros o solo extensibilidad interna?** Si es solo interna, la Fase 5 se achica a perfiles (N1) y la API puede cambiar sin avisar.
+4. **¿Plugins de terceros o solo extensibilidad interna?** _(respondida 2026-11-30: terceros; el 28/11 se había dicho «solo internos», revertido. Hecho: entry point, carpeta, aprobación con sha256 y `plugins.json`; ver la guía §5)_ Si es solo interna, la Fase 5 se achica a perfiles (N1) y la API puede cambiar sin avisar.
 5. **Cintura, cuello y muñeca**: ¿pasan a ser tipos intercambiables (usan `mushroom_pin` por separado) o se dejan fijos? Propuesta: dejarlos para después de la Fase 3; son los de más efectos laterales.
 6. **Catálogo**: ¿una línea fija un tipo por lugar (propuesta) o se quiere mezclar tipos entre líneas?
 7. **Pie y tobillo** _(respondida 2026-11-27: el pie puede cortarse como se hace con la mano; consecuencias y dos caminos en `PLAN_pie_tobillo.md`; 2026-11-29: camino A primero y después B)_: ¿el pie es parte de la pierna en tus figuras o una pieza aparte?
