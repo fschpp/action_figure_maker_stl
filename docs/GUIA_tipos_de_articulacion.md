@@ -45,4 +45,6 @@ Un tipo puede vivir fuera del repo. Hay dos formas de entregarlo:
 
 Reglas: no puede reemplazar un tipo interno; entra entero o no entra (si uno de sus tipos falla, no queda ninguno); un plugin roto se avisa y no impide arrancar. El informe de armado trae `plugins` (tipo, clave, origen y sha256) cuando se usó uno, y `compat.recipe_key` suma su versión y huella. Probalo antes con `afm joint-type check --clase`.
 
+**Desde la ventana.** En Parámetros, bajo «Tipo de articulación por lugar», el botón «Plugins…» abre la lista con el estado de cada uno, su huella y los archivos; «Aprobar…» muestra la huella y pide confirmar, «Revocar» la quita. Aprobar o revocar se aplica al reiniciar la aplicación (no se importa código a mitad de una sesión).
+
 **Límites.** Un plugin aprobado corre con tus permisos y no está aislado: el kit y el control de piezas del motor atajan errores, no código malicioso. El proyecto es GPL-3.0-or-later: un plugin que importa `afm` es obra derivada y tiene que ser compatible con la GPL (no es asesoría legal). Un paquete de catálogo nunca trae código; solo declara `tipos_articulacion` y `instalar` avisa si falta.

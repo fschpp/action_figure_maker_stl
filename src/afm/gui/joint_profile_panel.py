@@ -35,7 +35,25 @@ class JointProfilePanel:
         self.lbl_summary = Gtk.Label(label="", xalign=0, wrap=True)
         self.lbl_summary.add_css_class("dim-label")
         parent.append(self.lbl_summary)
+        self._plugins_win = None
+        btn = Gtk.Button(label=tr("plugins.boton"), tooltip_text=tr("plugins.boton_tip"), halign=Gtk.Align.START)
+        btn.connect("clicked", self._on_plugins)
+        parent.append(btn)
         self.refresh()
+
+    def _on_plugins(self, *_) -> None:
+        """«Plugins…»: ventana para ver, aprobar y revocar los tipos de terceros (una sola a la vez)."""
+        if self._plugins_win is not None:
+            self._plugins_win.present()
+            return
+        from .plugins_window import PluginsWindow
+        self._plugins_win = PluginsWindow(self.win)
+        self._plugins_win.connect("close-request", self._on_plugins_closed)
+        self._plugins_win.present()
+
+    def _on_plugins_closed(self, *_) -> bool:
+        self._plugins_win = None
+        return False
 
     # ------------------------------------------------------------------------------------------------------------ refresco
     def refresh(self) -> None:
