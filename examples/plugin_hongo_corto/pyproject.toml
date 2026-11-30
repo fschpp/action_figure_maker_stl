@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "afm-hongo-corto"
+version = "1.0.0"
+description = "Ejemplo mínimo de plugin de tipo de articulación para Action Figure Maker: un hongo de vástago corto"
+requires-python = ">=3.10"
+dependencies = ["action-figure-maker-stl"]
+license = { text = "GPL-3.0-or-later" }
+
+# Así se descubre: el grupo `afm.joint_types`; el valor apunta a una clase de tipo, una instancia o una lista de ellas.
+[project.entry-points."afm.joint_types"]
+hongo_corto = "afm_hongo_corto:HongoCorto"
+
+[tool.setuptools]
+packages = ["afm_hongo_corto"]

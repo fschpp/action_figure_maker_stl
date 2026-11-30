@@ -23,7 +23,7 @@ afm joint-type check ball                                  # uno ya registrado
 afm joint-type check                                       # todos
 afm joint-type list                                        # ids, lugares y parámetros
 ```
-El kit comprueba: determinismo, mallas válidas, giro libre en todo el recorrido (`motion.poses()`), retención (la hija corrida 1 mm en ±X, ±Y, ±Z choca: no sale sola), material alrededor de la cavidad, espejo exacto, `requires()` coherente y que el módulo solo importe lo permitido. Sale con código 1 si algo falla.
+El kit comprueba: determinismo, mallas válidas, giro libre en todo el recorrido (`motion.poses()`), retención (la hija corrida 1 mm en ±X, ±Y, ±Z choca: no sale sola), pared alrededor de la cavidad ≥ `min_wall` (medida por muestreo, con la tolerancia del muestreo), espejo exacto, `requires()` coherente y que el módulo solo importe lo permitido. Sale con código 1 si algo falla.
 
 ## 3. Registrarlo
 1. Importarlo y sumarlo a `BUILTIN` en `joint_types/__init__.py`.
@@ -43,7 +43,7 @@ Un tipo puede vivir fuera del repo. Hay dos formas de entregarlo:
 
 **Nada se importa sin aprobación.** `afm joint-type plugins listar` muestra lo encontrado (sin importarlo), su huella sha256 y el estado: `sin_aprobar`, `aprobado`, `cambiado` (el código ya no es el aprobado) o `ausente`. `afm joint-type plugins aprobar <clave>` pide confirmación (`--si` para no preguntar) y guarda la huella en `~/.config/afm/plugins.json` (`$AFM_PLUGINS_CONFIG`); `revocar <clave>` la quita. Desde entonces el CLI y `afm-gui` cargan el plugin al arrancar; si su código cambia deja de cargarse y avisa hasta que se apruebe de nuevo. `afm --sin-plugins` o `AFM_SIN_PLUGINS=1` los apagan; en la versión web no se cargan nunca.
 
-Reglas: no puede reemplazar un tipo interno; entra entero o no entra (si uno de sus tipos falla, no queda ninguno); un plugin roto se avisa y no impide arrancar. El informe de armado trae `plugins` (tipo, clave, origen y sha256) cuando se usó uno, y `compat.recipe_key` suma su versión y huella. Probalo antes con `afm joint-type check --clase`.
+Reglas: no puede reemplazar un tipo interno; entra entero o no entra (si uno de sus tipos falla, no queda ninguno); un plugin roto se avisa y no impide arrancar. El informe de armado trae `plugins` (tipo, clave, origen y sha256) cuando se usó uno, y `compat.recipe_key` suma su versión y huella. Probalo antes con `afm joint-type check --clase`. Un ejemplo completo e instalable: `examples/plugin_hongo_corto/` (`pip install ./examples/plugin_hongo_corto`).
 
 **Desde la ventana.** En Parámetros, bajo «Tipo de articulación por lugar», el botón «Plugins…» abre la lista con el estado de cada uno, su huella y los archivos; «Aprobar…» muestra la huella y pide confirmar, «Revocar» la quita. Aprobar o revocar se aplica al reiniciar la aplicación (no se importa código a mitad de una sesión).
 

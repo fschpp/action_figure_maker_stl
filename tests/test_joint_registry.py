@@ -78,6 +78,35 @@ def test_kit_catches_a_type_that_does_not_retain_its_child():
     assert "+X" in next(c.detail for c in bad if c.n == 4)
 
 
+def test_kit_catches_a_cavity_that_leaves_a_wall_thinner_than_min_wall():
+    """Una cavidad que llega a 1 mm del costado del padre (pared < min_wall = 1,2): falla la 5 y el giro libre sigue pasando."""
+    from afm import solids as S
+    base = JT.get("mushroom")
+
+    class Thin:
+        id, api_version, labels, params_cls, slots = "paredfina", JT.API_VERSION, base.labels, PinSpec, base.slots
+        default_params = base.default_params
+        requires = base.requires
+
+        def build(self, site):
+            r = base.build(site)
+            r.cutters["parent"] = [S.Manifold.cube((12.0, 38.0, 20.0)).translate((-12.0, -19.0, -18.0))]   # y ±19 en un padre de ±20
+            return r
+
+    bad = K.failures(K.check_type(Thin()))
+    assert 5 in {c.n for c in bad} and "min_wall" in next(c.detail for c in bad if c.n == 5)
+
+
+def test_wall_thickness_is_close_to_the_known_distance():
+    from afm import solids as S
+    from afm.limbs import ContactFace
+    parent = S.Manifold.cube((20.0, 40.0, 60.0)).translate((-20.0, -20.0, -45.0))
+    cav = S.Manifold.cube((10.0, 20.0, 20.0)).translate((-10.0, -10.0, -18.0))       # hasta y ±10: pared de 10 mm al costado
+    face = ContactFace(center=np.array([0.0, 0.0, -8.0]), outward=np.array([-1.0, 0.0, 0.0]), area=1.0)
+    wall, step = K.wall_thickness(parent, cav, face)
+    assert abs(wall - 10.0) <= step + 1e-6 and step < 0.5
+
+
 def test_mushroom_requires_matches_capacity_demand():
     p = Params()
     t = JT.get("mushroom")

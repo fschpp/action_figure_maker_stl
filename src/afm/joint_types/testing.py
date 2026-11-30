@@ -4,7 +4,7 @@
 con su resultado. Lo corre un test sobre CADA tipo de `REGISTRY` (también los internos): quien escribe un tipo nuevo lo prueba igual.
 
 Hecho: 1 determinismo · 2 piezas y cortadores válidos (manifold), volumen > 0, sin NaN · 3 giro libre en todas las poses del recorrido ·
-4 retención: desplazar la hija 1 mm en ±X, ±Y, ±Z choca (no sale sola) · 5 pared del padre alrededor de la cavidad · 6 espejo (`S.mirror_x`) · 7 `requires()` coherente · 8 solo importa la superficie pública
+4 retención: desplazar la hija 1 mm en ±X, ±Y, ±Z choca (no sale sola) · 5 pared del padre alrededor de la cavidad (≥ `min_wall`, medida por muestreo) · 6 espejo (`S.mirror_x`) · 7 `requires()` coherente · 8 solo importa la superficie pública
 permitida. El giro libre (3) recorre `motion.poses()`, sea de un eje o una rótula.
 """
 from __future__ import annotations
@@ -14,6 +14,7 @@ import inspect
 from dataclasses import dataclass
 
 import numpy as np
+import trimesh
 
 from .. import solids as S
 from ..limbs import ContactFace
@@ -24,6 +25,8 @@ ALLOWED_IMPORTS = {"afm", "numpy", "shapely", "dataclasses", "typing", "__future
 FREE_TURN_TOL_MM3 = 1e-4
 TURN_STEP_DEG = 5.0
 RETAIN_SHIFT_MM = 1.0           # cuánto se corre la hija para probar que queda retenida
+WALL_SURFACE_SAMPLES = 60000    # puntos con que se muestrea la superficie exterior del padre
+WALL_CAVITY_SAMPLES = 3000      # y la de la cavidad (el resultado es una cota, ver `wall_thickness`)
 RETAIN_MIN_MM3 = 1e-3          # choque mínimo para decir que la pared la frena
 
 
@@ -46,6 +49,30 @@ def synthetic_site(t, slot: str | None = None, params: Params | None = None, fle
     site = JointSite(slot=slot, side=side, child=child, face=face, params=p, jp=t.default_params(p, slot), parent=parent,
                      flex=flex)
     return site, parent
+
+
+def wall_thickness(parent: S.Manifold, cavity: S.Manifold, face: ContactFace) -> tuple[float, float]:
+    """`(pared_mm, paso_mm)`: distancia mínima, por muestreo, entre la superficie de la cavidad (del lado del padre) y la superficie EXTERIOR del
+    padre (sin el plano de corte, que es por donde se abre la cavidad). Es la pared más fina que queda alrededor de la cavidad.
+    `paso_mm` es el espaciado medio de la muestra: la pared real puede ser hasta ~`paso_mm` menor que la medida (por eso el kit compara
+    `pared - paso_mm` y no la medida a secas). Determinista (semilla fija)."""
+    n = np.asarray(face.outward, float)
+    n = n / np.linalg.norm(n)
+    c = np.asarray(face.center, float)
+    pm = S.to_trimesh(parent)
+    keep = np.abs((pm.vertices[pm.faces] - c) @ n).max(axis=1) > 1e-6              # triángulos fuera del plano de corte
+    outer = trimesh.Trimesh(pm.vertices, pm.faces[keep], process=False)
+    pts, _ = trimesh.sample.sample_surface(outer, WALL_SURFACE_SAMPLES, seed=0)
+    cm = S.to_trimesh(cavity)
+    cav, _ = trimesh.sample.sample_surface(cm, WALL_CAVITY_SAMPLES, seed=0)
+    cav = np.vstack([cm.vertices[:WALL_CAVITY_SAMPLES], cav])
+    cav = cav[(cav - c) @ n > 1e-6]                                                # del lado del padre
+    if len(cav) == 0:
+        return float("inf"), 0.0
+    best = np.inf
+    for i in range(0, len(cav), 500):
+        best = min(best, float(np.sqrt(((cav[i:i + 500, None, :] - pts[None, :, :]) ** 2).sum(-1)).min()))
+    return best, float(np.sqrt(outer.area / WALL_SURFACE_SAMPLES))
 
 
 def _volume(mf: S.Manifold) -> float:
@@ -117,10 +144,16 @@ def check_type(t, site: JointSite | None = None, parent: S.Manifold | None = Non
     if parent is not None:
         cav = S.union(*r1.cutters.get("parent", [S.Manifold()]))
         left = S.difference(parent, cav)
-        # el padre debe conservar material: la cavidad resta algo y no se lleva todo
+        # el padre debe conservar material (la cavidad resta algo y no se lleva todo) y la pared alrededor no puede ser más fina que
+        # `min_wall`: se mide contra la superficie exterior del padre, menos el plano de corte por donde se abre la cavidad
         wall_ok = _volume(left) > 0 and _volume(left) < _volume(parent)
         wall_msg = "" if wall_ok else "la cavidad no resta nada o se lleva todo el padre"
-    out.append(Check(5, "el padre conserva material alrededor de la cavidad", wall_ok, wall_msg))
+        if wall_ok:
+            wall, step = wall_thickness(parent, cav, site.face)
+            if wall - step < site.params.min_wall:
+                wall_ok = False
+                wall_msg = f"pared de ≈{wall:.2f} mm (±{step:.2f}) menor que min_wall {site.params.min_wall:g} mm"
+    out.append(Check(5, "pared del padre alrededor de la cavidad ≥ min_wall", wall_ok, wall_msg))
 
     mirrored = {k: S.mirror_x(v) for k, v in r1.pieces.items()}
     mir_ok = all(abs(_volume(mirrored[k]) - _volume(v)) < 1e-6 for k, v in r1.pieces.items())

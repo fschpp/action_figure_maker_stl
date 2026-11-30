@@ -1,4 +1,5 @@
 """Plugins de terceros (plan de plugins §3.4, N2): nada se importa sin aprobación, la huella manda, un plugin roto no tira el motor."""
+import importlib
 import json
 import os
 
@@ -221,3 +222,33 @@ def test_build_report_lists_the_plugin_types_used(env):
     assert res.report["plugins"] == [{"tipo": "tercero", "plugin": "dir:tercero.py", "origen": "carpeta", "sha256": s.sha256}]
     plain = P.build(S.to_manifold(make_doll()), proj.limbs, p, proj.symmetry)
     assert "plugins" not in plain.report          # sin tipos de terceros el informe no cambia
+
+
+def test_example_plugin_installs_with_pip_and_goes_through_the_whole_flow(env, monkeypatch):
+    """El ejemplo de `examples/plugin_hongo_corto` se instala de verdad con pip (--target), se descubre por su entry point, no se importa
+    hasta aprobarlo, pasa el kit y queda en el registro."""
+    import subprocess
+    import sys
+    from afm.joint_types import testing as K
+    _, tmp = env
+    root = os.path.join(os.path.dirname(os.path.dirname(__file__)), "examples", "plugin_hongo_corto")
+    target = tmp / "site"
+    cmd = [sys.executable, "-m", "pip", "install", "--no-deps", "--no-build-isolation", "--no-index", "--target", str(target), root]
+    done = subprocess.run(cmd, capture_output=True, text=True)
+    if done.returncode != 0:
+        pytest.skip(f"no se pudo instalar con pip sin red: {done.stderr[-200:]}")
+    monkeypatch.syspath_prepend(str(target))
+    importlib.invalidate_caches()
+    s = next(x for x in PL.discover() if x.key == "ep:hongo_corto")
+    assert s.origin == "entrypoint" and s.dist.replace("_", "-") == "afm-hongo-corto" and "afm_hongo_corto/__init__.py" in s.files
+    assert "afm_hongo_corto" not in sys.modules and PL.load_approved([s])[0].status == "sin_aprobar"
+    assert "afm_hongo_corto" not in sys.modules
+    PL.approve(s)
+    r = PL.load_approved([s])[0]
+    assert r.status == "cargado" and r.ids == ["hongo_corto"]
+    from afm.params import Params
+    t = JT.get("hongo_corto")
+    assert t.default_params(Params(), "hombro").shaft_len < JT.get("mushroom").default_params(Params(), "hombro").shaft_len
+    assert not K.failures(K.check_type(t))                  # incluye la 8: solo importa la superficie permitida
+    sys.modules.pop("afm_hongo_corto", None)
+
