@@ -35,7 +35,7 @@ def test_phase6_types_are_registered_builtin_with_labels_and_the_stack_is_not():
         t = JT.get(tid)
         assert tid in JT.BUILTIN and set(t.labels) >= {"es", "en", "pt"} and all(t.labels.values())
     assert {"cadera"} <= JT.get("tcrotch").slots and {"rodilla", "codo"} <= JT.get("double_hinge").slots
-    assert not JT.get("disc_pin").slots              # la pieza suelta no se ofrece en ningún lugar (P3)
+    assert JT.get("disc_pin").needs_loose            # la pieza suelta solo se ofrece con `allow_loose_pieces` (P3)
     assert JT.cache_key_info(Params(joints={"cadera": {"type": "tcrotch"}})) == {}      # interno: la clave de caché no cambia
     assert not [t for t in JT.REGISTRY if "+" in t]
 

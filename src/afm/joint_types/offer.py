@@ -92,5 +92,5 @@ def offer_one(t, params: Params, slot: str, face=None, depth_mm: float | None = 
 def offer(params: Params, slot: str, face=None, depth_mm: float | None = None) -> list[Offer]:
     """Los tipos registrados que admiten el lugar `slot`, del más al menos apto (ok, aviso, no; a igual nivel, por id)."""
     from . import REGISTRY
-    out = [offer_one(t, params, slot, face, depth_mm) for _id, t in sorted(REGISTRY.items()) if slot in t.slots]
+    out = [offer_one(t, params, slot, face, depth_mm) for _id, t in sorted(REGISTRY.items()) if slot in t.slots and (params.allow_loose_pieces or not getattr(t, "needs_loose", False))]
     return sorted(out, key=lambda o: (LEVELS.index(o.nivel), o.type_id))

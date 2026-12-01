@@ -157,6 +157,15 @@ def class_tcrotch(clase: str, params):
     return TCrotchSpec()
 
 
+def class_disc_pin(clase: str, params):
+    """Medidas del vástago con pasador suelto de la clase (las del tipo, con encima las del perfil si el tipo del lugar es `disc_pin`)."""
+    from .disc_pin import DiscPinSpec
+    e = profile_entry(params, clase) if clase in SWAPPABLE_CLASSES else None
+    if e and e["type"] == "disc_pin" and e.get("params"):
+        return replace_params(DiscPinSpec(), e["params"], clase)
+    return DiscPinSpec()
+
+
 def _class_jp(clase: str, params, type_id: str):
     if type_id == "detent":
         return class_detent(clase, params)
@@ -164,6 +173,8 @@ def _class_jp(clase: str, params, type_id: str):
         return class_ball(clase, params)
     if type_id == "tcrotch":
         return class_tcrotch(clase, params)
+    if type_id == "disc_pin":
+        return class_disc_pin(clase, params)
     return class_pin(clase, params)
 
 

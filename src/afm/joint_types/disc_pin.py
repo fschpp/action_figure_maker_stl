@@ -18,7 +18,7 @@ import numpy as np
 from .. import solids as S
 from ..limbs import ContactFace
 from ..params import Params
-from .base import API_VERSION, FaceRequirements, JointResult, JointSite, RevoluteMotion, rotation_axis
+from .base import API_VERSION, FaceRequirements, JointResult, JointSite, RevoluteMotion, rotation_axis, sweep_angles
 
 FULL_TURN = (0.0, 360.0)
 _OVERLAP = 0.3                 # el vástago entra en la hija para soldarse a ella
@@ -58,7 +58,8 @@ class DiscPin:
     api_version = API_VERSION
     labels = {"es": "Vástago con pasador suelto", "en": "Shaft with loose cross-pin", "pt": "Haste com pino solto"}
     params_cls = DiscPinSpec
-    slots = frozenset()           # no se ofrece en ningún lugar: pieza suelta, solo por API o plugin hasta que el pipeline arme `extras`
+    slots = frozenset({"hombro", "cadera", "brazo", "pierna"})
+    needs_loose = True            # solo se ofrece (GUI, `offer`) con `Params.allow_loose_pieces`; con el interruptor apagado `build` lo rechaza
     param_ranges = {"shaft_d": (3.0, 8.0, 0.1), "shaft_len": (3.0, 12.0, 0.5), "groove_depth": (0.4, 2.0, 0.1), "groove_at": (0.3, 0.8, 0.05),
                     "pin_d": (1.0, 3.0, 0.1), "pin_len": (6.0, 20.0, 0.5)}
 
@@ -94,7 +95,11 @@ class DiscPin:
         q = o + d * z_g + w * e
         pin = S.cylinder_along(q, u, jp.pin_d / 2, jp.pin_len, 32, start=-jp.pin_len / 2)
         site.say(f"Cavidad y canal de {site.slot}…")
-        cavity = S.dilate(S.cylinder_along(o, d, jp.shaft_d / 2, jp.shaft_len, 48), c, site.segments)
+        # La cavidad es la del miembro con el vástago LISO (sin ranura: la ranura queda libre para el pasador), con holgura y barrida por el
+        # recorrido (como el hongo): así talla el torso también alrededor del cuerpo del miembro.
+        grown = S.dilate(S.union(site.child, stem), c, site.segments)
+        axis = rotation_axis(face)
+        cavity = S.union(*[S.rotate_about_axis(grown, o, axis, a) for a in sweep_angles(site.flex if site.flex is not None else (0.0, 0.0), p.sweep_step)])
         channel = S.cylinder_along(q, u, jp.pin_d / 2 + c, CHANNEL_REACH, 32, start=-jp.pin_len / 2 - c)
         warnings = [f"{site.slot}: pieza suelta (pasador Ø{jp.pin_d:g} × {jp.pin_len:g} mm): no es print-in-place, hay que insertarlo y trabarlo a mano"]
         motion = RevoluteMotion(limb, o, rotation_axis(face), FULL_TURN)

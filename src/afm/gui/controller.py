@@ -1346,7 +1346,8 @@ class Controller:
     def joint_profile_types(self, slot: str) -> list[str]:
         """Ids de los tipos registrados que sirven en `slot`."""
         from .. import joint_types as JT
-        return [i for i in JT.ids() if slot in JT.get(i).slots]
+        loose = bool(getattr(self.session.project.params, "allow_loose_pieces", False))
+        return [i for i in JT.ids() if slot in JT.get(i).slots and (loose or not getattr(JT.get(i), "needs_loose", False))]
 
     def joint_profile_type(self, slot: str) -> str | None:
         """Tipo que el perfil de la línea fija para `slot` (None si no fija ninguno: se usa lo de siempre)."""

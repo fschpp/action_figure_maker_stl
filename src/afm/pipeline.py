@@ -332,6 +332,18 @@ def build(body: S.Manifold, limbs: list[LimbSpec], p: Params, sym: Plane | None 
                                 "angles": [0.0, half], "print_angle": 0.0, "pin_margin": None,
                                 "motion": jr.motion, "ball": jr}
             continue
+        if ball_tid == "disc_pin":
+            # Vástago con ranura + canal + pasador suelto (Fase 6, P3): gira como el hongo (eje de la cara). El canal sale por la espalda del torso
+            # y el pasador queda en su canal en la pose armada (`pasador_<miembro>_izq/_der`: se puede dejar, o sacar y pegar).
+            djp = _ball_spec(spec, p, "disc_pin")
+            jr = JT.get("disc_pin").build(JT.JointSite(slot=spec.name, side="izq", child=limb_raw, face=face, params=p, jp=djp,
+                                                      flex=_sweep_range(spec, p), print_hint={"pin_dir": (0.0, -1.0, 0.0)}, say=say))
+            for c in list(jr.cutters["parent"]) + list(jr.cutters.get("access", [])):
+                torso_half = S.difference(torso_half, c)
+                cutters.append(c)
+            built[spec.name] = {"limb": jr.pieces["child"], "face": face, "axis": axis, "spec": spec, "angles": list(_sweep_range(spec, p)),
+                                "pin_margin": None, "loose": jr.extras["pasador"], "disc_pin": jr}
+            continue
         dspec = DT.detent_spec_for(spec, p)
         if dspec is not None:
             th = _print_angle(spec, p, dspec, sit)
@@ -420,6 +432,9 @@ def build(body: S.Manifold, limbs: list[LimbSpec], p: Params, sym: Plane | None 
         hip_sit = sit and b["spec"].kind == "leg"
         th = b.get("print_angle", p.sit_angle if hip_sit else 0.0)       # giro de la pose impresa alrededor del pasador
         res_motion[name] = b.get("motion") or JT.RevoluteMotion(b["limb"], b["face"].center, b["axis"], (b["angles"][0], b["angles"][-1]))
+        if b.get("loose") is not None:                                   # pieza suelta (pasador): queda en el torso, no gira con el miembro
+            pieces[f"pasador_{name}_izq"] = b["loose"]
+            pieces[f"pasador_{name}_der"] = S.mirror_x(b["loose"])
         jbs = joint_builds.get(name)
         if jbs is None:
             limb = _print_posed(b, limb, th)
@@ -457,6 +472,9 @@ def build(body: S.Manifold, limbs: list[LimbSpec], p: Params, sym: Plane | None 
         }
         if b["pin_margin"] is not None:
             report["limbs"][name]["pin_margin_mm"] = round(float(b["pin_margin"]), 3)
+        if "disc_pin" in b:
+            report["limbs"][name]["mecanismo"] = "pasador_suelto"
+            report["limbs"][name]["pasador_suelto"] = dict(b["disc_pin"].report)
         if "ball" in b:
             report["limbs"][name]["mecanismo"] = "rotula"
             report["limbs"][name]["rotula"] = dict(b["ball"].report)
@@ -471,6 +489,8 @@ def build(body: S.Manifold, limbs: list[LimbSpec], p: Params, sym: Plane | None 
     torso_other = None
     if right_res is not None:
         # Figura asimétrica: el lado −X sale del lado derecho construido aparte (sus piezas y su mitad de torso, espejadas).
+        if any("disc_pin" in b for b in built.values()):
+            raise ValueError("el pasador suelto todavía no admite figuras con cortes asimétricos (el lado derecho no se arma aparte)")
         if detents or right_res.detent:
             raise ValueError("el mecanismo de clic todavía no admite figuras con cortes asimétricos "
                              "(desactivá «Clic» en hombro y cadera, o volvé a cortes simétricos)")
@@ -955,8 +975,11 @@ def validate(res: BuildResult, p: Params, limbs: list[LimbSpec], sit: bool = Tru
             if (res.pieces[a] ^ res.pieces[b]).volume() > 1e-6:
                 out["problems"].append(f"{a} y {b} se interpenetran")
     for spec in limbs:
-        if res.report.get("limbs", {}).get(spec.name, {}).get("mecanismo") == "rotula":
-            continue                      # el cuello de la rótula avisa por su cuenta (`Ball.build`)
+        ps = res.report.get("limbs", {}).get(spec.name, {}).get("pasador_suelto")
+        if ps:
+            out["avisos"].extend(ps.get("avisos", []))                # «pieza suelta: no es print-in-place…»
+        if res.report.get("limbs", {}).get(spec.name, {}).get("mecanismo") in ("rotula", "pasador_suelto"):
+            continue                      # el cuello de la rótula avisa por su cuenta (`Ball.build`); el pasador suelto no es un hongo
         pin = _pin_spec(spec, p)
         if pin.shaft_d < p.min_pin_d:
             out["problems"].append(f"{spec.name}: vástago Ø{pin.shaft_d} < {p.min_pin_d}")

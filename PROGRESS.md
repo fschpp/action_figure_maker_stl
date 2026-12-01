@@ -88,6 +88,13 @@
 - [x] Done: `posed_pieces` con cadena bajo rótula
 - [ ] Todo (cliente): repetir en Güemes real con rótula + codo y ver qué avisa la validación
 
+## Current Focus — Plugins de articulación, Fase 6 (3): disc_pin en pipeline.build (2026-12-01, sobre el patch de probetas)
+- `pipeline.build` arma `mechanism="disc_pin"` (hombro/cadera, con `allow_loose_pieces`): cavidad barrida del miembro con vástago liso + canal de acceso hacia la espalda; sale `pasador_<miembro>_izq/_der` como pieza aparte. Muñeco: brazo y pierna (pose sentada) validan.
+- `DiscPin.build` ahora talla con `dilate(hija + vástago liso)` barrida por el recorrido (como el hongo): antes solo tallaba el vástago y el cuerpo del miembro quedaba dentro del torso.
+- Oferta: `disc_pin` solo se lista con `allow_loose_pieces` (`needs_loose` en el tipo; `offer` y `Controller.joint_profile_types`).
+- La «pila» a nivel de miembro (rótula + giro) ya la armaba la cadena de la Fase 3: test que lo fija.
+- **Pendiente:** `JointStack` en un solo corte desde `pipeline.build`; pasadores en `posed_pieces`; figuras asimétricas con pasador suelto; confirmar para qué es el pasador amarillo del render.
+
 ## Current Focus — Plugins de articulación, Fase 6 (2): probetas de tcrotch y pasador suelto, y kit con piezas sueltas (2026-12-01, sobre main ff5b73e)
 - `afm probe --tipo tcrotch` (holgura × Ø de bola, cono asimétrico) y `--tipo pasador_suelto` (holgura × Ø del pasador, pasador tirado al costado); `probe_cell_changes` guarda solo la holgura.
 - Bug de tcrotch hallado por la probeta: a 30° el cuello cruzaba el plano de la cara más allá del cilindro de recorte (resto de 0,49 mm³); el largo del recorte ahora es `reach/cos θ + a·tan θ + _EXIT`.
