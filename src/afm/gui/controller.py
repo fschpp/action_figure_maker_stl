@@ -1517,7 +1517,7 @@ class Controller:
                       scene=False)
         return True
 
-    def begin_export_probes(self, outdir: str, which: str = "hip", clearances=None, shaft_deltas=None):
+    def begin_export_probes(self, outdir: str, which: str = "hip", clearances=None, shaft_deltas=None, axial_clearances=None):
         """Valida y devuelve el trabajo pesado ``job(progress=None) -> dict`` que escribe la tirada de probetas
         (`probetas.stl`, `probetas.3mf`, `probetas.txt` y `probetas.json`), apto para un hilo; después hay que llamar
         `finish_export_probes`. Cada celda lleva su número en relieve y es el mismo de la tabla y del `.json`.
@@ -1537,6 +1537,8 @@ class Controller:
                 kw["clearances"] = clearances
             if shaft_deltas is not None:      # hongo: Ø del vástago; bisagra: Ø del bulón
                 kw["deltas"] = shaft_deltas
+            if axial_clearances is not None and which == "hinge":      # solo la bisagra tiene holgura axial
+                kw["axiales"] = axial_clearances
             if which == "grip":
                 files, text = probes.probe_files("agarre", params=p, taladros=[round(self.grip_spec.bore_d + d, 3) for d in probes.GRIP_PROBE_BORE_STEPS],
                                                  vastago=self.grip_spec.shaft_d, ranura=self.grip_spec.slit_w, largo_lengueta=self.grip_spec.finger_len)

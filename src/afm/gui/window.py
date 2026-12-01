@@ -2336,11 +2336,20 @@ class MainWindow(Gtk.ApplicationWindow):
     def _probe_clear_entry_refresh(self) -> None:
         """El campo de holguras muestra de fondo las de fábrica de la tirada elegida; no vale para las manos de agarre."""
         from .. import probes
+        from ..params import Params
 
         which = ("hip", "shoulder", "hinge", "grip")[self.dd_probe.get_selected()]
         defaults = probes.DEFAULT_HINGE_CLEARANCES if which == "hinge" else probes.DEFAULT_CLEARANCES
         self.ent_probe_clear.set_placeholder_text(" ".join(f"{c:g}" for c in defaults))
         self.ent_probe_clear.set_sensitive(which != "grip")
+        self.ent_probe_delta.set_placeholder_text(" ".join(f"{d:g}" for d in (probes.DEFAULT_HINGE_PIN_DELTAS if which == "hinge" else probes.DEFAULT_SHAFT_DELTAS)))
+        self.ent_probe_delta.set_sensitive(which != "grip")
+        try:
+            axial = self.ctrl.session.project.params.axial_clearance
+        except AttributeError:                                        # la ventana todavía se está armando
+            axial = Params().axial_clearance
+        self.ent_probe_axial.set_placeholder_text(f"{axial:g}")
+        self.ent_probe_axial.set_sensitive(which == "hinge")
 
     def _on_probes(self) -> None:
         from .. import probes
@@ -2348,6 +2357,8 @@ class MainWindow(Gtk.ApplicationWindow):
         which = ("hip", "shoulder", "hinge", "grip")[self.dd_probe.get_selected()]
         try:
             clearances = probes.parse_clearances(self.ent_probe_clear.get_text()) if which != "grip" else None
+            deltas = probes.parse_deltas(self.ent_probe_delta.get_text()) if which != "grip" else None
+            axials = probes.parse_clearances(self.ent_probe_axial.get_text()) if which == "hinge" else None
         except ValueError as exc:
             self._error(exc)
             return
@@ -2359,7 +2370,7 @@ class MainWindow(Gtk.ApplicationWindow):
             except GLib.Error:
                 return
             outdir = f.get_path()
-            job = self.ctrl.begin_export_probes(outdir, which=which, clearances=clearances)
+            job = self.ctrl.begin_export_probes(outdir, which=which, clearances=clearances, shaft_deltas=deltas, axial_clearances=axials)
             if job is None:
                 return
 

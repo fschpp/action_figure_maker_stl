@@ -178,3 +178,20 @@ def test_parse_clearances_from_the_window_field():
     for bad in ("abc", "0 0.1", "-0.2", "3"):
         with pytest.raises(ValueError):
             pc(bad)
+
+
+def test_parse_deltas_and_axial_from_the_window_fields():
+    assert probes.parse_deltas("") is None
+    assert probes.parse_deltas("-0,2 0 0,2") == [-0.2, 0.0, 0.2]     # admite negativos y el 0
+    assert probes.parse_clearances("0,25 0,35") == [0.25, 0.35]      # la axial usa el mismo parser que la radial
+    for bad in ("2", "-1.5", "x"):
+        with pytest.raises(ValueError):
+            probes.parse_deltas(bad)
+
+
+def test_controller_passes_axial_clearances_to_the_hinge_probe(tmp_path):
+    from afm.gui.controller import Controller
+    c = Controller()
+    info = c.begin_export_probes(str(tmp_path), which="hinge", clearances=[0.2], shaft_deltas=[0.0], axial_clearances=[0.25, 0.35])()
+    c.busy = False
+    assert [(x["holgura"], x["holgura_axial"]) for x in info["datos"]["celdas"]] == [(0.2, 0.25), (0.2, 0.35)]

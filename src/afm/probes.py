@@ -21,10 +21,9 @@ DEFAULT_CLEARANCES = (0.1, 0.15, 0.2, 0.25, 0.3)
 DEFAULT_SHAFT_DELTAS = (-0.2, 0.0, 0.2)
 
 
-def parse_clearances(text: str | None) -> list[float] | None:
-    """Holguras escritas a mano en la ventana («0,1 0,15 0,2», «0.1; 0.15», «0.1,0.15»): vacío → None (usa las de fábrica).
-    Se separan por espacios o «;»; la coma dentro de un número es decimal (se escribe «0,15»), salvo que así no sea un
-    número («0.1,0.15»), y entonces separa. Cada valor tiene que estar entre 0 y 2 mm, sin repetirse; sale ordenada."""
+def _parse_mm_list(text: str | None, lo: float, hi: float, *, lo_open: bool, what: str) -> list[float] | None:
+    """Lista de mm escrita a mano en la ventana: vacío → None (usa las de fábrica). Se separan por espacios o «;»; la coma
+    dentro de un número es decimal («0,15»), salvo que así no sea un número («0.1,0.15»), y entonces separa."""
     if not text or not text.strip():
         return None
     out: list[float] = []
@@ -35,13 +34,23 @@ def parse_clearances(text: str | None) -> list[float] | None:
             try:
                 vals = [float(t) for t in tok.split(",") if t]
             except ValueError:
-                raise ValueError(f"no entiendo la holgura «{tok}»: escribí números en mm separados por espacios (p. ej. 0,1 0,15 0,2)") from None
+                raise ValueError(f"no entiendo {what} «{tok}»: escribí números en mm separados por espacios (p. ej. 0,1 0,15 0,2)") from None
         out += vals
     if not out:
         return None
-    if any(not 0.0 < v <= 2.0 for v in out):
-        raise ValueError("las holguras tienen que estar entre 0 (sin incluir) y 2 mm")
+    if any((v <= lo if lo_open else v < lo) or v > hi for v in out):
+        raise ValueError(f"{what}: los valores tienen que estar entre {lo:g}{' (sin incluir)' if lo_open else ''} y {hi:g} mm")
     return sorted({round(v, 3) for v in out})
+
+
+def parse_clearances(text: str | None) -> list[float] | None:
+    """Holguras (radiales o axiales) del campo de la ventana: entre 0 (sin incluir) y 2 mm, sin repetidas, ordenadas."""
+    return _parse_mm_list(text, 0.0, 2.0, lo_open=True, what="la holgura")
+
+
+def parse_deltas(text: str | None) -> list[float] | None:
+    """Variaciones del Ø de vástago, bulón o bola del campo de la ventana: entre −1 y 1 mm (el 0 es el Ø de fábrica)."""
+    return _parse_mm_list(text, -1.0, 1.0, lo_open=False, what="la variación")
 
 # --------------------------------------------------------------------------------------------------
 # Rótulos y mangos comunes a todas las probetas.

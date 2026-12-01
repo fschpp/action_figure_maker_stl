@@ -1,3 +1,13 @@
+## Current Focus — GUI: variación del Ø y holgura axial en las probetas (2026-12-01, sobre main 6fa1636)
+**Hecho.** Dos campos más en «Probetas de articulación»: «Variación del Ø (mm)» (hongo: vástago; bisagra: bulón; admite negativos y 0, entre −1 y 1) y «Holgura axial (mm)» (solo bisagra, se desactiva en los demás; de fondo, la del proyecto). Los dos se desactivan en «Agarre». Parsers `probes.parse_deltas` y `parse_clearances` (comparten `_parse_mm_list`); `Controller.begin_export_probes(..., axial_clearances=)` los pasa a `probe_files("bisagra", axiales=)`. Textos `parametros.probetas_deltas*` y `probetas_axial*` en es/en/pt.
+**Verificado.** `test_probes` y `test_i18n` pasan (incluido un test del controlador con holgura axial); `py_compile` de la ventana. Sigue sin correrse la ventana real (sin GTK4 en este entorno).
+**No hecho.** Prueba de humo con xvfb; campos de holgura para la probeta de rótula, giro de bíceps y montura desde la GUI (la ventana solo ofrece cadera, hombro, bisagra y agarre).
+
+### Todo List
+- [x] Done: campos de deltas y holgura axial de las probetas en la GUI
+- [ ] Todo (cliente): abrir la ventana y generar una tirada de bisagra con holgura axial propia
+- [ ] Todo: ofrecer en la GUI las probetas de giro, rótula, clic y montura
+
 ## Current Focus — GUI: campo de holguras en «Probetas de articulación» (2026-12-01, sobre main 38499ca)
 **Hecho.** En Parámetros → «Probetas de articulación» hay un campo «Holguras a probar (mm)» (de fondo, las de fábrica del tipo elegido; vacío = esas). Acepta «0,1 0,15 0,2», «0.1; 0.15» o «0.1,0.15»; entre 0 y 2 mm, sin repetidas, ordenadas. Vale para cadera, hombro y bisagra; se desactiva en «Agarre». Un valor inválido muestra el diálogo de error y no genera nada. El parser es `probes.parse_clearances` (puro, probado); la ventana lo pasa a `begin_export_probes(clearances=...)`, que ya existía. Textos `parametros.probetas_holguras*` en es/en/pt.
 **Verificado.** `test_probes` y `test_i18n` pasan; `py_compile` de la ventana y del paso Parámetros. **No** corrí la ventana: en este entorno no hay GTK4 (la prueba de humo con xvfb queda para el cliente).
