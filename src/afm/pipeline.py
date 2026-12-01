@@ -107,11 +107,11 @@ def _swivel_spec(joint: JointSpec, p: Params):
     return JT.resolve.swivel_spec(joint, p)
 
 
-def _ball_spec(spec: LimbSpec, p: Params):
-    """Medidas de la rótula del miembro: las del tipo (`BallSpec()`) con encima las del perfil de línea y las propias del miembro."""
+def _ball_spec(spec: LimbSpec, p: Params, type_id: str = "ball"):
+    """Medidas de la rótula (o del T-crotch) del miembro: las del tipo con encima las del perfil de línea y las propias del miembro."""
     from .joint_types.resolve import limb_overrides, replace_params
-    base = JT.get("ball").default_params(p, spec.name)
-    over = limb_overrides(spec, p, "ball")
+    base = JT.get(type_id).default_params(p, spec.name)
+    over = limb_overrides(spec, p, type_id)
     return replace_params(base, over, spec.name) if over else base
 
 
@@ -317,17 +317,19 @@ def build(body: S.Manifold, limbs: list[LimbSpec], p: Params, sym: Plane | None 
                                          if foot_pocket_in_body > 0 else 0.0)
                 limb_raw = S.difference(limb_raw, foot_build.pocket)
         axis = _rotation_axis(face)
-        if JT.resolve.limb_type_id(spec, p) == "ball":
+        ball_tid = JT.resolve.limb_type_id(spec, p)
+        if ball_tid in ("ball", "tcrotch"):
             # Rótula: no hay un eje de giro. El zócalo (hija dilatada + cono del cuello) se resta del torso y el movimiento es un
             # `ConeMotion`; la pose impresa es la declarada por el movimiento (de pie: la rótula no llega a la pose sentada).
-            bjp = _ball_spec(spec, p)
-            jr = JT.get("ball").build(JT.JointSite(slot=spec.name, side="izq", child=limb_raw, face=face, params=p, jp=bjp,
+            bjp = _ball_spec(spec, p, ball_tid)
+            half = float(bjp.swing if ball_tid == "tcrotch" else bjp.half_angle)
+            jr = JT.get(ball_tid).build(JT.JointSite(slot=spec.name, side="izq", child=limb_raw, face=face, params=p, jp=bjp,
                                                    print_hint={"print_tilt": (0.0, 0.0, 0.0)}, say=say))
             for c in jr.cutters["parent"]:
                 torso_half = S.difference(torso_half, c)
                 cutters.append(c)
             built[spec.name] = {"limb": jr.pieces["child"], "face": face, "axis": axis, "spec": spec,
-                                "angles": [0.0, float(bjp.half_angle)], "print_angle": 0.0, "pin_margin": None,
+                                "angles": [0.0, half], "print_angle": 0.0, "pin_margin": None,
                                 "motion": jr.motion, "ball": jr}
             continue
         dspec = DT.detent_spec_for(spec, p)
@@ -356,13 +358,16 @@ def build(body: S.Manifold, limbs: list[LimbSpec], p: Params, sym: Plane | None 
                             "angles": jr.report["angles"], "pin_margin": jr.report["pin_margin"]}
     joint_builds: dict[str, list[JointBuild]] = {}        # por miembro, del torso a la punta
     joint_info: dict[str, dict] = {}                      # por articulación: lo que el informe suma si no es una bisagra (`tipo`, `giro`)
+    double_pairs: dict[str, list[JointSpec]] = {}         # nombre de la articulación original -> sus dos bisagras
+    double_names: set[str] = set()                        # las dos bisagras de cada doble pivote (`joint_types.double_hinge`): se arman como bisagras
     for lname in list(by_limb):
         chain = _order_chain(chains.get(lname) or [by_limb[lname]], built[lname])
+        chain = _expand_double_hinges(chain, built[lname]["face"].center, p, double_names, double_pairs)
         chains[lname] = chain
         by_limb[lname] = chain[0]
         child, toward, jbs = built[lname]["limb"], built[lname]["face"].center, []
         for k, j in enumerate(chain):
-            tid = JT.resolve.joint_type_id(j, p)
+            tid = "hinge" if j.name in double_names else JT.resolve.joint_type_id(j, p)
             if tid == "swivel":                           # giro sobre el eje del miembro: parte `child` por `j.plane` (no por `build_joint`)
                 site = JT.JointSite(slot=j.name, side="izq", child=child, face=built[lname]["face"], params=p,
                                     jp=_swivel_spec(j, p), plane=j.plane, say=say)
@@ -378,6 +383,8 @@ def build(body: S.Manifold, limbs: list[LimbSpec], p: Params, sym: Plane | None 
             jbs.append(jr.native)
             child = jr.native.distal
         joint_builds[lname] = jbs
+    if double_pairs:                                     # `joint_specs` del resultado y la validación ven las bisagras ya expandidas
+        joints = [x for j in joints for x in double_pairs.get(j.name, [j])]
     carved: dict[int, float] = {}                        # por `id(JointBuild)`: lo que su barrido le sacó al torso
     for lname, jb in ((n, jb) for n, jbs in joint_builds.items() for jb in jbs):
         if built[lname]["spec"].kind == "leg" or jb.sweep is None:
@@ -640,6 +647,22 @@ def _place_hand_piece(hb, jbs, joints, b: dict, th: float, p: Params, pieces: di
     pieces[f"{name}_izq"] = mano
     pieces[f"{name}_der"] = S.mirror_x(mano)
     return {"limb": b["spec"].name, "piece0": hb.hand, "center": ends[0], "axis": (ends[1] - ends[0]), "pin": hb.pin}
+
+
+def _expand_double_hinges(chain: list[JointSpec], toward: np.ndarray, p: Params, names: set[str], pairs: dict | None = None) -> list[JointSpec]:
+    """Cambia cada articulación de tipo `double_hinge` por sus dos bisagras en serie (`joint_types.double_hinge.expand`); anota sus nombres
+    en `names` y, en `pairs`, el par de cada una por nombre de la original."""
+    out: list[JointSpec] = []
+    for j in chain:
+        if JT.resolve.joint_type_id(j, p) != "double_hinge":
+            out.append(j)
+            continue
+        pair = JT.double_hinge.expand(j, toward, p)
+        names.update(x.name for x in pair)
+        if pairs is not None:
+            pairs[j.name] = pair
+        out.extend(pair)
+    return out
 
 
 def _order_chain(chain: list[JointSpec], b: dict) -> list[JointSpec]:
@@ -1030,8 +1053,9 @@ def _validate_hip_pin(res: BuildResult, p: Params, limbs: list[LimbSpec], out: d
             # llega a `|x| − R`; separación entre las dos bolas = 2 · eso, y los zócalos (dilatados la holgura) piden 2 · holgura.
             d = np.asarray(r["pin_dir"], float)
             d = d / np.linalg.norm(d)
-            R = float(_ball_spec(spec, p).ball_d) / 2
-            reach = float(_ball_spec(spec, p).neck_len) + R
+            bjp = _ball_spec(spec, p, JT.resolve.limb_type_id(spec, p))        # rótula o T-crotch: los dos tienen `ball_d` y `neck_len`
+            R = float(bjp.ball_d) / 2
+            reach = float(bjp.neck_len) + R
             sep = 2.0 * float((np.asarray(r["pin_center"], float) + d * reach)[0] - R)
             info[spec.name] = {"separacion_cabezas_mm": round(sep, 3)}
             if sep < 2 * p.clearance - 1e-9:
@@ -1647,7 +1671,8 @@ def _validate_joints(res: BuildResult, p: Params, joints, out: dict, step: float
     """Rodilla / codo: recorrido libre dentro del rango, tope efectivo fuera de él, holgura mínima,
     retención (la pieza distal no sale al desplazarla) y medidas mínimas (plan de articulaciones §4, Fase 4)."""
     info: dict = {}
-    by_name = {j.name: j for j in (joints or [])}
+    by_name = {j.name: j for j in (getattr(res, "joint_specs", None) or [])}      # las del armado (con el doble pivote ya expandido)…
+    by_name.update({j.name: j for j in (joints or [])})                           # …y las que pase quien llama
     for jname, jb in res.joints.items():
         if res.report.get("joints", {}).get(jname, {}).get("tipo") == "swivel":
             info[jname] = _validate_swivel(jb, jname, p, out, res.report["joints"][jname].get("giro", {}))

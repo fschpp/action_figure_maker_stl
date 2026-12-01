@@ -359,14 +359,25 @@ register(Swivel())
 - **Geometría** [I]: esfera Ø `ball_d` sobre un cuello, en la hija. El zócalo del padre sale de `dilate(esfera + cono del cuello)`; el labio que queda sobre el ecuador retiene la bola (imprime armada, sin soportes en la bola). `detent.revolved_envelope` da la envolvente del cuello.
 - **Necesita** `Motion` general (§3.3) y revisar las validaciones por eje (`_validate_chain`, `_validate_detent`, `posed_pieces`, `guide.SeatedClash`), que recorren un ángulo, no una grilla de poses.
 - **Riesgos**: (a) imprimibilidad: la cúpula superior del zócalo es un puente en FDM con boquilla 0,4 (lágrima/chaflán o reorientar la pieza); (b) holgura radial 0,5 mm sobre bolas de Ø6–8 mm es mucha: probetas; (c) profundidad: el padre debe tener ≥ `ball_d` + paredes detrás del corte (`capacity.measure` ya mide profundidad detrás de la cara); (d) la pose sentada pide giro en 90° de cadera: confirmar que la rótula la admite.
-- `tcrotch` **[I]** es `ball` con cono asimétrico: no se toca hasta que `ball` esté probado.
+- `tcrotch` **[I]** es `ball` con cono asimétrico (**hecho en la Fase 6**, §4.4): `ball` ya está probado.
 - Es el tipo más vistoso de la imagen y el de más incertidumbre: conviene la **probeta de rótula** del hilo físico (§5) antes de comprometer la Fase 4.
 
-### 4.4 Pilas de tipos en un corte (ball disc de la cabeza) y doble pivote
-- `JointStack([ball, disc])`: dos tipos en serie con un tramo intermedio. El doble pivote es una cadena de dos `hinge` (exige Fase 3). Se difieren a la Fase 6; solo si el cliente lo prioriza.
+### 4.4 Fase 6: `tcrotch`, `double_hinge`, `JointStack` y `disc_pin` (hecha)
+Decisiones del cliente: **P2** el doble pin es para tener **más rango** (la firmeza ya la da el bastago pasante de la bisagra); **P3** se acepta una pieza suelta, pero **apagada por defecto** (`Params.allow_loose_pieces = False`: el motor rechaza el tipo si no se enciende y la figura sigue saliendo print-in-place).
 
-### 4.5 `disc_pin` (pasador suelto), solo si el cliente lo acepta
-- Un tipo con `extras = {"pasador": …}` y `assembly = "post_assembly"`. El motor lo rechaza si la línea no lo habilita (campo `Params.allow_loose_pieces`, apagado por defecto), y el informe y `flat_for_print` ubican la pieza suelta en la cama. Ver P3.
+| Pieza | Qué es | Dónde | Integración |
+|---|---|---|---|
+| `EllipticConeMotion` | `ConeMotion` con borde elíptico en ángulos: `half_angle` hacia `swing_dir` (adelante/atrás) y `spread_angle` hacia el costado; `tilt_limit(az)`, `poses(paso)`, `rim_poses(n)` | `joint_types/base.py` | subclase de `ConeMotion`: la validación por grilla, `guide` y `colorreg` la tratan como cono |
+| `tcrotch` | rótula con balanceo grande y abertura chica. Zócalo = hija dilatada ∪ cuello (con holgura) barrido por las poses del borde de la elipse; el labio se mide como el de una rótula del mayor de los dos ángulos (`as_ball`) | `joint_types/tcrotch.py` | lugar `cadera`/`pierna`; `pipeline.build` lo despacha igual que `ball`; `resolve` (`class_tcrotch`, `class_pin`) y `guide` lo conocen |
+| `double_hinge` | dos `hinge` en serie con un eslabón de `spacing` mm entre planos; cada una aporta `total_flex/2` (por defecto 150° en total). `expand()` devuelve las dos `JointSpec` (`<nombre>_a`, `<nombre>_b`, eslabón `eslabon_<nombre>`) | `joint_types/double_hinge.py` | lugar `rodilla`/`codo`; `pipeline.build` lo expande antes de armar la cadena (Fase 3); `joint_specs` y la validación ven las dos bisagras |
+| `JointStack(outer, inner)` | dos tipos en un corte: el externo toca al anfitrión (rótula) y el interno parte la hija a `offset` mm de la cara (disco `swivel`). Cabeza «ball disc» = `JointStack(ball, swivel)` | `joint_types/stack.py` | solo por API/plugin (no está en `REGISTRY`); `pipeline.build` todavía no arma un corte con dos tipos |
+| `disc_pin` | vástago liso con ranura circular + canal transversal en el anfitrión + pasador suelto (`extras["pasador"]`, `assembly = "post_assembly"`): gira 360° libre y no sale | `joint_types/disc_pin.py` | `slots` vacío (no se ofrece en ningún lugar); `pipeline.build` todavía no ubica el pasador suelto en la cama |
+
+**Límites que quedan a la vista**
+- `tcrotch`: el balanceo lo limita el labio, no el tipo. Con bola Ø8 y cuello Ø2,5 el margen es 0,57 mm a 30° y se anula cerca de 45° (con Ø9, ~45°); con 90° la bola sale siempre, así que la pose sentada sigue siendo del hongo o el clic (para sentar con T-crotch haría falta una barra transversal: otro tipo). `build` rechaza con mensaje claro lo que no retiene.
+- `double_hinge`: el eslabón mínimo es `min_shoulder + end_r + 2·holgura + pared` (8 mm con la bisagra del muñeco); por debajo, error explicado.
+- `disc_pin`: **[I]** el render no permite confirmar para qué es el cilindro amarillo; se implementó la lectura más común (retención cruzada en una ranura). **[P]** cómo se traba el pasador (pegamento o tapón).
+- Quedan para una fase siguiente: probetas (`probes.py`) de `tcrotch` y `disc_pin`, y que `pipeline.build` arme una pila y las piezas sueltas.
 
 ---
 
@@ -382,7 +393,7 @@ Esfuerzos **[I]**: días de trabajo de una persona con el repo ya conocido; sin 
 | **3. Varias articulaciones por miembro** | `by_limb` pasa de dict a lista ordenada del torso a la punta; la hija de una es el padre de la siguiente; nombres de pieza configurables (hoy `DEFAULT_NAMES`); `joint_preview` y `joint_edit` pasan por el registro | **8–12 d** | bíceps + codo + muñeca en el mismo brazo, validación en cadena; el caso de una sola articulación no cambia (golden) |
 | **4. `Motion` general + `ball`** | `ConeMotion`, `.revolute()` en `colorreg`/`equestrian`/`controller`, validación sobre grilla de poses, `SeatedClash` con `print_pose`, tipo `ball`, probeta de rótula | **9–13 d** | zócalo retiene la bola; recorrido libre en el cono declarado; la probeta imprime armada |
 | **5. Plugins externos, GUI, docs** | entry point `afm.joint_types`, carga con consentimiento y `plugins.json` con hash, formularios de parámetros generados desde `params_cls` (hoy `PARAM_FIELDS` en `controller.py:183` es una tupla fija), `afm joint-type check`, guía de plugins, plugin de ejemplo | **6–9 d** | un plugin de ejemplo instalado con `pip` aparece en la GUI y arma una figura; sin consentimiento no se carga; con el `sha256` cambiado vuelve a pedirlo |
-| **6. Opcional** | `JointStack` (cabeza ball-disc), `double_hinge`, `tcrotch`, `disc_pin` | M | solo si el cliente lo prioriza |
+| **6. Opcional (hecha en el tipo)** | `JointStack` (cabeza ball-disc), `double_hinge`, `tcrotch`, `disc_pin` | M | P2 = más rango, P3 = pieza suelta apagada por defecto. `tcrotch` y `double_hinge` pasan por `pipeline.build`; `JointStack` y `disc_pin` pasan el kit de conformidad y tienen pruebas; el armado de pilas y piezas sueltas desde `pipeline.build` queda pendiente (§4.4) |
 
 **Total orientativo [I]: 39–59 días hábiles ≈ 8–12 semanas** de una persona (Fases 0–5; la 6 no está incluida). La v1 decía 6–9 semanas, pero sus propias fases sumaban 34–53 días. **Primer hito usable (Fases 0–2): 16–25 días ≈ 3–5 semanas**, con `swivel`, tobillo, oferta de tipos y perfiles N1. La Fase 0 decide si el cálculo es realista: si la salida no queda idéntica a los dorados, el resto se reestima.
 

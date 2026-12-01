@@ -29,7 +29,7 @@ def test_rows_follow_the_panel_order_and_offer_the_registry_types():
     hombro = _row(c, "hombro")
     assert set(hombro.type_ids) == {"mushroom", "detent", "ball"} and len(hombro.type_labels) == 3
     assert hombro.selected == 0 and hombro.fields == ()                 # sin perfil: «el de siempre» y ningún campo
-    assert _row(c, "canilla").type_ids == ("swivel",) and _row(c, "rodilla").type_ids == ("hinge",)
+    assert _row(c, "canilla").type_ids == ("swivel",) and _row(c, "rodilla").type_ids == ("double_hinge", "hinge")
 
 
 def test_choosing_a_type_shows_its_fields_and_choosing_the_default_clears_them():
@@ -67,7 +67,7 @@ def test_editing_a_field_marks_it_and_reset_goes_back_to_the_type_value():
 
 def test_bool_fields_of_the_hinge_are_switches():
     c = Controller()
-    JP.choose_type(c, "rodilla", 1)
+    JP.choose_type(c, "rodilla", 2)          # 0 = el de siempre, 1 = double_hinge, 2 = hinge
     neck = next(f for f in _row(c, "rodilla").fields if f.name == "neck")
     assert neck.kind == "bool" and neck.value in (0.0, 1.0)
 

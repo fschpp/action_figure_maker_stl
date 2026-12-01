@@ -73,6 +73,8 @@ def joint_type_id(joint, p) -> str:
 
 def joint_overrides(joint, p) -> dict:
     out: dict = {}
+    if joint_type_id(joint, p) == "double_hinge":
+        return out                      # sus medidas (eslabón, flexión total) no son campos de la bisagra: las lee `double_hinge.spec_of`
     e = profile_entry(p, joint_slot(joint))
     if e and e["type"] == joint_type_id(joint, p):
         out.update(e.get("params") or {})
@@ -122,6 +124,10 @@ def class_pin(clase: str, params):
     if e and e["type"] == "ball":
         from .ball import equivalent_pin
         return equivalent_pin(class_ball(clase, params), float(params.clearance))
+    if e and e["type"] == "tcrotch":
+        from .ball import equivalent_pin
+        from .tcrotch import as_ball
+        return equivalent_pin(as_ball(class_tcrotch(clase, params)), float(params.clearance))
     return base
 
 
@@ -142,11 +148,22 @@ def class_ball(clase: str, params):
     return BallSpec()
 
 
+def class_tcrotch(clase: str, params):
+    """Medidas del T-crotch de la clase: las de siempre (`TCrotchSpec()`) con encima las del perfil si el tipo del lugar es `tcrotch`."""
+    from .tcrotch import TCrotchSpec
+    e = profile_entry(params, clase) if clase in SWAPPABLE_CLASSES else None
+    if e and e["type"] == "tcrotch" and e.get("params"):
+        return replace_params(TCrotchSpec(), e["params"], clase)
+    return TCrotchSpec()
+
+
 def _class_jp(clase: str, params, type_id: str):
     if type_id == "detent":
         return class_detent(clase, params)
     if type_id == "ball":
         return class_ball(clase, params)
+    if type_id == "tcrotch":
+        return class_tcrotch(clase, params)
     return class_pin(clase, params)
 
 

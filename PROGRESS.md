@@ -88,6 +88,15 @@
 - [x] Done: `posed_pieces` con cadena bajo rótula
 - [ ] Todo (cliente): repetir en Güemes real con rótula + codo y ver qué avisa la validación
 
+## Current Focus — Plugins de articulación, Fase 6: tcrotch, double_hinge, JointStack, disc_pin (2026-12-01, sobre main d76d89c)
+**Decisiones del cliente:** P2 = el doble pin es para más rango (150° con dos bisagras en serie); P3 = pieza suelta aceptada pero apagada por defecto (`Params.allow_loose_pieces`).
+- `EllipticConeMotion` (base.py, subclase de `ConeMotion`): elipse de inclinaciones; el azimut es la dirección hacia donde se inclina el cuello.
+- `tcrotch`: rótula asimétrica en cadera/pierna; despachado en `pipeline.build`, `resolve` y `guide`. Defaults bola Ø8, cuello Ø2,5, 30°/12° (margen de labio 0,57 mm); con 45° el labio no retiene.
+- `double_hinge`: `expand()` a dos `hinge` en cadena (`<n>_a`, `eslabon_<n>`, `<n>_b`); `pipeline.build` lo expande y `joint_specs`/validación ven las dos.
+- `disc_pin`: vástago con ranura + canal + pasador suelto (`extras`); `slots` vacío, no se ofrece todavía. `JointStack(outer, inner)`: solo por API.
+- Tests: `tests/test_joint_phase6.py`; ajustados los que listaban tipos por lugar. Golden muneco idéntica.
+- **Pendiente:** que `pipeline.build` arme pilas y ubique las piezas sueltas en la cama; probetas de tcrotch y disc_pin; confirmar para qué es el pasador amarillo del render.
+
 ## Current Focus — Plugins de articulación, Fase 5: panel «Tipo de articulación por lugar» en Parámetros (2026-11-29, sobre main 9c5ad01)
 **Hecho.** Sección plegable nueva en la pestaña «Parámetros»: una fila por lugar (hombro, cadera, codo, rodilla, bíceps, muslo, canilla, tobillo) con una lista «El de siempre» + los tipos que el registro ofrece para ese lugar, y debajo los campos del tipo elegido (cuadro numérico o interruptor, botón ↺ cuando difiere del valor del tipo) más una línea-resumen. `gui/joint_profile.py` (sin GTK): `slot_rows`, `choose_type`, `set_field`, `reset_field`, `summary` y las etiquetas es/en/pt; todo pasa por `Controller.set_joint_type/set_joint_param/reset_joint_param`, así que escribe `Params.joints` (que ya viaja a `linea.json`, `recipe_key`, paquetes y perfiles de línea). `gui/joint_profile_panel.py` (GTK): las listas se arman una vez y los campos se rearman solo cuando cambia el tipo del lugar (así no se destruye la lista que está emitiendo la señal); `MainWindow._refresh` lo pone al día. Claves nuevas en `parametros.*` (es/en/pt); un campo de un tipo de terceros sin traducción sale con su nombre. Tutorial (§7.2b).
 **Verificado.** `tests/test_gui_joint_profile.py` (9: orden de lugares, tipos por lugar, elegir/limpiar tipo, editar y restaurar campo, interruptores de la bisagra, firma de rearmado, idiomas, ida y vuelta por el perfil de línea, y que los archivos GTK compilan y están conectados); con `test_i18n`, `test_joint_fields`, `test_gui_params` y `test_gui_param_meta`: 53 pasan. Ningún STL cambia.

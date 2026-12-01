@@ -129,6 +129,9 @@ class Params:
     # Perfil de línea (plan de plugins §3.6): un tipo de articulación por lugar, `{lugar: {"type": id, "params": {…}}}` con lugar en
     # hombro | cadera | rodilla | codo. Vacío = el comportamiento de siempre (hongo, o clic según `shoulder_detent`/`hip_detent`).
     joints: dict = field(default_factory=dict)
+    # Piezas sueltas (plan de plugins §4.5, P3 decidida): un tipo de articulación que necesita una pieza que se arma a mano después de imprimir
+    # (`disc_pin`) deja de ser print-in-place. Apagado por defecto: el motor rechaza esos tipos si no se enciende.
+    allow_loose_pieces: bool = False
 
     def with_hip_reference(self) -> "Params":
         """Copia con el pasador de cadera de la figura de referencia (cabeza/vástago ≈ 1,9, mm absolutos)."""
@@ -147,6 +150,8 @@ class Params:
             d.pop("foot_pin", None)
         if not d.get("joints"):          # solo si hay perfil: las líneas anteriores (y su `recipe_key`) no cambian
             d.pop("joints", None)
+        if not d.get("allow_loose_pieces"):          # solo si se enciende: las líneas anteriores (y su `recipe_key`) no cambian
+            d.pop("allow_loose_pieces", None)
         return d
 
     @classmethod

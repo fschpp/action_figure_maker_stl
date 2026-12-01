@@ -37,7 +37,8 @@ def cuts(doll):
 def test_each_limb_cut_lists_the_types_of_its_slot_with_the_depth_measured(cuts):
     for lugar in ("brazo", "pierna"):
         m = cuts[lugar]
-        assert {o.type_id for o in m.tipos} == {"mushroom", "detent", "ball"}   # los de ese lugar, y no swivel ni bisagra
+        want = {"mushroom", "detent", "ball"} | ({"tcrotch"} if lugar == "pierna" else set())      # los de ese lugar (el T-crotch solo en la cadera), y no swivel ni bisagra
+        assert {o.type_id for o in m.tipos} == want
         assert m.profundidad_mm is not None and all(o.margen_profundidad_mm is not None for o in m.tipos)
     assert cuts["cabeza"].tipos == []                                          # el cuello es hongo fijo: no hay nada que elegir
 

@@ -151,6 +151,74 @@ class ConeMotion:
         return 0.0 <= float(tilt_deg) <= float(self.half_angle) + 1e-9
 
 
+@dataclass(frozen=True)
+class EllipticConeMotion(ConeMotion):
+    """Rótula de cono asimétrico (T-crotch, plan de plugins §2.2 y §4.4, Fase 6): se inclina hasta `half_angle` grados hacia `swing_dir`
+    (el balanceo: adelante y atrás) y solo hasta `spread_angle` hacia el costado (la abertura). El borde es una elipse en ángulos:
+    en el azimut `az` (0° = `swing_dir`) el máximo es `1 / sqrt((cos az / half_angle)² + (sin az / spread_angle)²)`. No es de un solo eje:
+    `revolute()` devuelve `None` (heredado). `half_angle` es el límite del balanceo; `spread_angle` el lateral."""
+    spread_angle: float = 10.0
+    swing_dir: tuple = (0.0, 1.0, 0.0)       # dirección del balanceo; se proyecta sobre el plano perpendicular al eje
+
+    def __post_init__(self):
+        ConeMotion.__post_init__(self)
+        if not 0.0 < float(self.spread_angle) <= 90.0:
+            raise ValueError(f"EllipticConeMotion: spread_angle {self.spread_angle}° fuera de (0, 90]°")
+        if not 0.0 < float(self.half_angle):
+            raise ValueError("EllipticConeMotion: half_angle tiene que ser positivo")
+
+    def _basis(self) -> tuple[np.ndarray, np.ndarray]:
+        ax = np.asarray(self.axis, float)
+        ax = ax / np.linalg.norm(ax)
+        u = np.asarray(self.swing_dir, float)
+        u = u - (u @ ax) * ax
+        if np.linalg.norm(u) < 1e-6:
+            return _perpendicular_basis(ax)          # el balanceo es paralelo al eje: sin dirección propia, una base cualquiera
+        u = u / np.linalg.norm(u)
+        return u, np.cross(ax, u)
+
+    def tilt_limit(self, azimuth_deg: float) -> float:
+        """Inclinación máxima (grados) hacia un azimut (0° = `swing_dir`)."""
+        a = np.radians(azimuth_deg)
+        return float(1.0 / np.hypot(np.cos(a) / float(self.half_angle), np.sin(a) / float(self.spread_angle)))
+
+    def pose(self, tilt_deg: float, azimuth_deg: float = 0.0, twist_deg: float = 0.0) -> np.ndarray:
+        c = np.asarray(self.center, float)
+        u, v = self._basis()
+        a = np.radians(azimuth_deg)
+        ax = np.asarray(self.axis, float)
+        ax = ax / np.linalg.norm(ax)
+        # el azimut es la dirección HACIA DONDE se inclina el cuello (0° = `swing_dir`): se gira alrededor de `eje × dirección`
+        swing = rotation_matrix(c, np.cross(ax, np.cos(a) * u + np.sin(a) * v), tilt_deg)
+        return swing @ rotation_matrix(c, self.axis, twist_deg)
+
+    def _n_az(self, step: float) -> int:
+        big = max(float(self.half_angle), float(self.spread_angle))
+        return max(8, int(np.ceil(360.0 * np.sin(np.radians(big)) / step)))
+
+    def poses(self, step_deg: float = 5.0) -> Iterable[np.ndarray]:
+        step = max(float(step_deg), 1e-6)
+        twists = _closed_range(tuple(self.twist), step)
+        yield from (self.pose(0.0, 0.0, tw) for tw in twists)
+        n_az = self._n_az(step)
+        for k in range(n_az):
+            az = 360.0 * k / n_az
+            for tilt in (t for t in _closed_range((0.0, self.tilt_limit(az)), step) if t > 1e-9):
+                for tw in twists:
+                    yield self.pose(tilt, az, tw)
+
+    def rim_poses(self, n_az: int = 24, fractions: tuple = (0.5, 1.0)) -> list[np.ndarray]:
+        """Poses del borde del recorrido (y de anillos interiores `fractions` del límite) más el reposo: bastan para barrer el cuello."""
+        out = [self.pose(0.0)]
+        for k in range(int(n_az)):
+            az = 360.0 * k / n_az
+            out += [self.pose(f * self.tilt_limit(az), az) for f in fractions]
+        return out
+
+    def contains(self, tilt_deg: float, azimuth_deg: float = 0.0) -> bool:
+        return 0.0 <= float(tilt_deg) <= self.tilt_limit(azimuth_deg) + 1e-9
+
+
 def as_revolute(motion) -> "RevoluteMotion | None":
     """Vista de un solo eje de un movimiento, o `None` si no la tiene. Acepta un `Motion` y también la tupla `(limb, centro, eje, (a0, a1))`
     de siempre (proyectos y pruebas que la arman a mano)."""
