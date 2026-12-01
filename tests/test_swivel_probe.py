@@ -28,11 +28,11 @@ def _members(cell, p=None):
 
 
 def test_default_grid_is_clearance_by_shaft(cells):
-    assert len(cells) == 12 and cells[0].label == "0.3/2.8" and cells[-1].label == "0.6/3.2"
+    assert len(cells) == 15 and cells[0].label == "0.1/2.8" and cells[-1].label == "0.3/3.2"
     assert {c.clearance for c in cells} == set(P.DEFAULT_CLEARANCES)
     assert {c.pin.shaft_d for c in cells} == {2.8, 3.0, 3.2}
     txt = P.swivel_labels_text(cells).splitlines()
-    assert txt[0] == "#1: holgura 0.3 mm, vástago Ø2.8 mm" and len(txt) == 12
+    assert txt[0] == "#1: holgura 0.1 mm, vástago Ø2.8 mm" and len(txt) == 15
 
 
 @pytest.mark.parametrize("i", [0, 5, 11])
@@ -62,9 +62,9 @@ def test_probe_files_giro_has_stl_3mf_table_and_manifest():
     files, text = P.probe_files("giro")
     assert set(files) == {"probetas.stl", "probetas.3mf", "probetas.txt", "probetas.json"} and text.startswith("#1:")
     man = json.loads(files["probetas.json"])
-    assert man["tipo"] == "giro" and len(man["celdas"]) == 12 and man["celdas"][0] == {"n": 1, "holgura": 0.3, "vastago": 2.8}
+    assert man["tipo"] == "giro" and len(man["celdas"]) == 15 and man["celdas"][0] == {"n": 1, "holgura": 0.1, "vastago": 2.8}
     names = zipfile.ZipFile(io.BytesIO(files["probetas.3mf"])).read("3D/3dmodel.model").decode()
-    assert names.count("<object ") == 12
+    assert names.count("<object ") == 15
     assert S.to_trimesh(S.union(*[P._swivel_cell(c, Params()) for c in P.swivel_probe_cells(Params())[:1]])).is_watertight
 
 

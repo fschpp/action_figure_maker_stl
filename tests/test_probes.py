@@ -6,8 +6,8 @@ from afm.params import Params
 
 def test_probe_cells_grid():
     cells = probes.probe_cells(Params())
-    assert len(cells) == 12
-    assert len({c.label for c in cells}) == 12
+    assert len(cells) == 15
+    assert len({c.label for c in cells}) == 15
 
 
 def test_probe_builds_manifold():
@@ -31,9 +31,9 @@ def _one_hinge(**kw):
 
 def test_hinge_cells_grid():
     cells = probes.hinge_probe_cells(Params())
-    assert len(cells) == 9 and len({c.label for c in cells}) == 9
+    assert len(cells) == 12 and len({c.label for c in cells}) == 12
     cells = probes.hinge_probe_cells(Params(), axial_clearances=(0.25, 0.45))
-    assert len(cells) == 18
+    assert len(cells) == 24
     assert "radial" in probes.hinge_labels_text(cells)
 
 

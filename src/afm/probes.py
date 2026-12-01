@@ -15,7 +15,9 @@ from .params import Params, PinSpec
 from .pins import mushroom_pin
 from .props import GripSpec
 
-DEFAULT_CLEARANCES = (0.3, 0.4, 0.5, 0.6)
+# Holguras radiales a probar. Con 0,3 mm la celda más ajustada ya salía suelta en la A1 (boquilla 0,4), así que el barrido
+# arranca más abajo; si aun la primera baila, `afm probe --clearances 0.05,0.1,...` baja más.
+DEFAULT_CLEARANCES = (0.1, 0.15, 0.2, 0.25, 0.3)
 DEFAULT_SHAFT_DELTAS = (-0.2, 0.0, 0.2)
 
 # --------------------------------------------------------------------------------------------------
@@ -143,7 +145,7 @@ def probe_cells(p: Params, base: PinSpec | None = None,
     for c in clearances:
         for dd in shaft_deltas:
             pin = replace(base, shaft_d=round(base.shaft_d + dd, 3))
-            cells.append(ProbeCell(f"{c:.1f}/{pin.shaft_d:.1f}", c, pin))
+            cells.append(ProbeCell(f"{c:g}/{pin.shaft_d:.1f}", c, pin))
     return cells
 
 
@@ -201,7 +203,7 @@ def build_probe_cells(p: Params, cells: list[ProbeCell], columns: int = 3, pitch
 
 
 def cell_text(i: int, c: ProbeCell) -> str:
-    return f"#{i + 1}: holgura {c.clearance:.1f} mm, vástago Ø{c.pin.shaft_d:.1f} mm"
+    return f"#{i + 1}: holgura {c.clearance:g} mm, vástago Ø{c.pin.shaft_d:.1f} mm"
 
 
 def labels_text(cells: list[ProbeCell]) -> str:
@@ -212,7 +214,7 @@ def labels_text(cells: list[ProbeCell]) -> str:
 # --------------------------------------------------------------------------------------------------
 # Probeta de bisagra (rodilla / codo): plan de articulaciones §4, Fase 6.
 # --------------------------------------------------------------------------------------------------
-DEFAULT_HINGE_CLEARANCES = (0.3, 0.4, 0.5)
+DEFAULT_HINGE_CLEARANCES = (0.15, 0.2, 0.25, 0.3)
 DEFAULT_HINGE_PIN_DELTAS = (-0.2, 0.0, 0.2)
 HINGE_PROBE_RANGE = (0.0, 90.0)     # barrido tallado en la ranura de cada celda (grados, alrededor de +X)
 HINGE_PROBE_STEP = 15.0
@@ -343,7 +345,7 @@ def swivel_probe_cells(p: Params, base: PinSpec | None = None, clearances=DEFAUL
     for c in clearances:
         for dd in shaft_deltas:
             pin = replace(base, shaft_d=round(base.shaft_d + dd, 3))
-            cells.append(SwivelProbeCell(f"{c:.1f}/{pin.shaft_d:.1f}", float(c), pin))
+            cells.append(SwivelProbeCell(f"{c:g}/{pin.shaft_d:.1f}", float(c), pin))
     return cells
 
 
@@ -391,7 +393,7 @@ def build_swivel_probe(p: Params | None = None, cells: list[SwivelProbeCell] | N
 
 
 def swivel_cell_text(i: int, c: SwivelProbeCell) -> str:
-    return f"#{i + 1}: holgura {c.clearance:.1f} mm, vástago Ø{c.pin.shaft_d:.1f} mm"
+    return f"#{i + 1}: holgura {c.clearance:g} mm, vástago Ø{c.pin.shaft_d:.1f} mm"
 
 
 def swivel_labels_text(cells: list[SwivelProbeCell]) -> str:
@@ -430,7 +432,7 @@ def ball_probe_cells(p: Params, base=None, clearances=BALL_CLEARANCES, diameter_
                 continue
             m = lip_margin(spec, float(c))
             if m > 0:
-                cells.append(BallProbeCell(f"{c:.1f}/{spec.ball_d:.1f}", float(c), spec, round(float(m), 3)))
+                cells.append(BallProbeCell(f"{c:g}/{spec.ball_d:.1f}", float(c), spec, round(float(m), 3)))
     return cells
 
 
@@ -476,7 +478,7 @@ def build_ball_probe(p: Params | None = None, cells: list[BallProbeCell] | None 
 
 
 def ball_cell_text(i: int, c: BallProbeCell) -> str:
-    return f"#{i + 1}: holgura {c.clearance:.1f} mm, bola Ø{c.spec.ball_d:.1f} mm (labio {c.lip_margin:.2f} mm)"
+    return f"#{i + 1}: holgura {c.clearance:g} mm, bola Ø{c.spec.ball_d:.1f} mm (labio {c.lip_margin:.2f} mm)"
 
 
 def ball_labels_text(cells: list[BallProbeCell]) -> str:
