@@ -148,7 +148,8 @@ def build(win) -> None:
     sec.append(win.lbl_jprev)
 
     sec = _collapsible(box, tr("parametros.probetas_de_articulacion"), expanded=False)
-    win.dd_probe = Gtk.DropDown.new_from_strings([tr("common.pasador_de_cadera"), tr("common.pasador_de_hombro"), tr("parametros.bisagra_de_rodilla_codo"), tr("parametros.agarre_mano_mango")])
+    win.dd_probe = Gtk.DropDown.new_from_strings([tr("common.pasador_de_cadera"), tr("common.pasador_de_hombro"), tr("parametros.bisagra_de_rodilla_codo"), tr("parametros.agarre_mano_mango"),
+                                                  tr("parametros.giro_biceps_muslo_canilla"), tr("parametros.rotula_hombro_cadera")])
     sec.append(win.dd_probe)
     win.ent_probe_clear = Gtk.Entry(hexpand=True, tooltip_text=tr("parametros.probetas_holguras_ayuda"))
     row = Gtk.Box(spacing=6)

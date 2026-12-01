@@ -1544,6 +1544,8 @@ class Controller:
                                                  vastago=self.grip_spec.shaft_d, ranura=self.grip_spec.slit_w, largo_lengueta=self.grip_spec.finger_len)
             elif which == "hinge":
                 files, text = probes.probe_files("bisagra", params=p, **kw)
+            elif which in ("swivel", "ball"):          # giro (bíceps, muslo, canilla) y rótula (hombro, cadera)
+                files, text = probes.probe_files("giro" if which == "swivel" else "rotula", params=p, **kw)
             else:
                 files, text = probes.probe_files("hongo", params=p, pasador="cadera" if which == "hip" else "hombro", **kw)
             os.makedirs(outdir, exist_ok=True)
@@ -1566,7 +1568,8 @@ class Controller:
         self.probe_manifest = info["datos"]                  # para «usar esta celda» sin releer el archivo
         self.probe_table = info["texto"]
         kind = {"hip": "cadera", "shoulder": "hombro", "hinge": tr("controller.bisagra_de_rodilla_codo"),
-                "grip": tr("controller.agarre_mano_mango")}.get(which, which)
+                "grip": tr("controller.agarre_mano_mango"), "swivel": tr("controller.giro_biceps_muslo_canilla"),
+                "ball": tr("controller.rotula_hombro_cadera")}.get(which, which)
         self._changed(tr("controller.probetas_celdas_articulaciones_pasador_de", celdas=info['celdas'], kind=kind, outdir=outdir),
                       scene=False)
         return info

@@ -1,3 +1,13 @@
+## Current Focus — GUI: probetas de giro y de rótula en «Probetas de articulación» (2026-12-01, sobre main ad438b8)
+**Hecho.** El selector de la sección ofrece ahora «Giro (bíceps, muslo, canilla)» y «Rótula (hombro / cadera)» además de cadera, hombro, bisagra y agarre. Usan los mismos campos de holgura y de variación del Ø (en la rótula, la variación es del Ø de la bola); los valores de fondo cambian con el tipo (`DEFAULT_CLEARANCES`/`DEFAULT_SHAFT_DELTAS` para el giro, `BALL_CLEARANCES`/`BALL_DIAMETER_DELTAS` para la rótula). «Usar esta celda» ya funcionaba con estos manifiestos (guarda `clearance`). `Controller.begin_export_probes(which="swivel"|"ball")` llama a `probe_files("giro"|"rotula")`. Textos en es/en/pt.
+**Verificado.** `test_probes` (con una prueba nueva del controlador para giro y rótula, 1 celda cada una), `test_i18n` y `test_probe_propagate` pasan. Sigue sin correrse la ventana real (sin GTK4 en este entorno).
+**No hecho.** Probetas de clic y de montura en la GUI: el clic escribe varias placas (`probetas_clic_b…_gap….stl`, no `probetas.stl`) y pide boquilla y espesores; la montura no guarda nada en el perfil y pide hoja y pared. Hace falta decidir cómo se ven esos campos.
+
+### Todo List
+- [x] Done: probetas de giro y de rótula en la GUI
+- [ ] Todo (cliente): abrir la ventana y generar una tirada de giro y otra de rótula
+- [ ] Todo: probetas de clic y de montura en la GUI (campos propios)
+
 ## Current Focus — GUI: variación del Ø y holgura axial en las probetas (2026-12-01, sobre main 6fa1636)
 **Hecho.** Dos campos más en «Probetas de articulación»: «Variación del Ø (mm)» (hongo: vástago; bisagra: bulón; admite negativos y 0, entre −1 y 1) y «Holgura axial (mm)» (solo bisagra, se desactiva en los demás; de fondo, la del proyecto). Los dos se desactivan en «Agarre». Parsers `probes.parse_deltas` y `parse_clearances` (comparten `_parse_mm_list`); `Controller.begin_export_probes(..., axial_clearances=)` los pasa a `probe_files("bisagra", axiales=)`. Textos `parametros.probetas_deltas*` y `probetas_axial*` en es/en/pt.
 **Verificado.** `test_probes` y `test_i18n` pasan (incluido un test del controlador con holgura axial); `py_compile` de la ventana. Sigue sin correrse la ventana real (sin GTK4 en este entorno).

@@ -195,3 +195,14 @@ def test_controller_passes_axial_clearances_to_the_hinge_probe(tmp_path):
     info = c.begin_export_probes(str(tmp_path), which="hinge", clearances=[0.2], shaft_deltas=[0.0], axial_clearances=[0.25, 0.35])()
     c.busy = False
     assert [(x["holgura"], x["holgura_axial"]) for x in info["datos"]["celdas"]] == [(0.2, 0.25), (0.2, 0.35)]
+
+
+@pytest.mark.parametrize("which,tipo,extra", [("swivel", "giro", "vastago"), ("ball", "rotula", "bola")])
+def test_controller_generates_swivel_and_ball_probes(tmp_path, which, tipo, extra):
+    from afm.gui.controller import Controller
+    c = Controller()
+    info = c.begin_export_probes(str(tmp_path), which=which, clearances=[0.2], shaft_deltas=[0.0])()
+    c.busy = False
+    assert info["datos"]["tipo"] == tipo and len(info["datos"]["celdas"]) == 1
+    assert info["datos"]["celdas"][0]["holgura"] == 0.2 and extra in info["datos"]["celdas"][0]
+    assert (tmp_path / "probetas.stl").exists() and (tmp_path / "probetas.3mf").exists()
