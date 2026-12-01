@@ -1843,6 +1843,8 @@
   "angulo_del_plano_visto_de_costado": "Ângulo do plano visto de lado (+ = sobe para +Y). 0 = plano reto: o eixo não se move e mantém a altura; o que se desloca é o plano.",
   "probetas_ayuda": "1) Gere os corpos de prova. 2) Imprima-os: cada peça tem seu número em relevo (o mesmo da tabela) e probetas.3mf traz um objeto com nome por célula para a lista de objetos do fatiador. 3) Teste: a peça com a alça deve girar sem travar e sem folga. 4) Escolha abaixo o número do melhor e “Usar esta célula”; depois salve o perfil.",
   "probetas_resultado": "Resultado do teste: qual número ficou melhor?",
+  "probetas_holguras": "Folgas a testar (mm):",
+  "probetas_holguras_ayuda": "Folgas radiais a testar, em mm, separadas por espaços (0,1 0,15 0,2). Vazio = as de fábrica (em cinza). Não vale para «Garra».",
   "usar_esta_celda": "Usar esta célula",
   "cargar_tirada_anterior": "Carregar uma série anterior (probetas.json)…",
   "sin_tirada_de_probetas": "(sem série: gere ou carregue uma)",

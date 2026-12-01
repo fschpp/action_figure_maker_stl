@@ -2333,9 +2333,25 @@ class MainWindow(Gtk.ApplicationWindow):
             self.dd_profile.set_model(Gtk.StringList.new(names))
             self.dd_profile.set_selected(names.index(name) if name in names else 0)
 
-    def _on_probes(self) -> None:
-        dlg = Gtk.FileDialog(title=tr("window.carpeta_donde_guardar_las_probetas"))
+    def _probe_clear_entry_refresh(self) -> None:
+        """El campo de holguras muestra de fondo las de fábrica de la tirada elegida; no vale para las manos de agarre."""
+        from .. import probes
+
         which = ("hip", "shoulder", "hinge", "grip")[self.dd_probe.get_selected()]
+        defaults = probes.DEFAULT_HINGE_CLEARANCES if which == "hinge" else probes.DEFAULT_CLEARANCES
+        self.ent_probe_clear.set_placeholder_text(" ".join(f"{c:g}" for c in defaults))
+        self.ent_probe_clear.set_sensitive(which != "grip")
+
+    def _on_probes(self) -> None:
+        from .. import probes
+
+        which = ("hip", "shoulder", "hinge", "grip")[self.dd_probe.get_selected()]
+        try:
+            clearances = probes.parse_clearances(self.ent_probe_clear.get_text()) if which != "grip" else None
+        except ValueError as exc:
+            self._error(exc)
+            return
+        dlg = Gtk.FileDialog(title=tr("window.carpeta_donde_guardar_las_probetas"))
 
         def finished(d, res):
             try:
@@ -2343,7 +2359,7 @@ class MainWindow(Gtk.ApplicationWindow):
             except GLib.Error:
                 return
             outdir = f.get_path()
-            job = self.ctrl.begin_export_probes(outdir, which=which)
+            job = self.ctrl.begin_export_probes(outdir, which=which, clearances=clearances)
             if job is None:
                 return
 

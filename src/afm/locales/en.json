@@ -1843,6 +1843,8 @@
   "angulo_del_plano_visto_de_costado": "Angle of the plane seen from the side (+ = rises toward +Y). 0 = straight plane: the axis does not move and keeps its height; what shifts is the plane.",
   "probetas_ayuda": "1) Generate the coupons. 2) Print them: each piece has its number embossed (the same as in the table) and probetas.3mf holds one named object per cell for the slicer’s object list. 3) Try them: the piece with the handle must turn without sticking and without wobbling. 4) Pick the best number below and “Use this cell”; then save the profile.",
   "probetas_resultado": "Test result: which number was best?",
+  "probetas_holguras": "Clearances to test (mm):",
+  "probetas_holguras_ayuda": "Radial clearances to test, in mm, separated by spaces (0.1 0.15 0.2). Empty = factory values (shown greyed). Does not apply to “Grip”.",
   "usar_esta_celda": "Use this cell",
   "cargar_tirada_anterior": "Load a previous batch (probetas.json)…",
   "sin_tirada_de_probetas": "(no batch: generate or load one)",

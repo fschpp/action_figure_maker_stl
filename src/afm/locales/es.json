@@ -1843,6 +1843,8 @@
   "angulo_del_plano_visto_de_costado": "Ángulo del plano visto de costado (+ = sube hacia +Y). 0 = plano recto: el eje no se mueve y conserva su altura; lo que se corre es el plano.",
   "probetas_ayuda": "1) Generá las probetas. 2) Imprimilas: cada pieza lleva su número en relieve (el mismo de la tabla) y probetas.3mf trae un objeto con nombre por celda para la lista de objetos del laminador. 3) Probalas: la pieza con mango tiene que girar sin trabarse y sin bailar. 4) Elegí abajo el número de la mejor y «Usar esta celda»; después guardá el perfil.",
   "probetas_resultado": "Resultado de la prueba: ¿qué número quedó mejor?",
+  "probetas_holguras": "Holguras a probar (mm):",
+  "probetas_holguras_ayuda": "Holguras radiales a probar, en mm, separadas por espacios (0,1 0,15 0,2). Vacío = las de fábrica (las que se ven de fondo). No vale para «Agarre».",
   "usar_esta_celda": "Usar esta celda",
   "cargar_tirada_anterior": "Cargar una tirada anterior (probetas.json)…",
   "sin_tirada_de_probetas": "(sin tirada: generá o cargá una)",

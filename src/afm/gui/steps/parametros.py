@@ -150,6 +150,13 @@ def build(win) -> None:
     sec = _collapsible(box, tr("parametros.probetas_de_articulacion"), expanded=False)
     win.dd_probe = Gtk.DropDown.new_from_strings([tr("common.pasador_de_cadera"), tr("common.pasador_de_hombro"), tr("parametros.bisagra_de_rodilla_codo"), tr("parametros.agarre_mano_mango")])
     sec.append(win.dd_probe)
+    win.ent_probe_clear = Gtk.Entry(hexpand=True, tooltip_text=tr("parametros.probetas_holguras_ayuda"))
+    row = Gtk.Box(spacing=6)
+    row.append(Gtk.Label(label=tr("parametros.probetas_holguras"), xalign=0))
+    row.append(win.ent_probe_clear)
+    sec.append(row)
+    win.dd_probe.connect("notify::selected", lambda *_: win._probe_clear_entry_refresh())
+    win._probe_clear_entry_refresh()
     _help(sec, tr("parametros.probetas_ayuda"))
     sec.append(win._button(tr("parametros.generar_probetas_de_articulacion"), lambda *_: win._on_probes()))
     # tabla número -> valores y paso de retroalimentación: elegir el número ganador y pasarlo a los parámetros

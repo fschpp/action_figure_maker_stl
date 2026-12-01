@@ -166,3 +166,15 @@ def test_probe_files_use_given_params():
     p.shoulder_pin = type(p.shoulder_pin)(shaft_d=3.0, shaft_len=2.5, head_d=5.0, head_h=1.5)
     files, _ = probes.probe_files("hongo", clearances=[0.4], deltas=[0.0], params=p)
     assert json.loads(files["probetas.json"])["celdas"][0]["vastago"] == 3.0
+
+
+def test_parse_clearances_from_the_window_field():
+    pc = probes.parse_clearances
+    assert pc("") is None and pc("   ") is None and pc(None) is None
+    assert pc("0,1 0,15 0,2") == [0.1, 0.15, 0.2]            # coma decimal, separado por espacios
+    assert pc("0.2; 0.1; 0.15") == [0.1, 0.15, 0.2]           # «;» separa; sale ordenada
+    assert pc("0.1,0.15,0.2") == [0.1, 0.15, 0.2]             # estilo CLI
+    assert pc("0.1 0.1") == [0.1]                             # sin repetidas
+    for bad in ("abc", "0 0.1", "-0.2", "3"):
+        with pytest.raises(ValueError):
+            pc(bad)

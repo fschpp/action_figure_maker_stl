@@ -20,6 +20,29 @@ from .props import GripSpec
 DEFAULT_CLEARANCES = (0.1, 0.15, 0.2, 0.25, 0.3)
 DEFAULT_SHAFT_DELTAS = (-0.2, 0.0, 0.2)
 
+
+def parse_clearances(text: str | None) -> list[float] | None:
+    """Holguras escritas a mano en la ventana («0,1 0,15 0,2», «0.1; 0.15», «0.1,0.15»): vacío → None (usa las de fábrica).
+    Se separan por espacios o «;»; la coma dentro de un número es decimal (se escribe «0,15»), salvo que así no sea un
+    número («0.1,0.15»), y entonces separa. Cada valor tiene que estar entre 0 y 2 mm, sin repetirse; sale ordenada."""
+    if not text or not text.strip():
+        return None
+    out: list[float] = []
+    for tok in text.replace(";", " ").split():
+        try:
+            vals = [float(tok.replace(",", "."))]
+        except ValueError:
+            try:
+                vals = [float(t) for t in tok.split(",") if t]
+            except ValueError:
+                raise ValueError(f"no entiendo la holgura «{tok}»: escribí números en mm separados por espacios (p. ej. 0,1 0,15 0,2)") from None
+        out += vals
+    if not out:
+        return None
+    if any(not 0.0 < v <= 2.0 for v in out):
+        raise ValueError("las holguras tienen que estar entre 0 (sin incluir) y 2 mm")
+    return sorted({round(v, 3) for v in out})
+
 # --------------------------------------------------------------------------------------------------
 # Rótulos y mangos comunes a todas las probetas.
 #   · Cada celda lleva su NÚMERO en relieve sobre una plaqueta pegada al bloque (se lee desde arriba, con +X a la

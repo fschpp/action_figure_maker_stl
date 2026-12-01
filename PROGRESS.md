@@ -1,3 +1,13 @@
+## Current Focus — GUI: campo de holguras en «Probetas de articulación» (2026-12-01, sobre main 38499ca)
+**Hecho.** En Parámetros → «Probetas de articulación» hay un campo «Holguras a probar (mm)» (de fondo, las de fábrica del tipo elegido; vacío = esas). Acepta «0,1 0,15 0,2», «0.1; 0.15» o «0.1,0.15»; entre 0 y 2 mm, sin repetidas, ordenadas. Vale para cadera, hombro y bisagra; se desactiva en «Agarre». Un valor inválido muestra el diálogo de error y no genera nada. El parser es `probes.parse_clearances` (puro, probado); la ventana lo pasa a `begin_export_probes(clearances=...)`, que ya existía. Textos `parametros.probetas_holguras*` en es/en/pt.
+**Verificado.** `test_probes` y `test_i18n` pasan; `py_compile` de la ventana y del paso Parámetros. **No** corrí la ventana: en este entorno no hay GTK4 (la prueba de humo con xvfb queda para el cliente).
+**No hecho.** Campo equivalente para `--deltas` (variación del Ø de vástago/bulón) y para holgura axial de la bisagra.
+
+### Todo List
+- [x] Done: campo de holguras de las probetas en la GUI
+- [ ] Todo (cliente): abrir la ventana y generar una tirada con holguras propias
+- [ ] Todo: campos de deltas de Ø y holgura axial de la bisagra
+
 ## Current Focus — Probetas con holguras más ajustadas (2026-12-01, sobre main 3f9568c)
 **Hecho.** La celda más ajustada de las probetas (0,3 mm) seguía saliendo suelta en la impresora del cliente. Barridos por defecto más bajos: hongo y giro `DEFAULT_CLEARANCES` 0,1 / 0,15 / 0,2 / 0,25 / 0,3 (15 celdas en vez de 12); bisagra `DEFAULT_HINGE_CLEARANCES` 0,15 / 0,2 / 0,25 / 0,3 (12 celdas en vez de 9). Los rótulos de celda usan `:g` para la holgura (0,25 ya no sale como «0.2»). La rótula (`BALL_CLEARANCES`) no se tocó. `afm probe --clearances ...` sigue permitiendo cualquier valor.
 **Verificado.** 70 pruebas pasan (`test_probes`, `test_swivel_probe`, `test_ball_probe`, `test_probe_propagate`, `test_gui_probe_propagate`, `test_webapi`); cada celda por defecto del hongo sigue siendo 2 piezas sueltas. No se imprimió: con boquilla 0,4 mm una holgura de 0,1 mm puede fusionar bloque y pasador (se espera que las primeras celdas queden soldadas; es parte del barrido).
