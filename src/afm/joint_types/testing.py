@@ -129,7 +129,10 @@ def check_type(t, site: JointSite | None = None, parent: S.Manifold | None = Non
 
     # 4 retención: con la hija corrida 1 mm en cualquiera de las seis direcciones tiene que chocar con el padre tallado (la pieza
     # proximal en una bisagra). Si en alguna no choca, esa dirección es una salida: la hija se suelta al tirar de ella.
+    # Las piezas sueltas (`extras`, p. ej. el pasador cruzado) están puestas en la figura armada y cuentan como tope.
     escapes: list[str] = []
+    if target is not None and r1.extras:
+        target = S.union(target, *r1.extras.values())
     if target is not None:
         for axis, name in enumerate("XYZ"):
             for sign in (1.0, -1.0):

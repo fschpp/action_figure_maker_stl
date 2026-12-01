@@ -313,7 +313,7 @@ class JointSite:
 class JointResult:
     """Lo que el tipo devuelve al núcleo."""
     pieces: dict[str, S.Manifold]                         # {«child»: …} (o {«prox»: …, «dist»: …}); el motor los nombra
-    cutters: dict[str, list[S.Manifold]]                  # se RESTAN. Destinos: «parent» y «host»
+    cutters: dict[str, list[S.Manifold]]                  # se RESTAN. Destinos: «parent» y «host»; «access» = canal por donde se mete una pieza suelta (se resta del padre como «parent», pero el kit no lo cuenta en la pared)
     motion: Motion                                        # §3.3: `RevoluteMotion` (un eje) o `ConeMotion` (rótula)
     parent_adds: list[S.Manifold] = field(default_factory=list)   # se SUMAN al padre al final (lengüetas del clic)
     report: dict = field(default_factory=dict)            # lo que el tipo quiere dejar en el informe de armado

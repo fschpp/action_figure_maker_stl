@@ -98,7 +98,7 @@ class DiscPin:
         channel = S.cylinder_along(q, u, jp.pin_d / 2 + c, CHANNEL_REACH, 32, start=-jp.pin_len / 2 - c)
         warnings = [f"{site.slot}: pieza suelta (pasador Ø{jp.pin_d:g} × {jp.pin_len:g} mm): no es print-in-place, hay que insertarlo y trabarlo a mano"]
         motion = RevoluteMotion(limb, o, rotation_axis(face), FULL_TURN)
-        return JointResult(pieces={"child": limb}, cutters={"parent": [S.union(cavity, channel)], "host": []}, motion=motion,
+        return JointResult(pieces={"child": limb}, cutters={"parent": [cavity], "host": [], "access": [channel]}, motion=motion,
                            extras={"pasador": pin}, assembly="post_assembly", warnings=warnings,
                            report={"pin_d": float(jp.pin_d), "pin_len": float(jp.pin_len), "pin_offset_mm": round(float(e), 3),
                                    "core_d_mm": round(2 * r_g, 3), "avisos": list(warnings)})

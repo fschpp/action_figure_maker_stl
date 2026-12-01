@@ -377,7 +377,9 @@ Decisiones del cliente: **P2** el doble pin es para tener **más rango** (la fir
 - `tcrotch`: el balanceo lo limita el labio, no el tipo. Con bola Ø8 y cuello Ø2,5 el margen es 0,57 mm a 30° y se anula cerca de 45° (con Ø9, ~45°); con 90° la bola sale siempre, así que la pose sentada sigue siendo del hongo o el clic (para sentar con T-crotch haría falta una barra transversal: otro tipo). `build` rechaza con mensaje claro lo que no retiene.
 - `double_hinge`: el eslabón mínimo es `min_shoulder + end_r + 2·holgura + pared` (8 mm con la bisagra del muñeco); por debajo, error explicado.
 - `disc_pin`: **[I]** el render no permite confirmar para qué es el cilindro amarillo; se implementó la lectura más común (retención cruzada en una ranura). **[P]** cómo se traba el pasador (pegamento o tapón).
-- Quedan para una fase siguiente: probetas (`probes.py`) de `tcrotch` y `disc_pin`, y que `pipeline.build` arme una pila y las piezas sueltas.
+- Probetas hechas (`afm probe --tipo tcrotch` y `--tipo pasador_suelto`): T-crotch = holgura × Ø de bola con el cono asimétrico (misma celda que la rótula); pasador suelto = holgura × Ø del pasador, con el pasador tirado al costado de cada bloque para insertarlo a mano. «Usar esta celda» guarda solo la holgura.
+- Kit de conformidad: las piezas sueltas (`extras`) cuentan como tope en la verificación de retención, y el canal por donde se las mete va en `cutters["access"]` (no entra en la verificación de pared).
+- Queda para una fase siguiente: que `pipeline.build` arme una pila de tipos y ubique las piezas sueltas en la cama.
 
 ---
 

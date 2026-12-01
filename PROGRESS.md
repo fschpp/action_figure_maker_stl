@@ -88,6 +88,12 @@
 - [x] Done: `posed_pieces` con cadena bajo rótula
 - [ ] Todo (cliente): repetir en Güemes real con rótula + codo y ver qué avisa la validación
 
+## Current Focus — Plugins de articulación, Fase 6 (2): probetas de tcrotch y pasador suelto, y kit con piezas sueltas (2026-12-01, sobre main ff5b73e)
+- `afm probe --tipo tcrotch` (holgura × Ø de bola, cono asimétrico) y `--tipo pasador_suelto` (holgura × Ø del pasador, pasador tirado al costado); `probe_cell_changes` guarda solo la holgura.
+- Bug de tcrotch hallado por la probeta: a 30° el cuello cruzaba el plano de la cara más allá del cilindro de recorte (resto de 0,49 mm³); el largo del recorte ahora es `reach/cos θ + a·tan θ + _EXIT`.
+- El kit de `main` ganó retención (4) y pared (5): `extras` cuentan como tope y el canal del pasador va en `cutters["access"]`.
+- **Pendiente:** que `pipeline.build` arme pilas y ubique las piezas sueltas en la cama; confirmar para qué es el pasador amarillo del render.
+
 ## Current Focus — Plugins de articulación, Fase 6: tcrotch, double_hinge, JointStack, disc_pin (2026-12-01, sobre main d76d89c)
 **Decisiones del cliente:** P2 = el doble pin es para más rango (150° con dos bisagras en serie); P3 = pieza suelta aceptada pero apagada por defecto (`Params.allow_loose_pieces`).
 - `EllipticConeMotion` (base.py, subclase de `ConeMotion`): elipse de inclinaciones; el azimut es la dirección hacia donde se inclina el cuello.

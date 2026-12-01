@@ -92,7 +92,10 @@ class TCrotch(Ball):
 
         site.say(f"Zócalo de {site.slot}…")
         grown = S.dilate(limb, c, site.segments)
-        a, h = jp.neck_d / 2 + c, reach + _EXIT
+        a = jp.neck_d / 2 + c
+        th = np.radians(max(float(jp.swing), float(jp.spread)))
+        # el cuello inclinado cruza el plano de la cara más allá de `reach`: a 30° son ~0,85 mm más el borde del cilindro (a·tan θ)
+        h = reach / np.cos(th) + a * np.tan(th) + _EXIT
         probe = S.cylinder_along(center, -d, a, h, 32)                  # el cuello (con holgura) de la bola hacia afuera
         parts = [grown] + [moved(probe, T) for T in motion.rim_poses(RIM_AZIMUTHS)]
         if jp.relief_step > 0:

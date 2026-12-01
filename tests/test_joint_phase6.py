@@ -24,7 +24,7 @@ TOL = 1e-4
 
 
 def _cut(parent, res):
-    for c in res.cutters["parent"]:
+    for c in res.cutters["parent"] + res.cutters.get("access", []):           # «access»: el canal por donde se mete una pieza suelta
         parent = S.difference(parent, c)
     return parent
 
