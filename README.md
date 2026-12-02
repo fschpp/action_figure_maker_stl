@@ -1,5 +1,7 @@
 # action_figure_maker_stl
 
+**Español** · [English](README.en.md)
+
 Aplicación de escritorio (Python + GTK4) que toma un STL de una sola pieza (figura de 10 cm)
 y devuelve una figura **articulada, sentada y armada en una sola impresión** (print-in-place),
 al estilo de las Kenner de los 80: torso en una pieza, brazos y piernas atrapados en cavidades
