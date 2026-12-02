@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.fschpp.ActionFigureMaker</id>
+  <name>Action Figure Maker</name>
+  <summary>Convierte un STL en una figura articulada imprimible (print-in-place)</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <description>
+    <p>Toma el STL de una figura de una sola pieza y la corta en partes articuladas (hombros, caderas, rodillas, codos, cuello, cintura) que se imprimen ya armadas.</p>
+  </description>
+  <launchable type="desktop-id">io.github.fschpp.ActionFigureMaker.desktop</launchable>
+  <url type="homepage">https://github.com/fschpp/action_figure_maker_stl</url>
+  <url type="bugtracker">https://github.com/fschpp/action_figure_maker_stl/issues</url>
+  <provides><binary>afm-gui</binary><binary>afm</binary></provides>
+  <releases>
+    <release version="0.2.1" date="2026-12-01"/>
+  </releases>
+  <content_rating type="oars-1.1"/>
+</component>

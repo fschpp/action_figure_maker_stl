@@ -1,0 +1,36 @@
+# Flatpak de Action Figure Maker: trae Python, GTK4 y todas las dependencias adentro, el usuario no instala nada más.
+#   flatpak-builder --user --install-deps-from=flathub --force-clean --repo=repo build packaging/flatpak/io.github.fschpp.ActionFigureMaker.yml
+#   flatpak build-bundle repo afm.flatpak io.github.fschpp.ActionFigureMaker
+# Se instala el paquete + moderngl; no el extra [gui] porque PyGObject y pycairo vienen con el runtime de GNOME (el build lo comprueba y falla si faltan).
+# El módulo de Python baja las ruedas de PyPI durante la compilación (--share=network): sirve para un release de GitHub,
+# no para Flathub (que exige fuentes fijadas sin red).
+app-id: io.github.fschpp.ActionFigureMaker
+runtime: org.gnome.Platform
+runtime-version: '50'
+sdk: org.gnome.Sdk
+command: afm-gui
+
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri            # OpenGL del visor 3D (moderngl)
+  - --share=network         # catálogos en línea
+  - --filesystem=home       # STL, proyectos y carpetas de salida que el usuario elige
+
+modules:
+  - name: afm
+    buildsystem: simple
+    build-options:
+      build-args:
+        - --share=network
+    build-commands:
+      - python3 -c "import gi, cairo; gi.require_version('Gtk', '4.0')"
+      - pip3 install --prefix=/app --no-cache-dir --ignore-installed . moderngl
+      - install -Dm644 packaging/flatpak/io.github.fschpp.ActionFigureMaker.desktop /app/share/applications/io.github.fschpp.ActionFigureMaker.desktop
+      - install -Dm644 packaging/flatpak/io.github.fschpp.ActionFigureMaker.metainfo.xml /app/share/metainfo/io.github.fschpp.ActionFigureMaker.metainfo.xml
+      - install -Dm644 packaging/flatpak/io.github.fschpp.ActionFigureMaker.svg /app/share/icons/hicolor/scalable/apps/io.github.fschpp.ActionFigureMaker.svg
+    sources:
+      - type: dir
+        path: ../..
+        skip: [.git, web, node_modules, docs, tests]

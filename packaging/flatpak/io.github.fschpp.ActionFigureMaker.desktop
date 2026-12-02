@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Action Figure Maker
+Comment=Convierte un STL de una pieza en una figura articulada imprimible
+Exec=afm-gui %f
+Icon=io.github.fschpp.ActionFigureMaker
+Terminal=false
+Categories=Graphics;3DGraphics;
+MimeType=model/stl;application/sla;

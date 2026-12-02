@@ -1,3 +1,13 @@
+## Current Focus — Flatpak para release de GitHub (2026-12-01, sobre main 8b67b67, rama `flatpak-release`)
+**Hecho.** `packaging/flatpak/` (manifiesto `io.github.fschpp.ActionFigureMaker.yml` sobre GNOME 50, `.desktop`, metainfo, ícono) y `.github/workflows/flatpak-release.yml`: compila x86_64 y aarch64, empaqueta `.flatpak` y recién entonces crea el release (si falla la compilación no se publica nada). Se dispara con una etiqueta `v*` o a mano. README con la instalación.
+**Verificado.** Sintaxis YAML/XML; las 12 dependencias del motor + moderngl tienen ruedas cp313 manylinux en PyPI.
+**No hecho / no verificado.** **No se compiló el Flatpak** (acá no hay `flatpak-builder`) ni se corrió el workflow. Supuestos sin comprobar: que el runtime GNOME 50 trae PyGObject y pycairo (el build lo chequea con un `import` y falla si faltan), que las ruedas de PyPI sirven con el Python del runtime, que el visor GL funciona con `--device=dri`. Ícono provisorio. Sin release creado todavía.
+
+### Todo List
+- [x] Done: manifiesto, metadatos, workflow, README
+- [ ] Todo: mergear la rama, correr el workflow con la etiqueta (p. ej. `v0.2.1`) y revisar el primer build
+- [ ] Todo (cliente): instalar el `.flatpak` y abrir un STL
+
 ## Current Focus — GUI: probetas de giro y de rótula en «Probetas de articulación» (2026-12-01, sobre main ad438b8)
 **Hecho.** El selector de la sección ofrece ahora «Giro (bíceps, muslo, canilla)» y «Rótula (hombro / cadera)» además de cadera, hombro, bisagra y agarre. Usan los mismos campos de holgura y de variación del Ø (en la rótula, la variación es del Ø de la bola); los valores de fondo cambian con el tipo (`DEFAULT_CLEARANCES`/`DEFAULT_SHAFT_DELTAS` para el giro, `BALL_CLEARANCES`/`BALL_DIAMETER_DELTAS` para la rótula). «Usar esta celda» ya funcionaba con estos manifiestos (guarda `clearance`). `Controller.begin_export_probes(which="swivel"|"ball")` llama a `probe_files("giro"|"rotula")`. Textos en es/en/pt.
 **Verificado.** `test_probes` (con una prueba nueva del controlador para giro y rótula, 1 celda cada una), `test_i18n` y `test_probe_propagate` pasan. Sigue sin correrse la ventana real (sin GTK4 en este entorno).
