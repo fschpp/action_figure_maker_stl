@@ -1,0 +1,60 @@
+# Construye el Flatpak (x86_64 y aarch64) y lo publica como release de GitHub.
+# Se dispara al subir una etiqueta vX.Y.Z, o a mano (Actions → flatpak-release → Run workflow) indicando la etiqueta.
+# Si la compilación falla no se crea ningún release.
+name: flatpak-release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Etiqueta del release (p. ej. v0.2.1); se crea si no existe"
+        required: true
+permissions:
+  contents: write
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, runner: ubuntu-24.04 }
+          - { arch: aarch64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar flatpak y flatpak-builder
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+      - name: Compilar
+        run: |
+          flatpak-builder --user --install-deps-from=flathub --force-clean --repo=repo build \
+            packaging/flatpak/io.github.fschpp.ActionFigureMaker.yml
+      - name: Empaquetar
+        run: flatpak build-bundle repo ActionFigureMaker-${{ matrix.arch }}.flatpak io.github.fschpp.ActionFigureMaker
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flatpak-${{ matrix.arch }}
+          path: ActionFigureMaker-${{ matrix.arch }}.flatpak
+  release:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: flatpak-*, merge-multiple: true }
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          target_commitish: ${{ github.sha }}
+          name: Action Figure Maker ${{ inputs.tag || github.ref_name }}
+          files: "*.flatpak"
+          generate_release_notes: true
+          body: |
+            ## Instalar (sin dependencias)
+            ```
+            flatpak install --user ActionFigureMaker-x86_64.flatpak     # o aarch64
+            flatpak run io.github.fschpp.ActionFigureMaker
+            ```
+            Hace falta tener Flatpak y el repositorio Flathub (para el runtime de GNOME). La línea de comandos: `flatpak run --command=afm io.github.fschpp.ActionFigureMaker --help`.

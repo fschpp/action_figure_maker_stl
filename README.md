@@ -25,6 +25,17 @@ sudo apt install python3-venv python3-gi python3-gi-cairo gir1.2-gtk-4.0 libgl1 
 
 Deja el programa en el menú y `afm-gui` / `afm` en `~/.local/bin`. Resumen de una página: [`docs/manual_corto.md`](docs/manual_corto.md).
 
+## Instalación (Flatpak, sin dependencias)
+
+Desde la página de [Releases](https://github.com/fschpp/action_figure_maker_stl/releases) bajá el `.flatpak` de tu arquitectura:
+
+```bash
+flatpak install --user ActionFigureMaker-x86_64.flatpak
+flatpak run io.github.fschpp.ActionFigureMaker
+```
+
+Necesita Flatpak y Flathub (para el runtime de GNOME). La consola: `flatpak run --command=afm io.github.fschpp.ActionFigureMaker --help`.
+
 ## Instalación (desarrollo)
 
 ```bash
