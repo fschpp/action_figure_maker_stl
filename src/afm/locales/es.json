@@ -1716,6 +1716,12 @@
   "simetria": "Simetría +"
  },
  "catalogo": {
+  "abrir_carpeta": "Abrir carpeta",
+  "abrir_carpeta_tip": "Abre en el administrador de archivos la carpeta donde se guardan los catálogos instalados desde internet.",
+  "carpeta_catalogos": "Los catálogos instalados están en: %{ruta}",
+  "sin_catalogo_pista": "Todavía no hay un catálogo abierto. Explorá los catálogos en línea para instalar uno, o abrí uno que ya tengas.",
+  "usar_instalado": "Abrir el catálogo instalado «%{name}»",
+  "error_abrir_carpeta": "No se pudo abrir la carpeta %{ruta}: %{error}",
   "explorar_catalogos_en_linea": "Explorar catálogos en línea…",
   "explorar_catalogos_en_linea_tip": "Busca paquetes de piezas, líneas y figuras publicados en índices de la comunidad y los instala en tu catálogo (siempre con tu confirmación).",
   "crear_catalogo_de_la_linea_carpeta": "Crear catálogo de la línea (carpeta nueva)…",
@@ -2774,6 +2780,9 @@
   "cobertura_resto": "… y %{n} pieza(s) más (usá `afm catalogo cobertura`)."
  },
  "install_confirm_window": {
+  "abrir_carpeta": "Abrir carpeta",
+  "usar_catalogo": "Usar este catálogo",
+  "catalogo_abierto": "Este catálogo ya quedó abierto en la ventana principal: podés armar figuras con él.",
   "titulo": "Instalar paquete",
   "cancelar": "Cancelar",
   "cerrar": "Cerrar",

@@ -9,6 +9,8 @@ corre en un hilo (`Task`) y la ventana solo recibe el aviso por `GLib.idle_add`,
 """
 from __future__ import annotations
 
+import os
+
 import gi
 
 gi.require_version("Gtk", "4.0")
@@ -41,6 +43,7 @@ class OnlineCatalogWindow(Gtk.Window):
         root = ""
         if ctrl is not None and getattr(ctrl, "session", None) is not None:
             root = ctrl.session.catalog_root or ""
+        self._ctrl = ctrl
         self.st = state or CO.OnlineState(root=root)
         self.on_install = on_install or self._open_install
         self._cards: list[CO.Card] = []
@@ -374,8 +377,35 @@ class OnlineCatalogWindow(Gtk.Window):
         """«Instalar» / «Actualizar»: el diálogo de confirmación (D19). Al terminar bien se vuelven a dibujar los estados de la lista."""
         from .install_confirm_window import InstallConfirmDialog
 
-        self.install_dialog = InstallConfirmDialog(self, self.st, entry, on_installed=lambda results: self._populate())
+        self.install_dialog = InstallConfirmDialog(self, self.st, entry, on_installed=self._installed_ok, on_use=self._use_catalog,
+                                                   is_open=self._is_open_catalog)
         self.install_dialog.present()
+
+    # ---- el catálogo instalado queda a mano: si no había ninguno abierto se abre solo; si no, el informe ofrece «Usar este catálogo»
+    def _main_ctrl(self):
+        return self._ctrl if getattr(self._ctrl, "session", None) is not None else None
+
+    def _is_open_catalog(self, carpeta: str) -> bool:
+        ctrl = self._main_ctrl()
+        root = ctrl.session.catalog_root if ctrl is not None else None
+        return bool(root and carpeta and os.path.realpath(root) == os.path.realpath(carpeta))
+
+    def _use_catalog(self, carpeta: str) -> bool:
+        ctrl = self._main_ctrl()
+        if ctrl is None or not carpeta:
+            return False
+        try:
+            return bool(ctrl.open_catalog(carpeta))
+        except Exception:                                                  # noqa: BLE001 — el informe de la instalación no se esconde por esto
+            return False
+
+    def _installed_ok(self, results) -> None:
+        ctrl = self._main_ctrl()
+        if ctrl is not None and not ctrl.session.catalog_root and results:
+            root = getattr(results[0], "root", "")
+            if root:
+                self._use_catalog(root)                                    # sin catálogo abierto no hay a quién molestarle: queda abierto
+        self._populate()
 
     def _on_installed(self, *_) -> None:
         """«Paquetes instalados…» (D20): una sola ventana, con los mismos índices y catálogos que esta. Si se instaló o quitó algo se redibujan los estados."""

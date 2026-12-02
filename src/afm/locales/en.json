@@ -1716,6 +1716,12 @@
   "simetria": "Symmetry +"
  },
  "catalogo": {
+  "abrir_carpeta": "Open folder",
+  "abrir_carpeta_tip": "Opens, in the file manager, the folder where catalogs installed from the internet are stored.",
+  "carpeta_catalogos": "Installed catalogs are in: %{ruta}",
+  "sin_catalogo_pista": "No catalog is open yet. Browse the online catalogs to install one, or open one you already have.",
+  "usar_instalado": "Open the installed catalog “%{name}”",
+  "error_abrir_carpeta": "Could not open the folder %{ruta}: %{error}",
   "explorar_catalogos_en_linea": "Browse online catalogs…",
   "explorar_catalogos_en_linea_tip": "Search for packages of parts, lines and figures published in community indexes and install them into your catalog (always with your confirmation).",
   "crear_catalogo_de_la_linea_carpeta": "Create line catalog (new folder)…",
@@ -2774,6 +2780,9 @@
   "cobertura_resto": "… and %{n} more piece(s) (use `afm catalogo cobertura`)."
  },
  "install_confirm_window": {
+  "abrir_carpeta": "Open folder",
+  "usar_catalogo": "Use this catalog",
+  "catalogo_abierto": "This catalog is now open in the main window: you can build figures with it.",
   "titulo": "Install package",
   "cancelar": "Cancel",
   "cerrar": "Close",

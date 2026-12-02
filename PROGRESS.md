@@ -1,3 +1,19 @@
+## Current Focus — Catálogos instalados a la vista, sobre todo en el Flatpak (2026-12-02, sobre main 0fc7e93, rama `catalogo_visible`, versión 0.2.2)
+**Problema.** Dentro del Flatpak los catálogos que se instalan desde internet quedan en `~/.var/app/io.github.fschpp.ActionFigureMaker/data/afm/catalogos/` y la interfaz no lo decía: tras instalar, la ventana principal seguía «Sin catálogo abierto» y «Armar figura» / «Administrar catálogo» abrían vacíos. Las rutas ya salían de `$XDG_DATA_HOME` (no era un fallo de ruta): faltaba avisar y abrir el catálogo.
+**Hecho.** `gui/carpetas.py` (ruta de catálogos, listado de instalados, `short_path`, `open_folder` con `Gtk.FileLauncher` y respaldo `Gio.AppInfo`); pestaña Catálogo: pista cuando no hay catálogo, botón «Abrir catálogo instalado «X»», botón «Abrir carpeta» y la ruta visible; tras instalar, si no había catálogo abierto se abre solo, y el informe suma «Abrir carpeta» y «Usar este catálogo»; textos es/en/pt; versión 0.2.2 (pyproject, `__init__`, metainfo); `tests/test_carpetas.py` (8) y 2 tests nuevos en `test_install_confirm_window_real.py`.
+**Verificado.** `test_carpetas.py` (8), `test_i18n`, `test_color_i18n`, `test_paquete`, `test_install_confirm`, `test_catalog_online`, `test_installed_packages`, `test_instalar`, `test_gui_catalog` pasan.
+**No verificado.** No hay GTK4 ni pantalla acá: los cambios de `window.py`, `steps/catalogo.py`, `install_confirm_window.py` y `catalog_online_window.py` solo se compilaron (`py_compile`); los tests `*_real.py` nuevos no se corrieron (`xvfb-run -a pytest tests/test_install_confirm_window_real.py`). El botón «Abrir carpeta» dentro del Flatpak (portal OpenURI) no se probó.
+
+### Todo List
+- [x] Done: módulo `carpetas`, pestaña Catálogo, informe de instalación, traducciones, versión 0.2.2, tests
+- [/] In Progress: aplicar el patch y probarlo en ventana real (`xvfb-run` y a mano)
+- [ ] Todo: etiqueta `v0.2.2` para que `flatpak-release` publique el bundle; instalarlo y comprobar «Abrir carpeta» y la apertura automática tras instalar
+- [ ] Todo (opcional): diálogo de primer arranque «¿Descargar el catálogo oficial?»; importar/exportar catálogo con `Gtk.FileDialog` (portal)
+
+### Latest Blockers/Discoveries
+- `--filesystem=home` ya está en el manifiesto, así que no hizo falta tocarlo; abrir la carpeta de datos propia de la app no depende de ese permiso.
+- El botón «Abrir catálogo instalado» elige el último catálogo usado (`ultimo_catalogo`) y, si no hay, el último de la lista alfabética.
+
 ## Current Focus — Flatpak para release de GitHub (2026-12-01, sobre main 8b67b67, rama `flatpak-release`)
 **Hecho.** `packaging/flatpak/` (manifiesto `io.github.fschpp.ActionFigureMaker.yml` sobre GNOME 50, `.desktop`, metainfo, ícono) y `.github/workflows/flatpak-release.yml`: compila x86_64 y aarch64, empaqueta `.flatpak` y recién entonces crea el release (si falla la compilación no se publica nada). Se dispara con una etiqueta `v*` o a mano. README con la instalación.
 **Verificado.** Sintaxis YAML/XML; las 12 dependencias del motor + moderngl tienen ruedas cp313 manylinux en PyPI.

@@ -23,6 +23,7 @@ from .controller import EXPORT_ONLY_PARAMS, JOINT_PREFIX, TRIM_OP_LABELS, TRIM_S
 from ..progress import CancelToken, TaskCancelled
 from . import param_meta as PM
 from . import param_tooltip
+from . import carpetas as _carpetas
 from . import settings as _settings
 from .progress_panel import ProgressPanel  # noqa: E402
 from .render import SceneRenderer  # noqa: E402
@@ -1454,6 +1455,7 @@ class MainWindow(Gtk.ApplicationWindow):
         if self._catalog_win is not None:
             self._catalog_win.refresh_if_changed()
         self.lbl_catalog.set_text(tr("common.sin_catalogo_abierto") if not root else tr("window.catalogo_root", root=root))
+        self._sync_catalog_location(root)
         self.btn_cat_review.set_sensitive(bool(loaded and (ctrl.session.project.parts or ctrl.session.project.part_scales) and not ctrl.busy))
         self.btn_divide_model.set_sensitive(bool(loaded and not ctrl.busy and not ctrl.session.catalog_only()))
         self.btn_reset_piece_scales.set_sensitive(bool(loaded and ctrl.session.project.part_scales and not ctrl.busy))
@@ -1973,6 +1975,38 @@ class MainWindow(Gtk.ApplicationWindow):
     def _on_builder_closed(self, *_) -> bool:
         self._build_win = None
         return False
+
+    def _sync_catalog_location(self, root: str | None) -> None:
+        """Sin catálogo abierto: una pista de qué hacer y, si ya hay uno instalado, un botón para abrirlo; siempre, la carpeta donde se instalan
+        (en un Flatpak es una ruta escondida bajo `~/.var/app/…`, por eso se muestra y se abre con un botón)."""
+        base = _carpetas.catalogs_dir()
+        self.lbl_cat_dir.set_text(tr("catalogo.carpeta_catalogos", ruta=_carpetas.short_path(base)))
+        self.lbl_cat_hint.set_visible(not root)
+        installed = [] if root else _carpetas.installed_catalogs()
+        self._installed_catalogs = installed
+        self.btn_cat_use_installed.set_visible(bool(installed))
+        if installed:
+            last = _settings.last_catalog()
+            pick = last if last in installed else installed[-1]
+            self._installed_pick = pick
+            self.btn_cat_use_installed.set_label(tr("catalogo.usar_instalado", name=os.path.basename(pick)))
+        self.btn_cat_use_installed.set_sensitive(not self.ctrl.busy)
+
+    def _on_catalog_folder(self, *_) -> None:
+        """«Abrir carpeta»: la de los catálogos instalados desde internet (se crea si todavía no existe)."""
+        base = _carpetas.catalogs_dir()
+        _carpetas.open_folder(self, base, on_error=lambda why: self._error(Exception(tr("catalogo.error_abrir_carpeta", ruta=base, error=why))))
+
+    def _on_use_installed_catalog(self, *_) -> None:
+        """Abre el catálogo instalado que se muestra en el botón (el último usado, o el último de la lista)."""
+        pick = getattr(self, "_installed_pick", None)
+        if not pick:
+            return
+        try:
+            if self.ctrl.open_catalog(pick):
+                self._review_on_open()
+        except Exception as e:  # noqa: BLE001
+            self._error(e)
 
     def _on_catalog_manage(self, *_):
         """«Administrar catálogo…»: ventana con la lista de piezas, vista previa 3/4 y todo lo de catálogos (crear, abrir, armar

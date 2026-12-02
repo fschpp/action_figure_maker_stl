@@ -41,6 +41,13 @@ def build(win) -> None:
     win.btn_cat_manage.set_tooltip_text(tr("catalogo.administrar_catalogo_tip"))
     win.btn_cat_online = win._button(tr("catalogo.explorar_catalogos_en_linea"), win._on_catalog_online)
     win.btn_cat_online.set_tooltip_text(tr("catalogo.explorar_catalogos_en_linea_tip"))
+    # dónde quedan los catálogos instalados (en un Flatpak es ~/.var/app/<id>/data/afm/catalogos): se muestra y se abre con un botón
+    win.btn_cat_folder = win._button(tr("catalogo.abrir_carpeta"), win._on_catalog_folder)
+    win.btn_cat_folder.set_tooltip_text(tr("catalogo.abrir_carpeta_tip"))
+    win.lbl_cat_hint = Gtk.Label(label=tr("catalogo.sin_catalogo_pista"), xalign=0, wrap=True, css_classes=["dim-label"])
+    win.btn_cat_use_installed = win._button("", win._on_use_installed_catalog)
+    win.btn_cat_use_installed.set_visible(False)
+    win.lbl_cat_dir = Gtk.Label(label="", xalign=0, wrap=True, selectable=True, css_classes=["dim-label"])
     win.btn_cat_review = win._button(tr("catalogo.revisar_las_piezas_elegidas_sin_generar"), win._on_catalog_review)
     win.btn_cat_scale = win._button(tr("common.escalar_la_figura_a_la_altura"), lambda *_: win.ctrl.scale_to_line())
     win.btn_cat_align = win._button(tr("catalogo.alinear_todos_los_cortes_a_la"), win._on_align_all)
@@ -57,10 +64,14 @@ def build(win) -> None:
     # ---- orden nuevo (etapa 6): primero los lugares de la figura (lo más usado), la gestión del catálogo en un menú
     places = _collapsible(box, tr("catalogo.lugares_de_la_figura"))
     places.append(win.lbl_catalog)
+    places.append(win.lbl_cat_hint)
+    places.append(win.btn_cat_use_installed)
     bar = Gtk.Box(spacing=6)
     bar.append(win.btn_cat_manage)
     bar.append(win.btn_cat_online)
+    bar.append(win.btn_cat_folder)
     places.append(bar)
+    places.append(win.lbl_cat_dir)
     # lo que depende de la figura abierta va en un desplegable (antes eran 4 botones en una segunda fila); los botones
     # siguen siendo atributos de la ventana: `_sync_catalog` les pone la sensibilidad a cada uno
     win.menu_cat_figure = _popover_menu(tr("catalogo.menu_figura_abierta"), tr("catalogo.menu_figura_abierta_tip"),

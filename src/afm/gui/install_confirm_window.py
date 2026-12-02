@@ -15,6 +15,7 @@ from gi.repository import GLib, Gtk, Pango  # noqa: E402
 
 from .. import paquete as Q  # noqa: E402
 from ..i18n import tr  # noqa: E402
+from . import carpetas as CP  # noqa: E402
 from . import catalog_online as CO  # noqa: E402
 from . import install_confirm as IC  # noqa: E402
 from . import publish as PB  # noqa: E402
@@ -30,13 +31,15 @@ def _label(text: str = "", *, css: tuple = (), selectable: bool = True, wrap: bo
 
 class InstallConfirmDialog(Gtk.Window):
     """`flow` es un `InstallFlow` (si no se pasa, se arma con `state` y `entry`). `on_installed(results)` se llama cuando la instalación terminó bien
-    (antes del informe), para que quien abrió el diálogo refresque su lista."""
+    (antes del informe), para que quien abrió el diálogo refresque su lista. `is_open(carpeta)` dice si ese catálogo ya está abierto en la ventana principal y
+    `on_use(carpeta)` lo abre (devuelve True si pudo): con ellos el informe ofrece «Usar este catálogo». «Abrir carpeta» está siempre."""
 
     def __init__(self, parent: Gtk.Window | None, state: CO.OnlineState | None = None, entry=None, version: str | None = None, *, flow: IC.InstallFlow | None = None,
-                 on_installed=None, start: bool = True):
+                 on_installed=None, start: bool = True, on_use=None, is_open=None):
         super().__init__(title=tr("install_confirm_window.titulo"), transient_for=parent, modal=True, default_width=760, default_height=680)
         self.flow = flow or IC.InstallFlow(state, entry, version)
         self.on_installed = on_installed
+        self.on_use, self.is_open = on_use, is_open
         self._task: CO.Task | None = None
         self._on_done = None
         self._tick = 0
@@ -313,7 +316,8 @@ class InstallConfirmDialog(Gtk.Window):
         self._clear()
         self.lbl_title.set_text(tr("install_confirm_window.resultado_titulo", id=self.flow.name))
         self.body.append(_label("\n".join(rep.resumen), css=("success",)))
-        self.body.append(_label(tr("install_confirm_window.carpeta", carpeta=rep.carpeta), css=("dim-label",)))
+        self.body.append(_label(tr("install_confirm_window.carpeta", carpeta=CP.short_path(rep.carpeta)), css=("dim-label",)))
+        self._append_catalog_actions(rep.carpeta)
         self.body.append(_label(tr("install_confirm_window.verificar_ok" if rep.verificar_ok else "install_confirm_window.verificar_mal"),
                                 css=("heading", "success" if rep.verificar_ok else "error"), selectable=False))
         ex = Gtk.Expander(label=tr("install_confirm_window.detalle_verificar"), expanded=not rep.verificar_ok)
@@ -327,6 +331,31 @@ class InstallConfirmDialog(Gtk.Window):
         if self.btn_change is not None:
             self.btn_change.set_visible(False)
         self.btn_close.set_label(tr("install_confirm_window.cerrar"))
+
+    def _append_catalog_actions(self, carpeta: str) -> None:
+        """Bajo la carpeta del informe: «Abrir carpeta» y, si el catálogo no está abierto en la ventana principal, «Usar este catálogo»."""
+        if not carpeta:
+            return
+        opened = bool(self.is_open is not None and self.is_open(carpeta))
+        note = _label(tr("install_confirm_window.catalogo_abierto"), css=("success",), selectable=False)
+        note.set_visible(opened)
+        self.body.append(note)
+        row = Gtk.Box(spacing=6, halign=Gtk.Align.START)
+        btn_folder = Gtk.Button(label=tr("install_confirm_window.abrir_carpeta"))
+        btn_folder.connect("clicked", lambda *_: CP.open_folder(self, carpeta))
+        row.append(btn_folder)
+        if self.on_use is not None:
+            btn_use = Gtk.Button(label=tr("install_confirm_window.usar_catalogo"), visible=not opened)
+            btn_use.add_css_class("suggested-action")
+
+            def use(*_):
+                if self.on_use(carpeta):
+                    btn_use.set_visible(False)
+                    note.set_visible(True)
+
+            btn_use.connect("clicked", use)
+            row.append(btn_use)
+        self.body.append(row)
 
     # ------------------------------------------------------------------------------------------------------------------ cierre
     def _on_close(self, *_) -> bool:

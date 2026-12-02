@@ -136,3 +136,35 @@ def test_no_se_cierra_mientras_se_escribe_el_catalogo(srv, cat, dest, tmp_path):
         assert d._on_close() is False
     finally:
         d.destroy()
+
+
+def _botones(d):
+    return {b.get_label(): b for b in walk(d) if isinstance(b, Gtk.Button)}
+
+
+def test_el_informe_ofrece_abrir_la_carpeta_y_usar_el_catalogo(srv, cat, dest, tmp_path):
+    usados = []
+    d = open_dialog(srv, cat, dest, tmp_path, on_use=lambda carpeta: usados.append(carpeta) or True, is_open=lambda carpeta: False)
+    try:
+        d.btn_install.emit("clicked")
+        pump(lambda: d.flow.stage == IC.LISTO and d._task is None)
+        b = _botones(d)
+        carpeta, usar = b[tr("install_confirm_window.abrir_carpeta")], b[tr("install_confirm_window.usar_catalogo")]
+        assert carpeta.get_visible() and usar.get_visible()
+        usar.emit("clicked")
+        assert len(usados) == 1 and not usar.get_visible()                        # se abrió y el botón se va
+        assert tr("install_confirm_window.catalogo_abierto") in texts(d)
+    finally:
+        d.destroy()
+
+
+def test_el_informe_no_ofrece_usar_un_catalogo_que_ya_esta_abierto(srv, cat, dest, tmp_path):
+    d = open_dialog(srv, cat, dest, tmp_path, on_use=lambda carpeta: True, is_open=lambda carpeta: True)
+    try:
+        d.btn_install.emit("clicked")
+        pump(lambda: d.flow.stage == IC.LISTO and d._task is None)
+        b = _botones(d)
+        assert not b[tr("install_confirm_window.usar_catalogo")].get_visible() and tr("install_confirm_window.abrir_carpeta") in b
+        assert tr("install_confirm_window.catalogo_abierto") in texts(d)
+    finally:
+        d.destroy()
