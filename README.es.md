@@ -5,7 +5,7 @@
 Convierte el STL de una figura de una sola pieza en una **figura articulada que se imprime ya armada**, sin pegamento ni tornillos.
 Brazos, piernas, cuello y cintura se mueven sobre pasadores impresos, al estilo de las Kenner de los 80.
 
-Aplicación de escritorio para Linux (Python + GTK4). [Probá la versión online](https://fschpp.github.io/action_figure_maker_stl/).
+Aplicación de escritorio para Linux (Python + GTK4).
 
 ## Instalación
 
