@@ -5,7 +5,7 @@
 Turn a single-piece STL of a figure into a **jointed action figure that prints already assembled** — no glue, no screws.
 Arms, legs, neck and waist move on printed pins, in the style of the 1980s Kenner figures.
 
-Desktop app for Linux (Python + GTK4). [Try the online version](https://fschpp.github.io/action_figure_maker_stl/).
+Desktop app for Linux (Python + GTK4).
 
 ## Install
 
