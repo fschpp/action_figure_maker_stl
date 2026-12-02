@@ -101,7 +101,7 @@ def test_controller_lists_types_per_slot():
     assert "tobillo" in c.joint_profile_slots()
     assert c.joint_profile_types("canilla") == ["swivel"] and c.joint_profile_types("rodilla") == ["double_hinge", "hinge"]
     assert c.joint_profile_types("tobillo") == ["detent", "mushroom", "swivel"]       # el pie de catálogo se acopla con hongo o clic; el giro es la otra opción
-    assert set(c.joint_profile_types("hombro")) == {"mushroom", "detent", "ball"}
+    assert set(c.joint_profile_types("hombro")) == {"mushroom", "detent", "ball", "ball_swivel"}
     assert c.joint_profile_type("tobillo") is None and c.joint_profile_fields("tobillo") == []
 
 

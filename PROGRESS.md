@@ -130,6 +130,11 @@
 - [x] Done: `posed_pieces` con cadena bajo rótula
 - [ ] Todo (cliente): repetir en Güemes real con rótula + codo y ver qué avisa la validación
 
+## Current Focus — Plugins de articulación, Fase 6 (5): verificación de la Fase 6 (4) (2026-12-02, sobre main 870c807)
+- Los «3 fallos sin identificar» de la Fase 6 (4) eran tests que no contaban el tipo nuevo `ball_swivel` en las listas por lugar (`test_guide_offer` ×2, `test_joint_fields`): corregidos.
+- Golden del muñeco: idéntica. Tanda de la Fase 6 (tipos, pipeline, probetas, registro, perfil GUI, cadena, rótula): 124 tests verdes.
+- **Pendiente (del cliente):** confirmar para qué es el pasador amarillo del render (validar que `disc_pin` es la lectura correcta) y decidir el cuello para la cabeza ball-disc (fuera de alcance de la v1).
+
 ## Current Focus — Plugins de articulación, Fase 6 (3): disc_pin en pipeline.build (2026-12-01, sobre el patch de probetas)
 - `pipeline.build` arma `mechanism="disc_pin"` (hombro/cadera, con `allow_loose_pieces`): cavidad barrida del miembro con vástago liso + canal de acceso hacia la espalda; sale `pasador_<miembro>_izq/_der` como pieza aparte. Muñeco: brazo y pierna (pose sentada) validan.
 - `DiscPin.build` ahora talla con `dilate(hija + vástago liso)` barrida por el recorrido (como el hongo): antes solo tallaba el vástago y el cuerpo del miembro quedaba dentro del torso.

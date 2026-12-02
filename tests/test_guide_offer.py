@@ -37,7 +37,7 @@ def cuts(doll):
 def test_each_limb_cut_lists_the_types_of_its_slot_with_the_depth_measured(cuts):
     for lugar in ("brazo", "pierna"):
         m = cuts[lugar]
-        want = {"mushroom", "detent", "ball"} | ({"tcrotch"} if lugar == "pierna" else set())      # los de ese lugar (el T-crotch solo en la cadera), y no swivel ni bisagra
+        want = {"mushroom", "detent", "ball", "ball_swivel"} | ({"tcrotch"} if lugar == "pierna" else set())      # los de ese lugar (el T-crotch solo en la cadera), y no swivel ni bisagra
         assert {o.type_id for o in m.tipos} == want
         assert m.profundidad_mm is not None and all(o.margen_profundidad_mm is not None for o in m.tipos)
     assert cuts["cabeza"].tipos == []                                          # el cuello es hongo fijo: no hay nada que elegir
@@ -82,4 +82,4 @@ def test_ball_rule_on_the_face_is_the_cone_of_the_neck_and_the_doll_cuts_are_too
         assert o.margen_pared_mm < proj.params.min_wall
     pierna = next(o for o in cuts["pierna"].tipos if o.type_id == "ball")
     assert pierna.margen_profundidad_mm < 0 and any("detrás de la cara" in x for x in pierna.motivos)
-    assert cuts["brazo"].tipos[-1].type_id == "ball"                              # «no» va al final de la oferta
+    assert cuts["brazo"].tipos[-1].nivel == "no" and cuts["brazo"].tipos[-1].type_id in ("ball", "ball_swivel")      # «no» va al final de la oferta
