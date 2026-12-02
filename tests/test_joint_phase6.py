@@ -30,14 +30,16 @@ def _cut(parent, res):
 
 
 # --- registro ----------------------------------------------------------------------------------------------------------
-def test_phase6_types_are_registered_builtin_with_labels_and_the_stack_is_not():
+def test_phase6_types_are_registered_builtin_with_labels_and_only_the_concrete_stack_is():
     for tid in ("tcrotch", "double_hinge", "disc_pin"):
         t = JT.get(tid)
         assert tid in JT.BUILTIN and set(t.labels) >= {"es", "en", "pt"} and all(t.labels.values())
     assert {"cadera"} <= JT.get("tcrotch").slots and {"rodilla", "codo"} <= JT.get("double_hinge").slots
     assert JT.get("disc_pin").needs_loose            # la pieza suelta solo se ofrece con `allow_loose_pieces` (P3)
     assert JT.cache_key_info(Params(joints={"cadera": {"type": "tcrotch"}})) == {}      # interno: la clave de caché no cambia
-    assert not [t for t in JT.REGISTRY if "+" in t]
+    assert not [t for t in JT.REGISTRY if "+" in t]                           # `JointStack` suelto no se registra: se registra la pila concreta
+    s = JT.get("ball_swivel")
+    assert "ball_swivel" in JT.BUILTIN and isinstance(s, JT.JointStack) and s.slots == {"hombro", "cadera"} and all(s.labels.values())
 
 
 # --- EllipticConeMotion -------------------------------------------------------------------------------------------------

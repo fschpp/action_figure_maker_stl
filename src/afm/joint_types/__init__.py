@@ -40,11 +40,11 @@ from .double_hinge import DoubleHinge  # noqa: E402
 from .hinge import Hinge  # noqa: E402
 from .mushroom import Mushroom  # noqa: E402
 from .offer import Offer, offer, offer_one  # noqa: E402,F401
-from .stack import JointStack, StackSpec  # noqa: E402,F401
+from .stack import BallSwivel, BallSwivelSpec, JointStack, StackSpec  # noqa: E402,F401
 from .swivel import Swivel  # noqa: E402
 from .tcrotch import TCrotch  # noqa: E402
 
-BUILTIN: frozenset[str] = frozenset({"mushroom", "detent", "hinge", "swivel", "ball", "tcrotch", "double_hinge", "disc_pin"})   # los que viajan con el motor: su versión es la del motor
+BUILTIN: frozenset[str] = frozenset({"mushroom", "detent", "hinge", "swivel", "ball", "tcrotch", "double_hinge", "disc_pin", "ball_swivel"})   # los que viajan con el motor: su versión es la del motor
 
 
 def type_version(t: JointType) -> int:
@@ -80,7 +80,7 @@ def cache_key_info(params: Params) -> dict:
     return out
 
 
-for _t in (Mushroom(), Detent(), Hinge(), Swivel(), Ball(), TCrotch(), DoubleHinge(), DiscPin()):
+for _t in (Mushroom(), Detent(), Hinge(), Swivel(), Ball(), TCrotch(), DoubleHinge(), DiscPin(), BallSwivel()):
     register(_t)
 
 from . import double_hinge, resolve  # noqa: E402,F401  (qué tipo y qué medidas le tocan a cada miembro/articulación)

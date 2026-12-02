@@ -20,6 +20,7 @@ from .joints import JOINT_KIND_BY_LIMB, SWIVEL_KINDS, JointBuild, JointSpec, bui
 from .joint_chain import check_names as check_chain_names, group_by_limb, order_along
 from .assembly import AssemblyError, PartChoice, PlacedPart, hip_notes, place_part, swap_pelvis
 from .limbs import LimbSpec, ContactFace, check_limb_plane, limb_prism, pin_margin, separate_limb
+from .joint_types.stack import stack_plane
 from .params import Params
 from .planes import Plane
 from .trims import Trim, apply_trims
@@ -116,6 +117,8 @@ def _ball_spec(spec: LimbSpec, p: Params, type_id: str = "ball"):
 
 
 _rotation_axis = JT.rotation_axis       # el eje de giro del pasador vive en el contrato de los tipos (`joint_types.base`)
+
+LOOSE_PREFIX = "pasador_"        # piezas sueltas de un tipo con pasador aparte (`disc_pin`): `pasador_<miembro>_izq/_der`
 
 
 def build(body: S.Manifold, limbs: list[LimbSpec], p: Params, sym: Plane | None = None,
@@ -318,7 +321,7 @@ def build(body: S.Manifold, limbs: list[LimbSpec], p: Params, sym: Plane | None 
                 limb_raw = S.difference(limb_raw, foot_build.pocket)
         axis = _rotation_axis(face)
         ball_tid = JT.resolve.limb_type_id(spec, p)
-        if ball_tid in ("ball", "tcrotch"):
+        if ball_tid in ("ball", "tcrotch", "ball_swivel"):
             # Rótula: no hay un eje de giro. El zócalo (hija dilatada + cono del cuello) se resta del torso y el movimiento es un
             # `ConeMotion`; la pose impresa es la declarada por el movimiento (de pie: la rótula no llega a la pose sentada).
             bjp = _ball_spec(spec, p, ball_tid)
@@ -328,9 +331,25 @@ def build(body: S.Manifold, limbs: list[LimbSpec], p: Params, sym: Plane | None 
             for c in jr.cutters["parent"]:
                 torso_half = S.difference(torso_half, c)
                 cutters.append(c)
-            built[spec.name] = {"limb": jr.pieces["child"], "face": face, "axis": axis, "spec": spec,
-                                "angles": [0.0, half], "print_angle": 0.0, "pin_margin": None,
-                                "motion": jr.motion, "ball": jr}
+            entry = {"limb": jr.pieces["child"] if "child" in jr.pieces else S.union(jr.pieces["prox"], jr.pieces["dist"]), "face": face,
+                     "axis": axis, "spec": spec, "angles": [0.0, half], "print_angle": 0.0, "pin_margin": None, "motion": jr.motion, "ball": jr}
+            if ball_tid == "ball_swivel":
+                # Pila en un solo corte (`JointStack`): la rótula arma la cara y, `offset` mm más adentro, un giro parte el miembro. El giro
+                # entra a la cadena del miembro como un eslabón más (pieza distal `<miembro>_giro`), ya construido por la pila.
+                entry["motion"] = jr.report["outer_motion"]                  # el movimiento del miembro con el torso es el de la rótula
+                entry["ball"] = dataclasses.replace(jr, report=dict(jr.report["outer"]))
+                pin = bjp.pin()
+                sj = JointSpec(name=f"{spec.name}_giro", limb=spec.name, kind="muslo" if spec.kind == "leg" else "biceps",
+                               plane=stack_plane(face, bjp.offset), axis_center=tuple(float(x) for x in jr.native.center),
+                               axis_dir=tuple(float(x) for x in jr.native.axis), prox_name=spec.name, dist_name=f"{spec.name}_giro", type="swivel",
+                               type_params={"shaft_d": pin.shaft_d, "shaft_len": pin.shaft_len, "head_d": pin.head_d, "head_h": pin.head_h})
+                if sj.name in {j.name for j in joints}:
+                    raise ValueError(f"«{spec.name}»: ya hay una articulación que se llama «{sj.name}» (la pila rótula + giro usa ese nombre)")
+                entry.update(stack_joint=sj.name, stack_build=jr)
+                by_limb.setdefault(spec.name, sj)
+                chains.setdefault(spec.name, []).append(sj)
+                joints.append(sj)
+            built[spec.name] = entry
             continue
         if ball_tid == "disc_pin":
             # Vástago con ranura + canal + pasador suelto (Fase 6, P3): gira como el hongo (eje de la cara). El canal sale por la espalda del torso
@@ -379,6 +398,16 @@ def build(body: S.Manifold, limbs: list[LimbSpec], p: Params, sym: Plane | None 
         by_limb[lname] = chain[0]
         child, toward, jbs = built[lname]["limb"], built[lname]["face"].center, []
         for k, j in enumerate(chain):
+            if j.name == built[lname].get("stack_joint"):
+                # el giro de la pila (rótula + giro) ya lo armó `JointStack.build` sobre el miembro entero: tiene que ser el primero de la cadena
+                if k:
+                    raise ValueError(f"«{lname}»: la articulación «{chain[0].name}» queda entre el hombro/cadera y el giro de la pila «{j.name}»; "
+                                     f"acercá el giro con «offset» o llevá esa articulación más lejos de la cara")
+                sb = built[lname]["stack_build"]
+                joint_info[j.name] = {"tipo": "swivel", "giro": {k_: v for k_, v in sb.report["inner"].items() if k_ != "tipo"}}
+                jbs.append(sb.native)
+                child = sb.native.distal
+                continue
             tid = "hinge" if j.name in double_names else JT.resolve.joint_type_id(j, p)
             if tid == "swivel":                           # giro sobre el eje del miembro: parte `child` por `j.plane` (no por `build_joint`)
                 site = JT.JointSite(slot=j.name, side="izq", child=child, face=built[lname]["face"], params=p,
@@ -475,6 +504,8 @@ def build(body: S.Manifold, limbs: list[LimbSpec], p: Params, sym: Plane | None 
         if "disc_pin" in b:
             report["limbs"][name]["mecanismo"] = "pasador_suelto"
             report["limbs"][name]["pasador_suelto"] = dict(b["disc_pin"].report)
+        if "stack_joint" in b:
+            report["limbs"][name]["pila"] = {"tipo": "ball_swivel", "giro": b["stack_joint"], "offset_mm": round(float(b["stack_build"].report["offset_mm"]), 3)}
         if "ball" in b:
             report["limbs"][name]["mecanismo"] = "rotula"
             report["limbs"][name]["rotula"] = dict(b["ball"].report)
@@ -489,8 +520,8 @@ def build(body: S.Manifold, limbs: list[LimbSpec], p: Params, sym: Plane | None 
     torso_other = None
     if right_res is not None:
         # Figura asimétrica: el lado −X sale del lado derecho construido aparte (sus piezas y su mitad de torso, espejadas).
-        if any("disc_pin" in b for b in built.values()):
-            raise ValueError("el pasador suelto todavía no admite figuras con cortes asimétricos (el lado derecho no se arma aparte)")
+        for nm in [n for n in pieces if n.startswith(LOOSE_PREFIX) and n.endswith("_der")]:
+            del pieces[nm]                    # el pasador suelto del lado derecho es el del lado derecho (otro tipo de corte: puede no haber ninguno)
         if detents or right_res.detent:
             raise ValueError("el mecanismo de clic todavía no admite figuras con cortes asimétricos "
                              "(desactivá «Clic» en hombro y cadera, o volvé a cortes simétricos)")
@@ -1229,6 +1260,15 @@ def posed_pieces(res: BuildResult, hip_angle: float, flex: dict | None = None,
                 mf = S.rotate_about_axis(mf, center, axis, hip_angle)
             out[f"{nm}_izq"] = mf
             out[f"{nm}_der"] = S.mirror_x(mf)
+    for nm, mf in res.pieces.items():                         # piezas sueltas (pasador del `disc_pin`): quedan en el torso, no giran con el miembro
+        if nm.startswith(LOOSE_PREFIX) and nm.endswith(("_izq", "_der")):
+            out[nm] = mf
+    if res.right is not None:                                 # figura asimétrica: el lado −X es el construido aparte (en su marco espejado)
+        for nm in [n for n in out if n.endswith("_der")]:
+            del out[nm]
+        for nm, mf in posed_pieces(res.right, hip_angle, flex, p).items():
+            if nm.endswith("_izq"):
+                out[nm[:-4] + "_der"] = S.mirror_x(mf)
     return out
 
 

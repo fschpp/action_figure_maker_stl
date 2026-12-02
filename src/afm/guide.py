@@ -99,7 +99,7 @@ class SeatedClash:
         l = leg.mesh.transform(tl[:3, :])
         axis = -np.asarray(hip.frame.axis, float)
         axis = axis if axis[0] >= 0 else -axis                      # como `pipeline._rotation_axis`: + = hacia adelante
-        if {"ball", "tcrotch"} & {hip.joint_type, leg.port.joint_type}:
+        if {"ball", "tcrotch", "ball_swivel"} & {hip.joint_type, leg.port.joint_type}:
             # una cadera de rótula no gira `sit_angle` sobre un eje (el cono no llega a 90°): la pierna queda en la pose impresa de su
             # movimiento, la misma que arma `pipeline.build` (`print_tilt` por defecto = de pie)
             l = moved(l, ConeMotion(l, hip.frame.center, axis, BallSpec().half_angle).print_pose())

@@ -124,6 +124,9 @@ def class_pin(clase: str, params):
     if e and e["type"] == "ball":
         from .ball import equivalent_pin
         return equivalent_pin(class_ball(clase, params), float(params.clearance))
+    if e and e["type"] == "ball_swivel":                # la cara la cruza la rótula de la pila
+        from .ball import equivalent_pin
+        return equivalent_pin(class_ball_swivel(clase, params).ball(), float(params.clearance))
     if e and e["type"] == "tcrotch":
         from .ball import equivalent_pin
         from .tcrotch import as_ball
@@ -146,6 +149,15 @@ def class_ball(clase: str, params):
     if e and e["type"] == "ball" and e.get("params"):
         return replace_params(BallSpec(), e["params"], clase)
     return BallSpec()
+
+
+def class_ball_swivel(clase: str, params):
+    """Medidas de la pila rótula + giro de la clase: las de siempre (`BallSwivelSpec()`) con encima las del perfil si el tipo del lugar es `ball_swivel`."""
+    from .stack import BallSwivelSpec
+    e = profile_entry(params, clase) if clase in SWAPPABLE_CLASSES else None
+    if e and e["type"] == "ball_swivel" and e.get("params"):
+        return replace_params(BallSwivelSpec(), e["params"], clase)
+    return BallSwivelSpec()
 
 
 def class_tcrotch(clase: str, params):
@@ -173,6 +185,8 @@ def _class_jp(clase: str, params, type_id: str):
         return class_ball(clase, params)
     if type_id == "tcrotch":
         return class_tcrotch(clase, params)
+    if type_id == "ball_swivel":
+        return class_ball_swivel(clase, params)
     if type_id == "disc_pin":
         return class_disc_pin(clase, params)
     return class_pin(clase, params)

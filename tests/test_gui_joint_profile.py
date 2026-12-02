@@ -27,7 +27,7 @@ def test_rows_follow_the_panel_order_and_offer_the_registry_types():
     rows = JP.slot_rows(c)
     assert [r.slot for r in rows] == list(JP.PANEL_SLOTS)            # brazo y pierna no: son hombro y cadera
     hombro = _row(c, "hombro")
-    assert set(hombro.type_ids) == {"mushroom", "detent", "ball"} and len(hombro.type_labels) == 3
+    assert set(hombro.type_ids) == {"mushroom", "detent", "ball", "ball_swivel"} and len(hombro.type_labels) == 4
     assert hombro.selected == 0 and hombro.fields == ()                 # sin perfil: «el de siempre» y ningún campo
     assert _row(c, "canilla").type_ids == ("swivel",) and _row(c, "rodilla").type_ids == ("double_hinge", "hinge")
 
