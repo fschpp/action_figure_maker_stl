@@ -66,3 +66,38 @@ def test_ensure_dir_devuelve_false_si_no_puede(tmp_path):
 def test_in_flatpak_por_variable(monkeypatch):
     monkeypatch.setenv("FLATPAK_ID", "io.github.fschpp.ActionFigureMaker")
     assert CP.in_flatpak() is True
+
+
+def test_line_name_lee_linea_json_y_si_no_el_nombre_de_la_carpeta(datos):
+    a = make_catalog(datos, "carpeta-a")
+    (datos / "afm" / "catalogos" / "carpeta-a" / "linea.json").write_text(json.dumps({"nombre": "proceres-100"}), encoding="utf-8")
+    sin = datos / "afm" / "catalogos" / "sin-json"
+    sin.mkdir()
+    assert CP.line_name(a) == "proceres-100"
+    assert CP.line_name(str(sin)) == "sin-json"
+
+
+def test_catalog_choices_une_instalados_recordados_y_abierto_sin_repetir(datos, tmp_path):
+    a = make_catalog(datos, "proceres-100")
+    b = make_catalog(datos, "heroes-130")
+    afuera = tmp_path / "mio"
+    afuera.mkdir()
+    (afuera / "linea.json").write_text(json.dumps({"nombre": "armas-90"}), encoding="utf-8")
+    sin_linea = tmp_path / "no-es-catalogo"
+    sin_linea.mkdir()
+    out = CP.catalog_choices(open_root=a, recorded=[str(afuera), b, str(sin_linea), "/no/existe"])
+    assert out == [("armas-90", str(afuera)), ("heroes-130", b), ("proceres-100", a)]       # ordenados por nombre, sin duplicados ni basura
+
+
+def test_catalog_choices_vacio_si_no_hay_nada(datos):
+    assert CP.catalog_choices() == []
+
+
+def test_catalog_choices_distingue_dos_catalogos_con_el_mismo_nombre(datos, tmp_path):
+    a = make_catalog(datos, "x1")
+    otro = tmp_path / "copia"
+    otro.mkdir()
+    (otro / "linea.json").write_text(json.dumps({"nombre": "x1"}), encoding="utf-8")
+    out = CP.catalog_choices(recorded=[str(otro)])
+    assert len(out) == 2 and len({n for n, _ in out}) == 2 and all(n.startswith("x1 — ") for n, _ in out)
+    assert {r for _, r in out} == {a, str(otro)}

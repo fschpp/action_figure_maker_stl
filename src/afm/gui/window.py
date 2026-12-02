@@ -1977,36 +1977,56 @@ class MainWindow(Gtk.ApplicationWindow):
         return False
 
     def _sync_catalog_location(self, root: str | None) -> None:
-        """Sin catálogo abierto: una pista de qué hacer y, si ya hay uno instalado, un botón para abrirlo; siempre, la carpeta donde se instalan
-        (en un Flatpak es una ruta escondida bajo `~/.var/app/…`, por eso se muestra y se abre con un botón)."""
+        """Selector de catálogo + pista + carpeta donde se instalan (en un Flatpak es una ruta escondida bajo `~/.var/app/…`, por eso se
+        muestra y se abre con un botón). El selector lista el abierto, los instalados desde internet y los que la aplicación recuerda."""
         base = _carpetas.catalogs_dir()
         self.lbl_cat_dir.set_text(tr("catalogo.carpeta_catalogos", ruta=_carpetas.short_path(base)))
+        recorded = list(_settings.load()["catalogos"].values())
+        choices = _carpetas.catalog_choices(root, recorded)
+        self.lbl_cat_hint.set_label(tr("catalogo.sin_catalogo_elegi" if choices else "catalogo.sin_catalogo_pista"))
         self.lbl_cat_hint.set_visible(not root)
-        installed = [] if root else _carpetas.installed_catalogs()
-        self._installed_catalogs = installed
-        self.btn_cat_use_installed.set_visible(bool(installed))
-        if installed:
-            last = _settings.last_catalog()
-            pick = last if last in installed else installed[-1]
-            self._installed_pick = pick
-            self.btn_cat_use_installed.set_label(tr("catalogo.usar_instalado", name=os.path.basename(pick)))
-        self.btn_cat_use_installed.set_sensitive(not self.ctrl.busy)
+        cur = next((i for i, (_n, r) in enumerate(choices) if root and os.path.realpath(r) == os.path.realpath(root)), None)
+        sig = (tuple(choices), cur)
+        if sig != self._cat_dd_sig:                                  # la lista solo se redibuja si cambió: no se pisa la elección en curso
+            self._cat_dd_sig = sig
+            self._cat_choices = choices
+            names = [n for n, _r in choices]
+            labels = names if cur is not None else [tr("catalogo.elegir_catalogo"), *names]
+            self._cat_dd_offset = 0 if cur is not None else 1
+            prev, self._updating = self._updating, True               # el cambio de modelo avisa «selected»: que no cuente como una elección
+            try:
+                self.dd_catalog.set_model(Gtk.StringList.new(labels))
+                self.dd_catalog.set_selected(cur if cur is not None else 0)
+            finally:
+                self._updating = prev
+        self.dd_catalog.set_sensitive(bool(choices) and not self.ctrl.busy)
+
+    def _on_catalog_selected(self, dd: Gtk.DropDown, _p) -> None:
+        """Elegir un catálogo de la lista lo abre. Si no se pudo abrir, la lista vuelve al que estaba."""
+        if self._updating:
+            return
+        i = dd.get_selected() - getattr(self, "_cat_dd_offset", 0)
+        if i < 0 or i >= len(self._cat_choices):
+            return                                                    # «Elegí un catálogo…»
+        path = self._cat_choices[i][1]
+        cur = self.ctrl.session.catalog_root
+        if cur and os.path.realpath(cur) == os.path.realpath(path):
+            return                                                    # ya estaba abierto (la lista se redibujó)
+        try:
+            ok = self.ctrl.open_catalog(path)
+            if ok:
+                self._review_on_open()
+        except Exception as e:  # noqa: BLE001
+            ok = False
+            self._error(e)
+        if not ok:
+            self._cat_dd_sig = None                                   # fuerza redibujar la lista con el catálogo que sigue abierto
+            self._sync_catalog_location(self.ctrl.session.catalog_root)
 
     def _on_catalog_folder(self, *_) -> None:
         """«Abrir carpeta»: la de los catálogos instalados desde internet (se crea si todavía no existe)."""
         base = _carpetas.catalogs_dir()
         _carpetas.open_folder(self, base, on_error=lambda why: self._error(Exception(tr("catalogo.error_abrir_carpeta", ruta=base, error=why))))
-
-    def _on_use_installed_catalog(self, *_) -> None:
-        """Abre el catálogo instalado que se muestra en el botón (el último usado, o el último de la lista)."""
-        pick = getattr(self, "_installed_pick", None)
-        if not pick:
-            return
-        try:
-            if self.ctrl.open_catalog(pick):
-                self._review_on_open()
-        except Exception as e:  # noqa: BLE001
-            self._error(e)
 
     def _on_catalog_manage(self, *_):
         """«Administrar catálogo…»: ventana con la lista de piezas, vista previa 3/4 y todo lo de catálogos (crear, abrir, armar

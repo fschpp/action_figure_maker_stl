@@ -1716,11 +1716,14 @@
   "simetria": "Symmetry +"
  },
  "catalogo": {
+  "selector_titulo": "Catalog:",
+  "elegir_catalogo": "Choose a catalog…",
+  "selector_tip": "Catalogs installed from the internet and the ones you used before. Choosing one opens it so you can build figures with its pieces.",
+  "sin_catalogo_elegi": "You have not chosen a catalog yet. Pick one from the list to build figures with its pieces.",
   "abrir_carpeta": "Open folder",
   "abrir_carpeta_tip": "Opens, in the file manager, the folder where catalogs installed from the internet are stored.",
   "carpeta_catalogos": "Installed catalogs are in: %{ruta}",
   "sin_catalogo_pista": "No catalog is open yet. Browse the online catalogs to install one, or open one you already have.",
-  "usar_instalado": "Open the installed catalog “%{name}”",
   "error_abrir_carpeta": "Could not open the folder %{ruta}: %{error}",
   "explorar_catalogos_en_linea": "Browse online catalogs…",
   "explorar_catalogos_en_linea_tip": "Search for packages of parts, lines and figures published in community indexes and install them into your catalog (always with your confirmation).",

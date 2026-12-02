@@ -45,8 +45,12 @@ def build(win) -> None:
     win.btn_cat_folder = win._button(tr("catalogo.abrir_carpeta"), win._on_catalog_folder)
     win.btn_cat_folder.set_tooltip_text(tr("catalogo.abrir_carpeta_tip"))
     win.lbl_cat_hint = Gtk.Label(label=tr("catalogo.sin_catalogo_pista"), xalign=0, wrap=True, css_classes=["dim-label"])
-    win.btn_cat_use_installed = win._button("", win._on_use_installed_catalog)
-    win.btn_cat_use_installed.set_visible(False)
+    # selector de catálogo: el abierto y los instalados/recordados; elegir uno lo abre (se llena en `_sync_catalog_location`)
+    win.dd_catalog = Gtk.DropDown.new_from_strings([tr("catalogo.elegir_catalogo")])
+    win.dd_catalog.set_hexpand(True)
+    win.dd_catalog.set_tooltip_text(tr("catalogo.selector_tip"))
+    win._cat_choices, win._cat_dd_sig = [], None
+    win.dd_catalog.connect("notify::selected", win._on_catalog_selected)
     win.lbl_cat_dir = Gtk.Label(label="", xalign=0, wrap=True, selectable=True, css_classes=["dim-label"])
     win.btn_cat_review = win._button(tr("catalogo.revisar_las_piezas_elegidas_sin_generar"), win._on_catalog_review)
     win.btn_cat_scale = win._button(tr("common.escalar_la_figura_a_la_altura"), lambda *_: win.ctrl.scale_to_line())
@@ -63,9 +67,12 @@ def build(win) -> None:
 
     # ---- orden nuevo (etapa 6): primero los lugares de la figura (lo más usado), la gestión del catálogo en un menú
     places = _collapsible(box, tr("catalogo.lugares_de_la_figura"))
+    pick = Gtk.Box(spacing=6)
+    pick.append(Gtk.Label(label=tr("catalogo.selector_titulo"), xalign=0))
+    pick.append(win.dd_catalog)
+    places.append(pick)
     places.append(win.lbl_catalog)
     places.append(win.lbl_cat_hint)
-    places.append(win.btn_cat_use_installed)
     bar = Gtk.Box(spacing=6)
     bar.append(win.btn_cat_manage)
     bar.append(win.btn_cat_online)

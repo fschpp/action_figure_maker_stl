@@ -1,3 +1,19 @@
+## Current Focus — Selector de catálogos en la pestaña Catálogo (2026-12-02, sobre main 876809a, rama `selector_catalogos`, versión 0.2.3)
+**Problema.** Con varios catálogos instalados (una carpeta por línea) solo se podía cambiar de uno a otro pasando por «Administrar catálogo». Para quien solo descarga e imprime hacía falta un camino de un clic.
+**Hecho.** Un desplegable «Catálogo:» arriba de «Lugares de la figura» lista los instalados desde internet, los recordados y el abierto (`carpetas.catalog_choices`, ordenados por nombre y sin repetir); elegir uno lo abre (`ctrl.open_catalog`) y, si falla, la lista vuelve al que seguía abierto. Sin catálogo abierto muestra «Elegí un catálogo…» y una pista. Reemplaza al botón «Abrir el catálogo instalado» de 0.2.2 (se quitaron su handler y su clave de traducción). Textos es/en/pt; versión 0.2.3 (pyproject, `__init__`, metainfo); tests de `line_name` y `catalog_choices` en `tests/test_carpetas.py`.
+**Verificado.** `test_carpetas.py` (12), `test_i18n`, `test_color_i18n`.
+**No verificado.** Sin GTK ni pantalla acá: `window.py` y `steps/catalogo.py` solo se compilaron; el comportamiento del desplegable (no disparar «selected» al redibujar la lista, volver al catálogo anterior si falla abrir) hay que probarlo a mano en la ventana real.
+
+### Todo List
+- [x] Done: `catalog_choices` / `line_name`, selector en la pestaña Catálogo, traducciones, versión 0.2.3, tests
+- [/] In Progress: aplicar el patch y probar el selector en la ventana real
+- [ ] Todo: etiqueta `v0.2.3` para publicar el Flatpak
+- [ ] Todo (opcional): mostrar también el selector en la ventana «Armar figura desde catálogo»
+
+### Latest Blockers/Discoveries
+- El selector solo ofrece catálogos con `linea.json`; las carpetas recordadas que ya no existen se ignoran.
+- Dos catálogos con el mismo nombre se distinguen agregando su carpeta (`nombre — ~/ruta`).
+
 ## Current Focus — Catálogos instalados a la vista, sobre todo en el Flatpak (2026-12-02, sobre main 0fc7e93, rama `catalogo_visible`, versión 0.2.2)
 **Problema.** Dentro del Flatpak los catálogos que se instalan desde internet quedan en `~/.var/app/io.github.fschpp.ActionFigureMaker/data/afm/catalogos/` y la interfaz no lo decía: tras instalar, la ventana principal seguía «Sin catálogo abierto» y «Armar figura» / «Administrar catálogo» abrían vacíos. Las rutas ya salían de `$XDG_DATA_HOME` (no era un fallo de ruta): faltaba avisar y abrir el catálogo.
 **Hecho.** `gui/carpetas.py` (ruta de catálogos, listado de instalados, `short_path`, `open_folder` con `Gtk.FileLauncher` y respaldo `Gio.AppInfo`); pestaña Catálogo: pista cuando no hay catálogo, botón «Abrir catálogo instalado «X»», botón «Abrir carpeta» y la ruta visible; tras instalar, si no había catálogo abierto se abre solo, y el informe suma «Abrir carpeta» y «Usar este catálogo»; textos es/en/pt; versión 0.2.2 (pyproject, `__init__`, metainfo); `tests/test_carpetas.py` (8) y 2 tests nuevos en `test_install_confirm_window_real.py`.

@@ -1716,11 +1716,14 @@
   "simetria": "Simetria +"
  },
  "catalogo": {
+  "selector_titulo": "Catálogo:",
+  "elegir_catalogo": "Escolha um catálogo…",
+  "selector_tip": "Os catálogos instalados pela internet e os que você usou antes. Escolher um o abre para montar figuras com as peças dele.",
+  "sin_catalogo_elegi": "Você ainda não escolheu um catálogo. Escolha um da lista para montar figuras com as peças dele.",
   "abrir_carpeta": "Abrir pasta",
   "abrir_carpeta_tip": "Abre, no gerenciador de arquivos, a pasta onde ficam os catálogos instalados pela internet.",
   "carpeta_catalogos": "Os catálogos instalados estão em: %{ruta}",
   "sin_catalogo_pista": "Ainda não há um catálogo aberto. Explore os catálogos on-line para instalar um, ou abra um que você já tenha.",
-  "usar_instalado": "Abrir o catálogo instalado «%{name}»",
   "error_abrir_carpeta": "Não foi possível abrir a pasta %{ruta}: %{error}",
   "explorar_catalogos_en_linea": "Explorar catálogos online…",
   "explorar_catalogos_en_linea_tip": "Busca pacotes de peças, linhas e figuras publicados em índices da comunidade e os instala no seu catálogo (sempre com a sua confirmação).",

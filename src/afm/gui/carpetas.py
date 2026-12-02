@@ -6,6 +6,7 @@ botón y abre sola el catálogo recién instalado. La parte sin GTK (rutas y lis
 """
 from __future__ import annotations
 
+import json
 import os
 
 from .. import instalar as I
@@ -29,6 +30,35 @@ def installed_catalogs() -> list[str]:
     except OSError:
         return []
     return [os.path.join(base, n) for n in names if os.path.isfile(os.path.join(base, n, "linea.json"))]
+
+
+def line_name(root: str) -> str:
+    """Nombre de la línea de un catálogo (`nombre` de su `linea.json`); si no se puede leer, el de la carpeta."""
+    try:
+        with open(os.path.join(root, "linea.json"), encoding="utf-8") as f:
+            name = json.load(f).get("nombre")
+        if isinstance(name, str) and name.strip():
+            return name.strip()
+    except (OSError, ValueError, AttributeError):
+        pass
+    return os.path.basename(os.path.normpath(root))
+
+
+def catalog_choices(open_root: str | None = None, recorded=()) -> list[tuple[str, str]]:
+    """Catálogos entre los que se puede elegir: `[(nombre para mostrar, carpeta)]`, sin repetir, ordenados por nombre.
+
+    Son los instalados desde internet (`installed_catalogs`), los que la aplicación recuerda (`recorded`, carpetas) y el abierto, si hay;
+    solo cuentan las carpetas que tienen `linea.json`. Si dos comparten nombre se les agrega la carpeta para distinguirlos.
+    """
+    roots: dict[str, str] = {}
+    for r in [*installed_catalogs(), *recorded, *([open_root] if open_root else [])]:
+        if r and os.path.isfile(os.path.join(r, "linea.json")):
+            roots.setdefault(os.path.realpath(r), os.path.abspath(r))
+    rows = sorted(((line_name(r), r) for r in roots.values()), key=lambda t: (t[0].lower(), t[1]))
+    count: dict[str, int] = {}
+    for name, _ in rows:
+        count[name] = count.get(name, 0) + 1
+    return [(f"{name} — {short_path(r)}" if count[name] > 1 else name, r) for name, r in rows]
 
 
 def short_path(path: str) -> str:
@@ -84,4 +114,4 @@ def open_folder(parent, path: str, on_error=None) -> None:
     launcher.launch(parent, None, done)
 
 
-__all__ = ["catalogs_dir", "ensure_dir", "in_flatpak", "installed_catalogs", "open_folder", "short_path"]
+__all__ = ["catalog_choices", "catalogs_dir", "ensure_dir", "in_flatpak", "installed_catalogs", "line_name", "open_folder", "short_path"]

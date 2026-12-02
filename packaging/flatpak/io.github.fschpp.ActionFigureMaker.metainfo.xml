@@ -13,6 +13,11 @@
   <url type="bugtracker">https://github.com/fschpp/action_figure_maker_stl/issues</url>
   <provides><binary>afm-gui</binary><binary>afm</binary></provides>
   <releases>
+    <release version="0.2.3" date="2026-12-02">
+      <description>
+        <p>Selector de catálogos en la pestaña Catálogo: lista los catálogos instalados desde internet y los usados antes, y elegir uno lo abre para armar figuras.</p>
+      </description>
+    </release>
     <release version="0.2.2" date="2026-12-02">
       <description>
         <p>Los catálogos instalados desde internet quedan a la vista: la pestaña Catálogo muestra la carpeta y la abre con un botón, el catálogo recién instalado se abre solo y el informe de instalación ofrece usarlo.</p>
