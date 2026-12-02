@@ -11,7 +11,7 @@ Desktop app for Linux (Python + GTK4).
 
 ## Features
 
-### From STL to a print-in-place figure
+### From STL to a print-in-place articulated action figure ready for 3D drinting in color
 
 * **Cutting by planes.** Define the symmetry plane and one plane per limb (3 points each) directly on the 3D model. Arms, legs, neck (head) and waist (turn) are separated along those planes, and you work on one side while the other is mirrored (live mirror).
 * **Automatic outlines.** Each limb gets a cut outline that the program proposes automatically from the figure's silhouette; you only fix vertices, and you can add a 2nd and 3rd outline for more complex cuts (for example the hip step on the legs).
