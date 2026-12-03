@@ -16,7 +16,7 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 
 from .. import catalog_ops as OPS  # noqa: E402
-from .catalog_manager import (ALL_STATES, ALL_TAGS, ALL_TYPES, COLUMNS, PIN_LEGEND, CatalogManager, JointEditor, PreviewRenderer,  # noqa: E402
+from .catalog_manager import (ALL_STATES, ALL_TAGS, ALL_TYPES, COLUMNS, PIN_LEGEND, CatalogManager, state_label, type_label, JointEditor, PreviewRenderer,  # noqa: E402
                               WristCutter, can_cut_ankle, can_cut_wrist, can_retouch, can_retune_joint, can_turn_color, detail_text, matches, next_row, row_cells, sort_pieces)
 from . import catalog_import as CI  # noqa: E402
 from . import import_zip_window as IZW  # noqa: E402
@@ -104,9 +104,10 @@ class CatalogManagerWindow(Gtk.Window):
         self.search.connect("search-changed", lambda *_: self._reload())
         box.append(self.search)
         row2 = Gtk.Box(spacing=6)                                  # los tres filtros en una sola fila
-        self.dd_type = Gtk.DropDown.new_from_strings([ALL_TYPES])
-        self.dd_fstate = Gtk.DropDown.new_from_strings([ALL_STATES])
-        self.dd_tag = Gtk.DropDown.new_from_strings([ALL_TAGS])
+        self._dd_raw: dict = {}                                    # valor interno de cada fila de un filtro (el texto mostrado va traducido)
+        self.dd_type = Gtk.DropDown.new_from_strings([loc(ALL_TYPES)])
+        self.dd_fstate = Gtk.DropDown.new_from_strings([loc(ALL_STATES)])
+        self.dd_tag = Gtk.DropDown.new_from_strings([loc(ALL_TAGS)])
         for dd in (self.dd_type, self.dd_fstate, self.dd_tag):
             dd.set_hexpand(True)
             dd.connect("notify::selected", lambda *_: None if self._updating else self._reload())
@@ -154,7 +155,7 @@ class CatalogManagerWindow(Gtk.Window):
         head = Gtk.Box(spacing=8, margin_start=8, margin_end=8)
         for key, title, width in COLUMNS:
             lab = Gtk.Label(xalign=0, width_chars=width, max_width_chars=width, ellipsize=Pango.EllipsizeMode.END,
-                            tooltip_text=tr("catalog_window.ordenar_por_title_otro_clic_invierte", title=title))
+                            tooltip_text=tr("catalog_window.ordenar_por_title_otro_clic_invierte", title=loc(title)))
             lab.add_css_class("heading")
             click = Gtk.GestureClick(button=1)
             click.connect("pressed", lambda *_a, k=key: self._on_sort(k))
@@ -167,7 +168,7 @@ class CatalogManagerWindow(Gtk.Window):
     def _sync_header(self) -> None:
         key, desc = self._sort
         for k, title, _w in COLUMNS:
-            self._head_labels[k].set_text(title + ((" ▼" if desc else " ▲") if k == key else ""))
+            self._head_labels[k].set_text(loc(title) + ((" ▼" if desc else " ▲") if k == key else ""))
 
     def _on_sort(self, key: str) -> None:
         self._sort = (key, not self._sort[1] if self._sort[0] == key else False)
@@ -216,7 +217,7 @@ class CatalogManagerWindow(Gtk.Window):
         frame = Gtk.Frame()
         frame.set_child(self.picture)
         box.append(frame)
-        legend = Gtk.Label(label=PIN_LEGEND, xalign=0, wrap=True)
+        legend = Gtk.Label(label=loc(PIN_LEGEND), xalign=0, wrap=True)
         legend.add_css_class("dim-label")
         box.append(legend)
 
@@ -291,7 +292,7 @@ class CatalogManagerWindow(Gtk.Window):
         """«Estado: [borrador ▾] [Aplicar a las elegidas]»: cambia el estado de una o varias versiones a la vez."""
         row = Gtk.Box(spacing=8, margin_start=6, margin_end=6)
         row.append(Gtk.Label(label=tr("catalog_window.estado"), xalign=0))
-        self.dd_state = Gtk.DropDown.new_from_strings(list(STATES))
+        self.dd_state = Gtk.DropDown.new_from_strings([state_label(s) for s in STATES])
         self.dd_state.set_tooltip_text(tr("catalog_window.borrador_validada_impresa_es_lo_unico"))
         row.append(self.dd_state)
         self.btn_state = Gtk.Button(label=tr("catalog_window.aplicar_a_las_elegidas"))
@@ -450,7 +451,7 @@ class CatalogManagerWindow(Gtk.Window):
         return b
 
     def _import_entry(self, kind: str, label: str) -> Gtk.Button:
-        b = Gtk.Button(label=label, tooltip_text=tr("catalog_window.afm_catalogo_comando_ayuda", comando=CI.FORMS[kind]['comando'], ayuda=CI.FORMS[kind]['ayuda']))
+        b = Gtk.Button(label=loc(label), tooltip_text=tr("catalog_window.afm_catalogo_comando_ayuda", comando=CI.FORMS[kind]['comando'], ayuda=CI.FORMS[kind]['ayuda']))
         b.connect("clicked", lambda _b, k=kind: self._open_import(k))
         self._import_buttons.append(b)
         return b
@@ -1823,43 +1824,33 @@ class CatalogManagerWindow(Gtk.Window):
 
     # ------------------------------------------------------------ lista
     def _type_filter(self) -> str | None:
-        item = self.dd_type.get_selected_item()
-        txt = item.get_string() if item is not None else ALL_TYPES
-        return None if txt == ALL_TYPES else txt
-
-    def _type_names(self) -> list[str]:
-        model = self.dd_type.get_model()
-        names = [model.get_string(i) for i in range(model.get_n_items())] if model is not None else []
-        return sorted(n for n in names if n != ALL_TYPES)
-
-    def _fill_types(self, present: list[str]) -> None:
-        current = self._type_filter()
-        names = [ALL_TYPES] + sorted(set(present))
-        self._updating = True
-        try:
-            self.dd_type.set_model(Gtk.StringList.new(names))
-            self.dd_type.set_selected(names.index(current) if current in names else 0)
-        finally:
-            self._updating = False
+        return self._dd_value(self.dd_type)
 
     @staticmethod
-    def _dd_value(dd: Gtk.DropDown, all_label: str) -> str | None:
-        item = dd.get_selected_item()
-        txt = item.get_string() if item is not None else all_label
-        return None if txt == all_label else txt
+    def _noop_label(v: str) -> str:
+        return v
 
-    def _fill_dd(self, dd: Gtk.DropDown, all_label: str, present: list[str]) -> None:
+    def _dd_value(self, dd: Gtk.DropDown, _all_label=None) -> str | None:
+        """Valor interno elegido en un filtro (None = «todos»); lo que se ve en la lista va traducido."""
+        raw = self._dd_raw.get(dd, [])
+        i = dd.get_selected()
+        return raw[i - 1] if 1 <= i <= len(raw) else None
+
+    def _fill_dd(self, dd: Gtk.DropDown, all_label, present: list[str], label_of=None) -> None:
         """Lista del filtro con lo que hay en el catálogo (conserva la elección si sigue existiendo)."""
+        label_of = label_of or self._noop_label
+        raw = sorted(set(present))
+        names = [loc(all_label)] + [label_of(v) for v in raw]
         model = dd.get_model()
         have = [model.get_string(i) for i in range(model.get_n_items())] if model is not None else []
-        names = [all_label] + sorted(set(present))
-        if have == names:
+        if have == names and self._dd_raw.get(dd) == raw:
             return
-        current = self._dd_value(dd, all_label)
+        current = self._dd_value(dd)
+        self._dd_raw[dd] = raw
         self._updating = True
         try:
             dd.set_model(Gtk.StringList.new(names))
-            dd.set_selected(names.index(current) if current in names else 0)
+            dd.set_selected(raw.index(current) + 1 if current in raw else 0)
         finally:
             self._updating = False
 
@@ -1907,13 +1898,12 @@ class CatalogManagerWindow(Gtk.Window):
         self._kb_index = None                                # las filas se rehacen: las flechas siguen desde lo elegido
         self._signature = self._disk_signature()
         everything = self.ctrl.catalog_pieces()              # una sola lectura del catálogo por recarga
-        if sorted({m.tipo for m in everything}) != self._type_names():
-            self._fill_types([m.tipo for m in everything])
-        for dd, label, vals in ((self.dd_fstate, ALL_STATES, [m.estado for m in everything]),
-                                (self.dd_tag, ALL_TAGS, [t for m in everything for t in m.etiquetas])):
-            self._fill_dd(dd, label, vals)
+        for dd, label, vals, label_of in ((self.dd_type, ALL_TYPES, [m.tipo for m in everything], type_label),
+                                          (self.dd_fstate, ALL_STATES, [m.estado for m in everything], state_label),
+                                          (self.dd_tag, ALL_TAGS, [t for m in everything for t in m.etiquetas], None)):
+            self._fill_dd(dd, label, vals, label_of)
         text, tipo = self.search.get_text(), self._type_filter()
-        estado, etiqueta = self._dd_value(self.dd_fstate, ALL_STATES), self._dd_value(self.dd_tag, ALL_TAGS)
+        estado, etiqueta = self._dd_value(self.dd_fstate), self._dd_value(self.dd_tag)
         last: dict[str, int] = {}
         for m in everything:
             last[m.id] = max(last.get(m.id, 0), m.version)
@@ -2296,16 +2286,16 @@ class ImportDialog(Gtk.Window):
 
     def __init__(self, parent: Gtk.Window, kind: str, start, initial: dict | None = None):
         form = CI.FORMS[kind]
-        super().__init__(title=form["titulo"], transient_for=parent, modal=True, default_width=620)
+        super().__init__(title=loc(form["titulo"]), transient_for=parent, modal=True, default_width=620)
         self.kind, self._start, self._form = kind, start, form
         self._w: dict[str, Gtk.Widget] = {}
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_top=12, margin_bottom=12, margin_start=14, margin_end=14)
-        hint = Gtk.Label(label=form["ayuda"], xalign=0, wrap=True)
+        hint = Gtk.Label(label=loc(form["ayuda"]), xalign=0, wrap=True)
         hint.add_css_class("dim-label")
         outer.append(hint)
         grid = Gtk.Grid(row_spacing=6, column_spacing=10)
         for r, f in enumerate(form["campos"]):
-            lab = Gtk.Label(label=f.label + (" *" if f.required else ""), xalign=0, wrap=True, valign=Gtk.Align.START)
+            lab = Gtk.Label(label=loc(f.label) + (" *" if f.required else ""), xalign=0, wrap=True, valign=Gtk.Align.START)
             grid.attach(lab, 0, r, 1, 1)
             w = self._make_field(f)
             if f.help:

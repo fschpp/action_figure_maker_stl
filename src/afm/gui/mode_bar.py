@@ -109,7 +109,7 @@ def update(win, title: str) -> None:
     if info is None:
         win.mode_revealer.set_reveal_child(False)
         return
-    hint, acts = info
+    hint, acts = loc(info[0]), info[1]
     ctrl = win.ctrl
     if "preview" in acts and not ctrl.preview_here_available():
         acts = tuple(a for a in acts if a != "preview")     # p. ej. la silueta con torso de catálogo: no hay cadera ni hombro del modelo que simular
