@@ -1,0 +1,96 @@
+name: windows-factibilidad
+# Fase 0 de docs/PLAN_windows_msys2.md: ¿compila y pasa las pruebas doradas en Windows con MSYS2 (UCRT64)?
+# No empaqueta nada ni prueba la interfaz.
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [windows_msys2]
+    paths-ignore: ["**.md"]
+permissions: { contents: read }
+concurrency: { group: "windows-factibilidad-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  msys2:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    defaults:
+      run: { shell: "msys2 {0}" }
+    steps:
+      - name: Sin conversión de finales de línea
+        shell: pwsh
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-python
+            mingw-w64-ucrt-x86_64-python-pip
+            mingw-w64-ucrt-x86_64-python-setuptools
+            mingw-w64-ucrt-x86_64-python-wheel
+            mingw-w64-ucrt-x86_64-gtk4
+            mingw-w64-ucrt-x86_64-adwaita-icon-theme
+            mingw-w64-ucrt-x86_64-python-gobject
+            mingw-w64-ucrt-x86_64-python-cairo
+            mingw-w64-ucrt-x86_64-python-numpy
+            mingw-w64-ucrt-x86_64-python-scipy
+            mingw-w64-ucrt-x86_64-python-pillow
+            mingw-w64-ucrt-x86_64-python-trimesh
+            mingw-w64-ucrt-x86_64-python-shapely
+            mingw-w64-ucrt-x86_64-python-networkx
+            mingw-w64-ucrt-x86_64-python-scikit-image
+            mingw-w64-ucrt-x86_64-python-moderngl
+            mingw-w64-ucrt-x86_64-python-glcontext
+            mingw-w64-ucrt-x86_64-manifold
+            mingw-w64-ucrt-x86_64-tbb
+            mingw-w64-ucrt-x86_64-mapbox-earcut
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-nanobind
+            mingw-w64-ucrt-x86_64-python-build
+            mingw-w64-ucrt-x86_64-python-scikit-build-core
+            mingw-w64-ucrt-x86_64-python-setuptools-scm
+            mingw-w64-ucrt-x86_64-python-pytest
+      - name: Versiones de los paquetes
+        run: pacman -Q | grep '^mingw-w64-ucrt' | tee paquetes-msys2.txt
+      - name: Entorno virtual sobre los paquetes de pacman
+        run: python -m venv --system-site-packages .venv
+      - name: Compilar fast-simplification (obligatoria)
+        env: { CMAKE_GENERATOR: Ninja, CC: gcc, CXX: g++, CXXFLAGS: "-include cstdio" }
+        run: |
+          source .venv/bin/activate
+          python -m pip install --no-deps --no-build-isolation fast-simplification==0.2.0
+      - name: Compilar pymeshfix (opcional)
+        continue-on-error: true
+        env: { CMAKE_GENERATOR: Ninja, CC: gcc, CXX: g++ }
+        run: |
+          source .venv/bin/activate
+          python -m pip install --no-deps --no-build-isolation pymeshfix==0.18.1
+      - name: Instalar python-i18n y la app
+        id: app
+        run: |
+          source .venv/bin/activate
+          python -m pip install --no-deps python-i18n==0.3.9
+          python -m pip install --no-deps --no-build-isolation .
+      - name: Importar todo
+        run: |
+          source .venv/bin/activate
+          python -c "import gi; gi.require_version('Gtk','4.0'); from gi.repository import Gtk; import cairo, numpy, scipy, PIL, trimesh, shapely, networkx, skimage, moderngl, manifold3d, mapbox_earcut, fast_simplification, i18n, afm; print('OK: GTK', Gtk.get_major_version(), Gtk.get_minor_version(), Gtk.get_micro_version())"
+          python -c "import pymeshfix; print('OK: pymeshfix')" || echo "::warning::pymeshfix no está disponible"
+      - name: Pruebas doradas (entorno MSYS2)
+        if: ${{ !cancelled() && steps.app.outcome == 'success' }}
+        env: { PYTHONUTF8: "1" }
+        run: |
+          source .venv/bin/activate
+          python -m pytest -q -p no:cacheprovider tests/test_golden.py
+      - name: Pruebas doradas (sin MSYSTEM, como la app instalada)
+        if: ${{ !cancelled() && steps.app.outcome == 'success' }}
+        env: { PYTHONUTF8: "1" }
+        run: |
+          source .venv/bin/activate
+          env -u MSYSTEM python -c "import os; print('separador:', os.sep)"
+          env -u MSYSTEM python -m pytest -q -p no:cacheprovider tests/test_golden.py
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: paquetes-msys2, path: paquetes-msys2.txt, if-no-files-found: ignore }
