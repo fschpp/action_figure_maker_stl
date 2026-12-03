@@ -1,18 +1,21 @@
-## Current Focus — Plan de versión nativa para Windows con MSYS2 (2026-12-03, rama windows_msys2, base main d99b637)
-**Objetivo inmediato.** Revisar `docs/PLAN_windows_msys2.md` y correr la Fase 0 (factibilidad en GitHub Actions) en una rama `windows_msys2`.
-**Hecho.** Plan escrito: revisión estática del código para Windows, dependencias contra las recetas de msys2/MINGW-packages (`2e790b1`) y PyPI, diseño de empaquetado, fases, aceptación, riesgos y plan B.
-**Verificado (en Linux).** `tests/test_golden.py` (muñeco) pasa con manifold3d 3.4.1 + mapbox_earcut 1.0.3 o 2.1.0 y sin pymeshfix; el YAML de la Fase 0 se parsea; `fast-simplification` 0.2.0 y `pymeshfix` 0.18.1 se construyen desde sdist.
-**No verificado.** Nada se compiló ni se ejecutó en Windows o MSYS2; el workflow de la Fase 0 no se corrió; la suite completa no se corrió.
+## Current Focus — Versión nativa para Windows con MSYS2: Fase 0 superada, Fase 1 en curso (2026-12-03, rama windows_msys2, base main d99b637)
+**Objetivo inmediato.** Analizar la línea base de la suite completa en Windows y en Linux (`windows-suite.yml`, corrida 47182218739, commit `39de86c`) y empezar las correcciones de la Fase 1 de `docs/PLAN_windows_msys2.md`.
+**Verificado en Windows (GitHub Actions, corrida 47180737534, commit `184847e`).** Compilan `fast-simplification` 0.2.0 y `pymeshfix` 0.18.1 (parcheado); importan todas las dependencias (Python 3.14.10, GTK 4.24.2); doradas 4 pasan / 6 salteadas en consola MSYS2; doradas + reparación 5 / 6 desde `pwsh` sin `MSYSTEM`.
+**Verificado antes en Linux.** Doradas (muñeco) con manifold3d 3.4.1 + mapbox_earcut 1.0.3 o 2.1.0 y sin `pymeshfix`; los dos paquetes se construyen desde sdist.
+**No verificado.** Interfaz y visor 3D en una máquina real; empaquetado e instalador; resultado de la suite completa.
 
 ### Todo List
 - [x] Done: plan `docs/PLAN_windows_msys2.md`
-- [/] In Progress: revisión del plan por el cliente
 - [x] Done: rama `windows_msys2` creada con el plan (2026-12-03)
-- [ ] Todo: `.gitattributes` y workflow `windows-factibilidad.yml`
-- [ ] Todo: Fases 1 a 5 del plan
+- [x] Done: Fase 0 — `.gitattributes`, `windows-factibilidad.yml`, `packaging/windows/compilar_pymeshfix.sh`
+- [/] In Progress: Fase 1 — línea base de la suite completa
+- [ ] Todo: Fase 1 — correcciones H3, H4, H6, H7, H8
+- [ ] Todo: Fases 2 a 5 del plan
 
 ### Latest Blockers/Discoveries
-- Sin `fast_simplification` la prueba dorada falla: `holgura «cabeza»: 0.4705 → 0.4772`. Es obligatoria y no tiene paquete en MSYS2.
+- `pymeshfix` en MinGW: `io.cpp:903:14: error: cast from 'void*' to 'long int' loses precision [-fpermissive]` (3 conversiones); resuelto con parche a `intptr_t`.
+- Dentro de la consola MSYS2, `env -u MSYSTEM` no cambia `os.sep` (siguió `/`); desde `pwsh` sin la variable es `\`.
+- Sin `fast_simplification` la prueba dorada falla: `holgura «cabeza»: 0.4705 → 0.4772`.
 - El paquete `manifold` de MSYS2 incluye el módulo de Python (`-DMANIFOLD_PYBIND=ON`).
 - `gui/render.py:515` fija `backend="egl"`; 31 lecturas o escrituras de texto sin `encoding=` en 11 archivos; `papelera.py` es solo freedesktop.
 - Falta una persona con Windows 10 real para probar el visor 3D.
