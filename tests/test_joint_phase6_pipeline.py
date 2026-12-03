@@ -1,4 +1,4 @@
-"""Fase 6 en `pipeline.build`: el pasador suelto (`disc_pin`) en hombro y cadera, y la «pila» de rótula + giro por la cadena de la Fase 3."""
+"""Fase 6 en `pipeline.build`: la bisagra con pasador suelto (`pin_hinge`, sola y en el doble pivote) y la «pila» de rótula + giro."""
 import dataclasses
 
 import numpy as np
@@ -9,7 +9,7 @@ from afm.joint_types import fields as JF
 from afm import pipeline as P
 from afm import solids as S
 from afm.joints import JointSpec
-from afm.params import Params
+from afm.params import HingeSpec, Params
 from afm.planes import Plane
 from afm.project import demo_project
 from afm.testfigure import make_doll
@@ -17,58 +17,64 @@ from afm.testfigure import make_doll
 TOL = 1e-4
 
 
-def _build(mech: str, name: str, loose: bool = True, **kw):
+ELBOW = dict(name="codo", limb="brazo", kind="elbow", plane=Plane.from_normal((0, 0, 59.0), (0, 0, 1), "art"), axis_center=(18.5, 0.0, 62.0),
+             hinge=HingeSpec(pin_d=2.0, pin_len=0.6, tongue_t=2.0, end_r=3.0))
+
+
+def _build_elbow(joint, loose=True):
     proj = demo_project()
     p = dataclasses.replace(proj.params, decimate=0, allow_loose_pieces=loose)
-    limbs = [dataclasses.replace(l, mechanism=mech, **kw) if l.name == name else l for l in proj.limbs]
-    return P.build(S.to_manifold(make_doll()), limbs, p, proj.symmetry), p, limbs
+    return P.build(S.to_manifold(make_doll()), proj.limbs, p, proj.symmetry, joints=[joint]), p, proj.limbs
 
 
 @pytest.fixture(scope="module")
-def arm():
-    return _build("disc_pin", "brazo")
+def pin_elbow():
+    j = JointSpec(type="pin_hinge", **ELBOW)
+    return _build_elbow(j) + (j,)
 
 
-def test_disc_pin_is_refused_until_loose_pieces_are_allowed():
+@pytest.fixture(scope="module")
+def double_pin_elbow():
+    j = JointSpec(type="double_hinge", type_params={"spacing": 9.0, "loose_pins": True}, **ELBOW)
+    return _build_elbow(j) + (j,)
+
+
+def test_pin_hinge_is_refused_until_loose_pieces_are_allowed():
     with pytest.raises(ValueError, match="allow_loose_pieces"):
-        _build("disc_pin", "brazo", loose=False)
+        _build_elbow(JointSpec(type="pin_hinge", **ELBOW), loose=False)
 
 
-def test_disc_pin_is_only_offered_when_loose_pieces_are_allowed():
-    off = lambda p: {o.type_id for o in JT.offer(p, "hombro")}
-    assert "disc_pin" not in off(Params()) and "disc_pin" in off(Params(allow_loose_pieces=True))
-    assert "hombro" in JT.get("disc_pin").slots and JT.resolve.class_requirements("hombro", Params(joints={"hombro": {"type": "disc_pin"}})) is not None
-
-
-def test_arm_with_a_loose_pin_has_one_pin_per_side_sitting_in_its_channel_without_touching(arm):
-    res, p, limbs = arm
-    assert {"pasador_brazo_izq", "pasador_brazo_der"} <= set(res.pieces)
-    a, b = res.pieces["pasador_brazo_izq"], res.pieces["pasador_brazo_der"]
-    assert abs(a.volume() - b.volume()) < TOL and a.volume() > 10                                     # el derecho es el espejo del izquierdo
-    assert np.allclose(np.asarray(a.bounding_box(), float).reshape(2, 3)[:, 1], np.asarray(b.bounding_box(), float).reshape(2, 3)[:, 1])
-    torso = res.pieces["torso"]
+def test_elbow_with_a_loose_axis_has_one_axis_per_side_that_touches_neither_part(pin_elbow):
+    (res, p, limbs, j) = pin_elbow
+    assert {"eje_codo_izq", "eje_codo_der"} <= set(res.pieces)
+    a, b = res.pieces["eje_codo_izq"], res.pieces["eje_codo_der"]
+    assert abs(a.volume() - b.volume()) < TOL and a.volume() > 10                      # el derecho es el espejo del izquierdo
     for side in ("izq", "der"):
-        pin = res.pieces[f"pasador_brazo_{side}"]
-        assert float(S.intersection(pin, torso).volume()) < TOL and float(S.intersection(pin, res.pieces[f"brazo_{side}"]).volume()) < TOL
-        assert pin.min_gap(torso, 3.0) >= p.clearance - 0.05                                           # canal con holgura
+        pin = res.pieces[f"eje_codo_{side}"]
+        for part in ("brazo", "antebrazo", "torso"):
+            assert float(S.intersection(pin, res.pieces[part if part == "torso" else f"{part}_{side}"]).volume()) < TOL
+    assert res.report["joints"]["codo"]["tipo"] == "pin_hinge" and res.report["joints"]["codo"]["eje"]["fit_mm"] == 0.1
 
 
-def test_arm_with_a_loose_pin_validates_and_reports_the_loose_piece(arm):
-    res, p, limbs = arm
-    v = P.validate(res, p, limbs)
+def test_elbow_with_a_loose_axis_validates_and_warns_that_it_is_loose(pin_elbow):
+    (res, p, limbs, j) = pin_elbow
+    v = P.validate(res, p, limbs, joints=[j])
     assert v["ok"], v["problems"]
-    assert any("suelta" in x for x in v["avisos"])
-    r = res.report["limbs"]["brazo"]
-    assert r["mecanismo"] == "pasador_suelto" and r["pasador_suelto"]["pin_len"] == 10.0
-    assert not any("vástago" in x and "brazo" in x for x in v["problems"])                              # no se mide como hongo
+    assert any("eje suelto" in x for x in v["avisos"])
 
 
-def test_leg_with_a_loose_pin_still_reaches_the_sitting_pose():
-    res, p, limbs = _build("disc_pin", "pierna")
-    assert res.report["limbs"]["pierna"]["sweep"][1] >= 90.0
-    v = P.validate(res, p, limbs)
+def test_double_elbow_with_loose_pins_gives_four_axes_and_the_links_axis_follows_the_link(double_pin_elbow):
+    (res, p, limbs, j) = double_pin_elbow
+    assert {"eje_codo_a_izq", "eje_codo_b_izq", "eje_codo_a_der", "eje_codo_b_der"} <= set(res.pieces)
+    v = P.validate(res, p, limbs, joints=[j])
     assert v["ok"], v["problems"]
-    assert {"pasador_pierna_izq", "pasador_pierna_der"} <= set(res.pieces)
+    flex = {x.name: 40.0 for x in res.joint_specs}
+    still = P.posed_pieces(res, 0.0, {k: 0.0 for k in flex})
+    bent = P.posed_pieces(res, 0.0, flex)
+    c = lambda m: np.asarray(m.bounding_box(), float).reshape(2, 3).mean(axis=0)
+    assert np.linalg.norm(c(bent["eje_codo_a_izq"]) - c(still["eje_codo_a_izq"])) < 1e-6          # el primero es solidario con el brazo: no se mueve
+    assert np.linalg.norm(c(bent["eje_codo_b_izq"]) - c(still["eje_codo_b_izq"])) > 1.0            # el segundo viaja con el eslabón
+    assert float(S.intersection(bent["eje_codo_b_izq"], bent["eslabon_codo_izq"]).volume()) < TOL
 
 
 def test_ball_at_the_shoulder_plus_a_twist_in_the_arm_is_a_stack_built_by_the_chain():
@@ -147,42 +153,3 @@ def test_a_joint_between_the_face_and_the_stack_swivel_is_refused_with_a_reason(
                      plane=Plane.from_normal((17.2, 0.0, 60.0), (1, 0, 0), "art"), axis_center=(17.2, 0.0, 60.0))
     with pytest.raises(ValueError, match="queda entre"):
         _stack_build(extra_joints=[near], offset=8.0)
-
-
-# --- pasador suelto: vista en pose y figuras asimétricas ---------------------------------------------------------------------------------
-def test_the_loose_pin_shows_in_the_posed_view_where_it_sits_in_the_torso(arm):
-    res, p, limbs = arm
-    for angle in (0.0, 60.0):
-        posed = P.posed_pieces(res, angle)
-        for side in ("izq", "der"):
-            pin = posed[f"pasador_brazo_{side}"]
-            assert abs(pin.volume() - res.pieces[f"pasador_brazo_{side}"].volume()) < TOL           # no gira con el miembro
-            assert float(S.intersection(pin, posed[f"brazo_{side}"]).volume()) < TOL
-            assert float(S.intersection(pin, res.pieces["torso"]).volume()) < TOL
-
-
-@pytest.fixture(scope="module")
-def asym_loose():
-    """Brazo izquierdo de hongo y brazo derecho con pasador suelto: cada lado se corta y se arma con lo suyo."""
-    proj = demo_project()
-    p = dataclasses.replace(proj.params, decimate=0, allow_loose_pieces=True)
-    right = [dataclasses.replace(l.mirrored(), mechanism="disc_pin") if l.name == "brazo" else l.mirrored() for l in proj.limbs]
-    return P.build(S.to_manifold(make_doll()), proj.limbs, p, proj.symmetry, limbs_right=right), p, proj.limbs
-
-
-def test_asymmetric_figure_takes_the_loose_pin_from_the_side_that_has_it(asym_loose):
-    res, p, limbs = asym_loose
-    assert res.right is not None and "pasador_brazo_der" in res.pieces and "pasador_brazo_izq" not in res.pieces
-    torso = res.pieces["torso"]
-    pin = res.pieces["pasador_brazo_der"]
-    assert np.asarray(pin.bounding_box(), float).reshape(2, 3)[:, 0].max() < 0       # queda del lado −X
-    assert float(S.intersection(pin, torso).volume()) < TOL and float(S.intersection(pin, res.pieces["brazo_der"]).volume()) < TOL
-
-
-def test_asymmetric_figure_validates_and_its_posed_view_uses_the_right_side_build(asym_loose):
-    res, p, limbs = asym_loose
-    v = P.validate(res, p, limbs)
-    assert v["ok"], v["problems"]
-    posed = P.posed_pieces(res, 30.0)
-    assert "pasador_brazo_der" in posed and "pasador_brazo_izq" not in posed
-    assert abs(posed["pasador_brazo_der"].volume() - res.pieces["pasador_brazo_der"].volume()) < TOL

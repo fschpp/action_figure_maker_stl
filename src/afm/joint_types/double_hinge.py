@@ -30,6 +30,8 @@ class DoubleHingeSpec:
     """Medidas del doble pivote (mm y grados absolutos). `total_flex`: flexión total de las dos bisagras sumadas."""
     spacing: float = 14.0          # distancia entre los dos planos de articulación (= largo del eslabón)
     total_flex: float = DEFAULT_TOTAL_FLEX
+    loose_pins: bool = False       # cada eje es un pasador suelto (`pin_hinge`, la rodilla del render): pide `Params.allow_loose_pieces`
+    pin_fit: float = 0.1           # con `loose_pins`: holgura radial del agujero del brazo (el ajuste del eje), mm
 
 
 def min_spacing(joint: JointSpec, params: Params) -> float:
@@ -59,6 +61,11 @@ def expand(joint: JointSpec, toward: np.ndarray, params: Params, spec: DoubleHin
     """Las dos bisagras en serie que arman el doble pivote. `toward` es un punto del lado proximal (la cara de contacto): orienta el
     plano. Con el miembro de pie la segunda bisagra queda `spacing` mm más hacia la punta que la primera."""
     spec = spec or spec_of(joint, params)
+    if spec.loose_pins:
+        from .pin_hinge import require_loose
+        require_loose(params, f"double_hinge «{joint.name}»")
+    kind = "pin_hinge" if spec.loose_pins else "hinge"
+    tp = {"fit": float(spec.pin_fit)} if spec.loose_pins else None
     need = min_spacing(joint, params)
     if spec.spacing < need - 1e-9:
         raise ValueError(f"«{joint.name}»: el eslabón del doble pivote mide {spec.spacing:g} mm y necesita al menos {need:.1f} mm "
@@ -76,9 +83,9 @@ def expand(joint: JointSpec, toward: np.ndarray, params: Params, spec: DoubleHin
     prox, dist = joint.names()
     mid = link_name(joint)
     plane_b = Plane.from_normal(np.asarray(joint.plane.origin, float) + step, n, joint.plane.name)
-    a = replace(joint, name=f"{joint.name}_a", type="hinge", type_params=None, hinge=hg, flex_range=half, print_flex=pf,
+    a = replace(joint, name=f"{joint.name}_a", type=kind, type_params=tp, hinge=hg, flex_range=half, print_flex=pf,
                 prox_name=prox, dist_name=mid)
-    b = replace(joint, name=f"{joint.name}_b", type="hinge", type_params=None, hinge=hg, flex_range=half, print_flex=pf,
+    b = replace(joint, name=f"{joint.name}_b", type=kind, type_params=tp, hinge=hg, flex_range=half, print_flex=pf,
                 plane=plane_b, axis_center=tuple(float(x) for x in np.asarray(joint.axis_center, float) + step),
                 prox_name=mid, dist_name=dist)
     return [a, b]
@@ -90,7 +97,7 @@ class DoubleHinge:
     labels = {"es": "Doble pivote", "en": "Double pin", "pt": "Pivô duplo"}
     params_cls = DoubleHingeSpec
     slots = frozenset({"rodilla", "codo"})
-    param_ranges = {"spacing": (6.0, 30.0, 0.5), "total_flex": (30.0, 180.0, 5.0)}
+    param_ranges = {"spacing": (6.0, 30.0, 0.5), "total_flex": (30.0, 180.0, 5.0), "pin_fit": (0.0, 0.4, 0.05)}
     form_cls = DoubleHingeSpec
 
     def default_params(self, params: Params, slot: str) -> DoubleHingeSpec:
@@ -111,13 +118,17 @@ class DoubleHinge:
             raise ValueError("double_hinge: `site.jp` tiene que ser el JointSpec (plano y eje) de la articulación")
         a, b = expand(joint, site.face.center, site.params)
         site.say(f"Articulación {joint.name} (doble pivote)…")
-        ja = build_joint(site.child, a, site.face.center, site.params, site.segments, site.opts.get("rod_step", 0.25))
-        jb = build_joint(ja.distal, b, site.face.center, site.params, site.segments, site.opts.get("rod_step", 0.25))
+        loose = a.type == "pin_hinge"
+        kw = {"loose_pin": True, "pin_fit": float(a.type_params["fit"])} if loose else {}
+        ja = build_joint(site.child, a, site.face.center, site.params, site.segments, site.opts.get("rod_step", 0.25), **kw)
+        jb = build_joint(ja.distal, b, site.face.center, site.params, site.segments, site.opts.get("rod_step", 0.25), **kw)
         ms = [RevoluteMotion(j.distal, j.center, np.asarray(j.axis, float) * j.sign, tuple(j.flex)) for j in (ja, jb)]
         host = [j.sweep for j in (ja, jb) if j.sweep is not None]
         warnings = list(ja.warnings) + list(jb.warnings)
+        extras = {"pasador_a": ja.pin, "pasador_b": jb.pin} if loose else {}
         return JointResult(pieces={"prox": ja.proximal, "mid": jb.proximal, "dist": jb.distal},
-                           cutters={"parent": [], "host": host}, motion=ms[0],
+                           cutters={"parent": [], "host": host}, motion=ms[0], extras=extras,
+                           assembly="post_assembly" if loose else "print_in_place",
                            report={"motions": ms, "spacing_mm": float(spec_of(joint, site.params).spacing), "avisos": warnings},
                            warnings=warnings, native=[ja, jb])
 

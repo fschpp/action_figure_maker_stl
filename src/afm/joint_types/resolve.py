@@ -73,7 +73,7 @@ def joint_type_id(joint, p) -> str:
 
 def joint_overrides(joint, p) -> dict:
     out: dict = {}
-    if joint_type_id(joint, p) == "double_hinge":
+    if joint_type_id(joint, p) in ("double_hinge", "pin_hinge"):
         return out                      # sus medidas (eslabón, flexión total) no son campos de la bisagra: las lee `double_hinge.spec_of`
     e = profile_entry(p, joint_slot(joint))
     if e and e["type"] == joint_type_id(joint, p):
@@ -169,15 +169,6 @@ def class_tcrotch(clase: str, params):
     return TCrotchSpec()
 
 
-def class_disc_pin(clase: str, params):
-    """Medidas del vástago con pasador suelto de la clase (las del tipo, con encima las del perfil si el tipo del lugar es `disc_pin`)."""
-    from .disc_pin import DiscPinSpec
-    e = profile_entry(params, clase) if clase in SWAPPABLE_CLASSES else None
-    if e and e["type"] == "disc_pin" and e.get("params"):
-        return replace_params(DiscPinSpec(), e["params"], clase)
-    return DiscPinSpec()
-
-
 def _class_jp(clase: str, params, type_id: str):
     if type_id == "detent":
         return class_detent(clase, params)
@@ -187,8 +178,6 @@ def _class_jp(clase: str, params, type_id: str):
         return class_tcrotch(clase, params)
     if type_id == "ball_swivel":
         return class_ball_swivel(clase, params)
-    if type_id == "disc_pin":
-        return class_disc_pin(clase, params)
     return class_pin(clase, params)
 
 

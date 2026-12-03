@@ -16,7 +16,7 @@ para que alrededor del bulón quede material (ver `HingeSpec` y `min_shoulder`).
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 
@@ -143,6 +143,9 @@ def min_shoulder(hinge: HingeSpec, p: Params) -> float:
     return hinge.pin_d / 2 + p.clearance + p.clearance + SHOULDER_WALL
 
 
+PIN_HOLE_EXTRA = 3.0      # mm que el agujero del brazo sigue más allá de la punta del eje suelto (`pin_hinge`)
+
+
 def _unit_axis(d) -> np.ndarray:
     ax = np.asarray(d, float)
     ax = ax / np.linalg.norm(ax)
@@ -230,6 +233,7 @@ class JointBuild:
     warnings: list = field(default_factory=list)
     sweep: S.Manifold | None = None     # barrido del distal ensanchado en todo el rango de flexión (talla padre y, en brazos, torso)
     tips: tuple = (0.0, 0.0)            # distancia del centro a la punta del bulón / bastago en (−eje, +eje)
+    pin: S.Manifold | None = None       # eje SUELTO (`pin_hinge`), en su sitio y pegado a la pieza proximal; None si el bastago es parte del distal
 
     def raw(self, flex_deg: float) -> float:
         return self.sign * flex_deg
@@ -239,15 +243,21 @@ class JointBuild:
 
 
 def build_joint(limb: S.Manifold, joint: JointSpec, toward: np.ndarray, p: Params, segments: int = 12,
-                rod_step: float = 0.25) -> JointBuild:
+                rod_step: float = 0.25, loose_pin: bool = False, pin_fit: float = 0.1) -> JointBuild:
     """Parte `limb` (miembro de pie, con su pasador) en proximal y distal. `toward` es un punto del lado
     proximal (la cara de contacto con el torso): orienta la normal del plano hacia él.
 
     `segments` (resolución de la dilatación por holgura) y `rod_step` (paso con que se mide el largo del bastago) solo
-    los baja la vista previa (`joint_preview`); con los valores por omisión sale lo de siempre."""
+    los baja la vista previa (`joint_preview`); con los valores por omisión sale lo de siempre.
+
+    `loose_pin` (tipo `pin_hinge`, plan de plugins §4.4): el bastago no se suelda a la lengüeta sino que es una pieza aparte (`JointBuild.pin`),
+    el EJE de la bisagra, que se mete a mano por un agujero pasante abierto en el brazo. La lengüeta lleva un agujero con la holgura de siempre
+    (gira libre sobre el eje) y el brazo, uno de `pin_fit` mm de holgura radial (el ajuste que sostiene el eje: se calibra con la probeta)."""
     if joint.kind not in KINDS:
         raise ValueError(f"tipo de articulación desconocido: {joint.kind!r}")
     hinge = hinge_for(joint, p)
+    if loose_pin:
+        hinge = replace(hinge, rod=True, rod_wall=0.0)     # eje de lado a lado: el agujero queda abierto en el brazo para poder meterlo
     axis = _unit_axis(joint.axis_dir)
     c = np.asarray(joint.axis_center, float)
     n = np.asarray(joint.plane.normal, float)
@@ -320,9 +330,21 @@ def build_joint(limb: S.Manifold, joint: JointSpec, toward: np.ndarray, p: Param
         bolts = [_rod(c, axis, hinge, tips[0], tips[1])]
     else:
         bolts = [_bolt(c, axis * s, hinge, 32) for s in (1.0, -1.0)]
-    distal = S.largest_component(S.union(body_dist, *bolts))
     grown_bolts = [dilate_anisotropic(b, p.clearance, p.axial_clearance, axis, segments) for b in bolts]
     sweep = S.union(sweep_body, *grown_bolts)
-    proximal = S.largest_component(S.difference(prox0, sweep))
+    pin = None
+    if loose_pin:
+        pin = bolts[0]
+        distal = S.largest_component(S.difference(body_dist, grown_bolts[0]))          # agujero pasante en la lengüeta, con holgura: gira libre
+        # el agujero del brazo se prolonga PIN_HOLE_EXTRA mm más allá de las puntas del eje hasta salir por el costado: así se puede meter y el
+        # eje queda unas décimas hundido (se empuja con un punzón)
+        hole_rod = _rod(c, axis, hinge, tips[0] + PIN_HOLE_EXTRA, tips[1] + PIN_HOLE_EXTRA)
+        hole = S.union(sweep_body, dilate_anisotropic(hole_rod, max(float(pin_fit), 0.0), 0.0, axis, segments))
+        proximal = S.largest_component(S.difference(prox0, hole))                    # agujero del brazo ajustado al eje
+        warnings.append(f"{joint.name}: eje suelto (Ø{hinge.pin_d:g} × {sum(tips):.1f} mm): no es print-in-place, hay que meterlo a mano "
+                        f"por el agujero del brazo (ajuste {pin_fit:g} mm)")
+    else:
+        distal = S.largest_component(S.union(body_dist, *bolts))
+        proximal = S.largest_component(S.difference(prox0, sweep))
     return JointBuild(proximal, distal, c, axis, sgn, (lo, hi), [float(a) for a in angles], h, radius, warnings,
-                      sweep, tips)
+                      sweep, tips, pin)

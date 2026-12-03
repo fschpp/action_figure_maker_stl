@@ -35,16 +35,16 @@ def ids() -> list[str]:
 
 from .ball import Ball  # noqa: E402  (los internos se registran al importar el paquete)
 from .detent import Detent  # noqa: E402
-from .disc_pin import DiscPin  # noqa: E402
 from .double_hinge import DoubleHinge  # noqa: E402
 from .hinge import Hinge  # noqa: E402
 from .mushroom import Mushroom  # noqa: E402
 from .offer import Offer, offer, offer_one  # noqa: E402,F401
+from .pin_hinge import PinHinge  # noqa: E402
 from .stack import BallSwivel, BallSwivelSpec, JointStack, StackSpec  # noqa: E402,F401
 from .swivel import Swivel  # noqa: E402
 from .tcrotch import TCrotch  # noqa: E402
 
-BUILTIN: frozenset[str] = frozenset({"mushroom", "detent", "hinge", "swivel", "ball", "tcrotch", "double_hinge", "disc_pin", "ball_swivel"})   # los que viajan con el motor: su versión es la del motor
+BUILTIN: frozenset[str] = frozenset({"mushroom", "detent", "hinge", "swivel", "ball", "tcrotch", "double_hinge", "pin_hinge", "ball_swivel"})   # los que viajan con el motor: su versión es la del motor
 
 
 def type_version(t: JointType) -> int:
@@ -80,7 +80,7 @@ def cache_key_info(params: Params) -> dict:
     return out
 
 
-for _t in (Mushroom(), Detent(), Hinge(), Swivel(), Ball(), TCrotch(), DoubleHinge(), DiscPin(), BallSwivel()):
+for _t in (Mushroom(), Detent(), Hinge(), Swivel(), Ball(), TCrotch(), DoubleHinge(), PinHinge(), BallSwivel()):
     register(_t)
 
 from . import double_hinge, resolve  # noqa: E402,F401  (qué tipo y qué medidas le tocan a cada miembro/articulación)

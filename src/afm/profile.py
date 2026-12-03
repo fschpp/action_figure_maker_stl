@@ -103,8 +103,8 @@ def probe_cell_summary(manifest: dict, cell: dict) -> str:
     if tipo == "tcrotch":
         return (f"holgura {cell['holgura']:g} mm, bola Ø{cell['bola']:g} mm, balanceo {cell['balanceo']:g}° / abertura {cell['abertura']:g}°, "
                 f"labio {cell['labio']:g} mm (T-crotch)")
-    if tipo == "pasador_suelto":
-        return f"holgura {cell['holgura']:g} mm, pasador Ø{cell['pasador']:g} mm × {cell['largo']:g} mm (pasador suelto)"
+    if tipo == "pasador_bisagra":
+        return f"ajuste del agujero {cell['ajuste']:g} mm, eje Ø{cell['eje']:g} mm (pasador de la bisagra)"
     if tipo == "bisagra":
         return (f"holgura radial {cell['holgura']:g} mm, axial {cell['holgura_axial']:g} mm, "
                 f"bulón Ø{cell['bulon']:g} mm")
@@ -155,6 +155,7 @@ def probe_cell_changes(manifest: dict, n: int, archivo: str | None = None) -> di
         rodilla y codo; llega con la Fase 3), así que se anota en el resumen;
       · rótula (ball): solo `clearance`: el Ø de la bola no tiene lugar en `Params` (como el vástago del giro), así que se anota en el resumen;
       · bisagra: `clearance`, `axial_clearance` y `hinge_pin.pin_d`;
+      · pasador de la bisagra (`pin_hinge`): solo `hinge_pin.pin_d` (el ajuste del agujero se anota en el resumen);
       · clic: la `DetentSpec` completa de la celda."""
     from .params import DetentSpec
 
@@ -163,8 +164,10 @@ def probe_cell_changes(manifest: dict, n: int, archivo: str | None = None) -> di
     if tipo == "hongo":
         pin = "hip_pin" if manifest.get("pasador") == "cadera" else "shoulder_pin"
         return {"clearance": float(cell["holgura"]), f"{pin}.shaft_d": float(cell["vastago"])}
-    if tipo in ("giro", "rotula", "tcrotch", "pasador_suelto"):
+    if tipo in ("giro", "rotula", "tcrotch"):
         return {"clearance": float(cell["holgura"])}
+    if tipo == "pasador_bisagra":                  # el ajuste (`PinHingeSpec.fit`) no tiene lugar en `Params`: se anota en el resumen; solo viaja el Ø
+        return {"hinge_pin.pin_d": float(cell["eje"])}
     if tipo == "bisagra":
         return {"clearance": float(cell["holgura"]), "axial_clearance": float(cell["holgura_axial"]),
                 "hinge_pin.pin_d": float(cell["bulon"])}
