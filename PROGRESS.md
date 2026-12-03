@@ -1,3 +1,23 @@
+## Current Focus — Plan de versión nativa para Windows con MSYS2 (2026-12-03, rama windows_msys2, base main d99b637)
+**Objetivo inmediato.** Revisar `docs/PLAN_windows_msys2.md` y correr la Fase 0 (factibilidad en GitHub Actions) en una rama `windows_msys2`.
+**Hecho.** Plan escrito: revisión estática del código para Windows, dependencias contra las recetas de msys2/MINGW-packages (`2e790b1`) y PyPI, diseño de empaquetado, fases, aceptación, riesgos y plan B.
+**Verificado (en Linux).** `tests/test_golden.py` (muñeco) pasa con manifold3d 3.4.1 + mapbox_earcut 1.0.3 o 2.1.0 y sin pymeshfix; el YAML de la Fase 0 se parsea; `fast-simplification` 0.2.0 y `pymeshfix` 0.18.1 se construyen desde sdist.
+**No verificado.** Nada se compiló ni se ejecutó en Windows o MSYS2; el workflow de la Fase 0 no se corrió; la suite completa no se corrió.
+
+### Todo List
+- [x] Done: plan `docs/PLAN_windows_msys2.md`
+- [/] In Progress: revisión del plan por el cliente
+- [x] Done: rama `windows_msys2` creada con el plan (2026-12-03)
+- [ ] Todo: `.gitattributes` y workflow `windows-factibilidad.yml`
+- [ ] Todo: Fases 1 a 5 del plan
+
+### Latest Blockers/Discoveries
+- Sin `fast_simplification` la prueba dorada falla: `holgura «cabeza»: 0.4705 → 0.4772`. Es obligatoria y no tiene paquete en MSYS2.
+- El paquete `manifold` de MSYS2 incluye el módulo de Python (`-DMANIFOLD_PYBIND=ON`).
+- `gui/render.py:515` fija `backend="egl"`; 31 lecturas o escrituras de texto sin `encoding=` en 11 archivos; `papelera.py` es solo freedesktop.
+- Falta una persona con Windows 10 real para probar el visor 3D.
+- Aclarar la licencia de `pymeshfix` (LICENSE: GPL v3; clasificador: AGPL v3) antes de distribuir.
+
 ## Current Focus — Selector de catálogos en la pestaña Catálogo (2026-12-02, sobre main 876809a, rama `selector_catalogos`, versión 0.2.3)
 **Problema.** Con varios catálogos instalados (una carpeta por línea) solo se podía cambiar de uno a otro pasando por «Administrar catálogo». Para quien solo descarga e imprime hacía falta un camino de un clic.
 **Hecho.** Un desplegable «Catálogo:» arriba de «Lugares de la figura» lista los instalados desde internet, los recordados y el abierto (`carpetas.catalog_choices`, ordenados por nombre y sin repetir); elegir uno lo abre (`ctrl.open_catalog`) y, si falla, la lista vuelve al que seguía abierto. Sin catálogo abierto muestra «Elegí un catálogo…» y una pista. Reemplaza al botón «Abrir el catálogo instalado» de 0.2.2 (se quitaron su handler y su clave de traducción). Textos es/en/pt; versión 0.2.3 (pyproject, `__init__`, metainfo); tests de `line_name` y `catalog_choices` en `tests/test_carpetas.py`.
