@@ -43,7 +43,8 @@ jobs:
             mingw-w64-ucrt-x86_64-python-scikit-image
             mingw-w64-ucrt-x86_64-python-moderngl
             mingw-w64-ucrt-x86_64-python-glcontext
-            mingw-w64-ucrt-x86_64-manifold
+            mingw-w64-ucrt-x86_64-clipper2
+            mingw-w64-ucrt-x86_64-pkgconf
             mingw-w64-ucrt-x86_64-tbb
             mingw-w64-ucrt-x86_64-mapbox-earcut
             mingw-w64-ucrt-x86_64-gcc
@@ -63,6 +64,7 @@ jobs:
         run: |
           python -m venv --system-site-packages .venv
           source .venv/bin/activate
+          bash packaging/windows/compilar_manifold.sh
           CXXFLAGS="-include cstdio" python -m pip install --no-deps --no-build-isolation fast-simplification==0.2.0
           bash packaging/windows/compilar_pymeshfix.sh
           python -m pip install --no-deps python-i18n==0.3.9
@@ -88,10 +90,10 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq python3-venv python3-gi python3-gi-cairo gir1.2-gtk-4.0 xvfb xauth libegl1 libgl1
-      - name: Entorno con las versiones de MSYS2
+      - name: Entorno con las mismas versiones que Windows
         run: |
           python3 -m venv --system-site-packages .venv
-          .venv/bin/pip install -q -e . manifold3d==3.4.1 mapbox_earcut==1.0.3 moderngl pillow pytest pytest-xdist pytest-timeout jsonschema rtree
+          .venv/bin/pip install -q -e . manifold3d==3.5.5 mapbox_earcut==1.0.3 moderngl pillow pytest pytest-xdist pytest-timeout jsonschema rtree
       - name: Suite completa
         env: { AFM_GOLDEN_FULL: "1" }
         run: xvfb-run -a .venv/bin/python -m pytest -p no:cacheprovider -n 4 --dist worksteal --timeout 900 -q -rfE --junitxml=linux.xml tests

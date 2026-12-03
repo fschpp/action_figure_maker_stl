@@ -42,7 +42,8 @@ jobs:
             mingw-w64-ucrt-x86_64-python-scikit-image
             mingw-w64-ucrt-x86_64-python-moderngl
             mingw-w64-ucrt-x86_64-python-glcontext
-            mingw-w64-ucrt-x86_64-manifold
+            mingw-w64-ucrt-x86_64-clipper2
+            mingw-w64-ucrt-x86_64-pkgconf
             mingw-w64-ucrt-x86_64-tbb
             mingw-w64-ucrt-x86_64-mapbox-earcut
             mingw-w64-ucrt-x86_64-gcc
@@ -57,6 +58,11 @@ jobs:
         run: pacman -Q | grep '^mingw-w64-ucrt' | tee paquetes-msys2.txt
       - name: Entorno virtual sobre los paquetes de pacman
         run: python -m venv --system-site-packages .venv
+      - name: Compilar manifold3d (la versión de pacman cambia la geometría)
+        env: { CMAKE_GENERATOR: Ninja, CC: gcc, CXX: g++ }
+        run: |
+          source .venv/bin/activate
+          bash packaging/windows/compilar_manifold.sh
       - name: Compilar fast-simplification (obligatoria)
         env: { CMAKE_GENERATOR: Ninja, CC: gcc, CXX: g++, CXXFLAGS: "-include cstdio" }
         run: |
@@ -83,6 +89,13 @@ jobs:
         run: |
           source .venv/bin/activate
           python -m pytest -q -p no:cacheprovider tests/test_golden.py
+      - name: Pruebas de paridad (figuras reales y las sensibles a manifold3d)
+        if: ${{ !cancelled() && steps.app.outcome == 'success' }}
+        env: { PYTHONUTF8: "1", AFM_GOLDEN_FULL: "1" }
+        run: |
+          source .venv/bin/activate
+          mapfile -t pruebas < <(tr -d '\r' < packaging/windows/pruebas_paridad.txt)
+          python -m pytest -q -p no:cacheprovider -rf "${pruebas[@]}"
       - name: Reparación de mallas con pymeshfix
         if: ${{ !cancelled() && steps.app.outcome == 'success' }}
         env: { PYTHONUTF8: "1" }
