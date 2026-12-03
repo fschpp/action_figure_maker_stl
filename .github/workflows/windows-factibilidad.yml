@@ -20,6 +20,7 @@ jobs:
         run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
       - uses: msys2/setup-msys2@v2
+        id: msys2
         with:
           msystem: UCRT64
           update: true
@@ -61,12 +62,11 @@ jobs:
         run: |
           source .venv/bin/activate
           python -m pip install --no-deps --no-build-isolation fast-simplification==0.2.0
-      - name: Compilar pymeshfix (opcional)
-        continue-on-error: true
+      - name: Compilar pymeshfix (con parche para Windows)
         env: { CMAKE_GENERATOR: Ninja, CC: gcc, CXX: g++ }
         run: |
           source .venv/bin/activate
-          python -m pip install --no-deps --no-build-isolation pymeshfix==0.18.1
+          bash packaging/windows/compilar_pymeshfix.sh
       - name: Instalar python-i18n y la app
         id: app
         run: |
@@ -76,21 +76,30 @@ jobs:
       - name: Importar todo
         run: |
           source .venv/bin/activate
-          python -c "import gi; gi.require_version('Gtk','4.0'); from gi.repository import Gtk; import cairo, numpy, scipy, PIL, trimesh, shapely, networkx, skimage, moderngl, manifold3d, mapbox_earcut, fast_simplification, i18n, afm; print('OK: GTK', Gtk.get_major_version(), Gtk.get_minor_version(), Gtk.get_micro_version())"
-          python -c "import pymeshfix; print('OK: pymeshfix')" || echo "::warning::pymeshfix no está disponible"
+          python -c "import gi; gi.require_version('Gtk','4.0'); from gi.repository import Gtk; import cairo, numpy, scipy, PIL, trimesh, shapely, networkx, skimage, moderngl, manifold3d, mapbox_earcut, fast_simplification, pymeshfix, i18n, afm; print('OK: GTK', Gtk.get_major_version(), Gtk.get_minor_version(), Gtk.get_micro_version())"
       - name: Pruebas doradas (entorno MSYS2)
         if: ${{ !cancelled() && steps.app.outcome == 'success' }}
         env: { PYTHONUTF8: "1" }
         run: |
           source .venv/bin/activate
           python -m pytest -q -p no:cacheprovider tests/test_golden.py
-      - name: Pruebas doradas (sin MSYSTEM, como la app instalada)
+      - name: Reparación de mallas con pymeshfix
         if: ${{ !cancelled() && steps.app.outcome == 'success' }}
         env: { PYTHONUTF8: "1" }
         run: |
           source .venv/bin/activate
-          env -u MSYSTEM python -c "import os; print('separador:', os.sep)"
-          env -u MSYSTEM python -m pytest -q -p no:cacheprovider tests/test_golden.py
+          python -m pytest -q -p no:cacheprovider tests/test_repair_meshfix.py
+      - name: Pruebas doradas (consola de Windows sin MSYSTEM, como la app instalada)
+        if: ${{ !cancelled() && steps.app.outcome == 'success' }}
+        shell: pwsh
+        env: { PYTHONUTF8: "1" }
+        run: |
+          Remove-Item Env:MSYSTEM -ErrorAction SilentlyContinue
+          $env:PATH = "${{ steps.msys2.outputs.msys2-location }}\ucrt64\bin;$env:PATH"
+          & .\.venv\bin\python.exe -c "import os, sys; print('separador:', os.sep, '| MSYSTEM:', os.environ.get('MSYSTEM')); sys.exit(os.sep != chr(92))"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & .\.venv\bin\python.exe -m pytest -q -p no:cacheprovider tests/test_golden.py tests/test_repair_meshfix.py
+          exit $LASTEXITCODE
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with: { name: paquetes-msys2, path: paquetes-msys2.txt, if-no-files-found: ignore }
