@@ -22,7 +22,7 @@ class Mushroom:
     api_version = API_VERSION
     labels = {"es": "Hongo", "en": "Mushroom", "pt": "Cogumelo"}
     params_cls = PinSpec
-    slots = frozenset({"hombro", "cadera", "brazo", "pierna", "tobillo"})
+    slots = frozenset({"hombro", "cadera", "brazo", "pierna", "tobillo", "cuello"})
 
     def default_params(self, params: Params, slot: str) -> PinSpec:
         """El pasador de la línea para ese lugar: cadera/pierna → `hip_pin`; tobillo → `foot_pin`; el resto → `shoulder_pin`."""

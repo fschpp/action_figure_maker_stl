@@ -1902,7 +1902,8 @@
    "biceps": "Bicep (swivel)",
    "muslo": "Thigh (swivel)",
    "canilla": "Shin (swivel)",
-   "tobillo": "Ankle"
+   "tobillo": "Ankle",
+   "cuello": "Neck (head)"
   },
   "campo": {
    "shaft_d": "Shaft Ø",

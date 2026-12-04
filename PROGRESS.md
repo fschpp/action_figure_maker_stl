@@ -1,3 +1,10 @@
+## Current Focus — Fase 7: cabeza que gira e inclina (rótula en el cuello) (2026-12-03)
+- Pedido del cliente: cabeza «ball disc» (gira + se inclina), 20° a cada lado, disco bajo el mentón. Se hizo con **rótula sola** en el cuello (una pieza, sin junta): la bola ya gira libre; el disco queda opcional (`JointStack`).
+- El cuello pasa a ser lugar intercambiable (`SWAPPABLE_CLASSES` + slots de `ball`/`mushroom`; el clic no). `head.build_head(neck=("ball", BallSpec))`, `HeadBuild.motion/ball`; defaults del cuello: 20°, relieve 10°, `twist` 0 (no se valida el giro: es lento).
+- Sin relieve la cabeza choca con el torso (hasta 485 mm³ en el muñeco); con relieve, no. Tests en `tests/test_head_ball.py`; rótulo «cuello» en es/en/pt.
+- 2 fallos que ya estaban en main (sin esto): `test_head_neck_ref[-24.0]` y `test_ports::test_extract_tolerates_a_slightly_tilted_cut_plane`.
+- **Pendiente:** probar con una figura real (Güemes) cuánto collar se talla y si 20° alcanza; la ranura superior del render.
+
 ## Current Focus — Plugins de articulación, Fase 6 (6): pin_hinge reemplaza a disc_pin (2026-12-02)
 - El render (ya en `docs/referencias/`) mostró que el pasador amarillo es el **eje de una bisagra** (rodilla de «double pin»: eslabón con dos agujeros y un pasador en cada uno). `disc_pin` (retención cruzada de un vástago con ranura) era una lectura equivocada: **eliminado** (tipo, pipeline, resolve, probetas, perfil, CLI, tests).
 - `pin_hinge` (rodilla/codo, `allow_loose_pieces`): `build_joint(loose_pin=True, pin_fit)` deja la lengüeta con agujero (holgura de siempre) y el brazo con un agujero pasante abierto de `fit` mm (0,1); `JointBuild.pin` = el eje suelto, solidario con la pieza proximal. `double_hinge` con `loose_pins` arma la rodilla del render.

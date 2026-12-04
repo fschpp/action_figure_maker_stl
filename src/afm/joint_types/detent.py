@@ -20,7 +20,7 @@ class Detent:
     api_version = API_VERSION
     labels = {"es": "Clic", "en": "Detent", "pt": "Clique"}
     params_cls = DetentSpec
-    slots = Mushroom.slots
+    slots = Mushroom.slots - {"cuello"}          # el clic no se ofrece en el cuello (la cabeza no lo arma)
 
     def default_params(self, params: Params, slot: str) -> DetentSpec:
         return params.detent

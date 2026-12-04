@@ -1902,7 +1902,8 @@
    "biceps": "Bíceps (giro)",
    "muslo": "Muslo (giro)",
    "canilla": "Canilla (giro)",
-   "tobillo": "Tobillo"
+   "tobillo": "Tobillo",
+   "cuello": "Cuello (cabeza)"
   },
   "campo": {
    "shaft_d": "Ø del vástago",

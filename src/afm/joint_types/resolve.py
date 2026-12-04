@@ -92,9 +92,9 @@ def swivel_spec(joint, p):
 
 # ---------------------------------------------------------------------------------------------------- por clase de puerto
 # Nombre del campo de `Params` con el pasador de cada clase de puerto. Es un DATO guardado (`interface.ClassContract.to_dict` escribe
-# `"pasador": "hip_pin"`): no se renombra. Cuello y cintura llevan hongo fijo (no intercambiable por ahora: plan §7.5).
+# `"pasador": "hip_pin"`): no se renombra. La cintura lleva hongo fijo (no intercambiable por ahora: plan §7.5); el cuello puede llevar rótula (`ball`) por perfil de línea.
 PIN_ATTR_OF_CLASS = {"cuello": "neck_pin", "hombro": "shoulder_pin", "cadera": "hip_pin", "cintura": "waist_pin"}
-SWAPPABLE_CLASSES = ("hombro", "cadera")
+SWAPPABLE_CLASSES = ("hombro", "cadera", "cuello")
 
 
 def class_type_id(clase: str, params) -> str | None:
@@ -106,6 +106,8 @@ def class_type_id(clase: str, params) -> str | None:
         return "mushroom"
     if e := profile_entry(params, clase):
         return _check_type(e["type"], clase, clase)
+    if clase == "cuello":
+        return "mushroom"                       # sin perfil, el cuello es el hongo de siempre (la cabeza no arma el clic)
     return "detent" if (params.hip_detent if clase == "cadera" else params.shoulder_detent) else "mushroom"
 
 
@@ -142,13 +144,22 @@ def class_detent(clase: str, params):
     return params.detent
 
 
+def _neck_ball():
+    from .ball import BallSpec
+    # Cabeza (Fase 7): se inclina 20° hacia cada lado; el relieve talla el collar del torso para que el mentón no choque al inclinarse (barrido
+    # cada 10°, solo inclinación). El giro sobre el cuello es libre (la bola gira en su zócalo); `twist` (0 = no se valida) lo valida hasta ±N°,
+    # a costa de tiempo de validación. Todo editable por perfil de línea (`Params.joints["cuello"]`).
+    return BallSpec(half_angle=20.0, twist=0.0, relief_step=10.0)
+
+
 def class_ball(clase: str, params):
     """Medidas de la rótula de la clase: las de siempre (`BallSpec()`) con encima las del perfil si el tipo del lugar es `ball`."""
     from .ball import BallSpec
+    base = _neck_ball() if clase == "cuello" else BallSpec()
     e = profile_entry(params, clase) if clase in SWAPPABLE_CLASSES else None
     if e and e["type"] == "ball" and e.get("params"):
-        return replace_params(BallSpec(), e["params"], clase)
-    return BallSpec()
+        return replace_params(base, e["params"], clase)
+    return base
 
 
 def class_ball_swivel(clase: str, params):

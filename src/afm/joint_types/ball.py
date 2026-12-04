@@ -77,7 +77,7 @@ class Ball:
     api_version = API_VERSION
     labels = {"es": "Rótula", "en": "Ball joint", "pt": "Rótula"}
     params_cls = BallSpec
-    slots = frozenset({"hombro", "cadera", "brazo", "pierna"})
+    slots = frozenset({"hombro", "cadera", "brazo", "pierna", "cuello"})
     # Rango y paso de cada medida en el formulario de parámetros (`joint_types.fields`): (mín, máx, paso)
     param_ranges = {"ball_d": (4.0, 12.0, 0.1), "neck_d": (2.0, 8.0, 0.1), "neck_len": (0.5, 5.0, 0.1), "half_angle": (5.0, 45.0, 1.0),
                     "twist": (0.0, 90.0, 5.0), "relief_step": (0.0, 30.0, 1.0)}
@@ -127,7 +127,8 @@ class Ball:
         parts = [grown, cone]
         if jp.relief_step > 0:                               # relieve: la hija ya dilatada, llevada por cada pose del cono (la dilatación conmuta con la rotación)
             site.say(f"Relieve de {site.slot}…")
-            probe = ConeMotion(limb, center, d, float(jp.half_angle), (-float(jp.twist), float(jp.twist)))
+            rt = float(site.opts.get("relief_twist", jp.twist))      # con giro barrido el relieve se dispara (cuello: solo inclinación, el giro se valida aparte)
+            probe = ConeMotion(limb, center, d, float(jp.half_angle), (-rt, rt))
             parts += [moved(grown, T) for T in probe.poses(float(jp.relief_step))]
         socket = S.union(*parts)
 

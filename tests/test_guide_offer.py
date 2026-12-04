@@ -40,7 +40,7 @@ def test_each_limb_cut_lists_the_types_of_its_slot_with_the_depth_measured(cuts)
         want = {"mushroom", "detent", "ball", "ball_swivel"} | ({"tcrotch"} if lugar == "pierna" else set())      # los de ese lugar (el T-crotch solo en la cadera), y no swivel ni bisagra
         assert {o.type_id for o in m.tipos} == want
         assert m.profundidad_mm is not None and all(o.margen_profundidad_mm is not None for o in m.tipos)
-    assert cuts["cabeza"].tipos == []                                          # el cuello es hongo fijo: no hay nada que elegir
+    assert {o.type_id for o in cuts["cabeza"].tipos} == {"mushroom", "ball"}  # el cuello: hongo (el de siempre) o rótula (cabeza que se inclina)
 
 
 def test_the_face_rule_for_mushroom_and_detent_is_the_shaft_not_the_head(cuts):

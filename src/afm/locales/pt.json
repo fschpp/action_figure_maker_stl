@@ -1902,7 +1902,8 @@
    "biceps": "Bíceps (giro)",
    "muslo": "Coxa (giro)",
    "canilla": "Canela (giro)",
-   "tobillo": "Tornozelo"
+   "tobillo": "Tornozelo",
+   "cuello": "Pescoço (cabeça)"
   },
   "campo": {
    "shaft_d": "Ø da haste",
