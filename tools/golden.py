@@ -76,7 +76,7 @@ def snapshot(info: dict) -> dict:
     }
 
 
-def compare(now: dict, gold: dict) -> list[str]:
+def compare(now: dict, gold: dict, gap_tol: float = GAP_TOL_MM) -> list[str]:
     """Diferencias entre una instantánea y la dorada (lista vacía = idénticas dentro de las tolerancias)."""
     diffs = []
     if now["ok"] != gold["ok"]:
@@ -94,7 +94,7 @@ def compare(now: dict, gold: dict) -> list[str]:
             diffs.append(f"pieza «{k}»: componentes {a['componentes']} → {b['componentes']}")
     for k in sorted(set(gold["gaps"]) | set(now["gaps"])):
         a, b = gold["gaps"].get(k), now["gaps"].get(k)
-        if a is None or b is None or abs(a - b) > GAP_TOL_MM:
+        if a is None or b is None or abs(a - b) > gap_tol:
             diffs.append(f"holgura «{k}»: {a} → {b}")
     for key in ("claves_construccion", "claves_validacion"):
         lost = sorted(set(gold[key]) - set(now[key]))

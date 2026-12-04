@@ -500,11 +500,11 @@ def write_3mf(path: str, res: BambuResult, title: str) -> str:
 
 def write_obj(outdir: str, base: str, res: BambuResult) -> tuple[str, str]:
     """`<base>.obj` + `<base>.mtl`: un `usemtl` plano por color (`Kd`, sin `map_Kd`), Y arriba. Devuelve los nombres de archivo."""
-    with open(os.path.join(outdir, f"{base}.mtl"), "w", encoding="utf-8") as fh:
+    with open(os.path.join(outdir, f"{base}.mtl"), "w", encoding="utf-8", newline="\n") as fh:
         for i, c in enumerate(res.colors):
             fh.write(f"newmtl color_{i + 1}_{_hex(c)[1:]}\nKa 1 1 1\nKd {c[0] / 255:.4f} {c[1] / 255:.4f} {c[2] / 255:.4f}\nKs 0 0 0\nd 1\nillum 1\n\n")
     off = 0
-    with open(os.path.join(outdir, f"{base}.obj"), "w", encoding="utf-8") as fh:
+    with open(os.path.join(outdir, f"{base}.obj"), "w", encoding="utf-8", newline="\n") as fh:
         fh.write(f"mtllib {base}.mtl\n")
         for p in res.pieces:
             fh.write(f"o {p.name}\n")

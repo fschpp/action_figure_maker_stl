@@ -97,7 +97,7 @@ def test_session_export_carries_the_weapon(doll_stl, weapon_cat, tmp_path):
     s.export(plain, "muneco")
     base = trimesh.load(os.path.join(plain, "muneco_ensamblada.stl"))
     s.project.accesorios = [A.AccessoryRef(os.path.abspath(cat.root), meta.ref, meta.sha256)]
-    out = str(tmp_path / "con")
+    out = str(tmp_path / "con_arma")              # «con» a secas es un nombre reservado en Windows
     info = s.export(out, "muneco")
     asm = trimesh.load(os.path.join(out, "muneco_ensamblada.stl"))
     # el arma está dentro del ensamblado, a la derecha de la figura, y la figura sigue igual

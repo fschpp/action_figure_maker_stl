@@ -181,14 +181,14 @@ class Catalog:
         path = os.path.join(root, "linea.json")
         if not os.path.isfile(path):
             raise CatalogError(f"«{root}» no es un catálogo (falta linea.json); crearlo con `afm catalogo crear`")
-        with open(path) as f:
+        with open(path, encoding="utf-8") as f:
             line = json.load(f)
         if line.get("formato") != LINE_FORMAT:
             raise CatalogError(f"«{path}»: formato {line.get('formato')!r}, se esperaba {LINE_FORMAT!r}")
         return cls(root, line)
 
     def _write_line(self) -> None:
-        with open(os.path.join(self.root, "linea.json"), "w") as f:
+        with open(os.path.join(self.root, "linea.json"), "w", encoding="utf-8", newline="\n") as f:
             json.dump(self.line, f, indent=2, ensure_ascii=False)
 
     @property
@@ -277,7 +277,7 @@ class Catalog:
             raise CatalogError(f"la paleta no es válida: {exc}") from exc
         os.makedirs(self.root, exist_ok=True)
         tmp = self.palette_path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
+        with open(tmp, "w", encoding="utf-8", newline="\n") as f:
             json.dump(data, f, indent=2, ensure_ascii=False)
             f.write("\n")
         os.replace(tmp, self.palette_path)
@@ -337,7 +337,7 @@ class Catalog:
     def _write_meta(self, m: P.PieceMeta) -> None:
         path = os.path.join(self._dir(m.tipo), P.meta_name(m.id, m.version))
         tmp = path + ".tmp"
-        with open(tmp, "w") as f:
+        with open(tmp, "w", encoding="utf-8", newline="\n") as f:
             json.dump(m.to_dict(), f, indent=2, ensure_ascii=False)
         os.replace(tmp, path)
         self.write_index()
@@ -412,7 +412,7 @@ class Catalog:
     def export_palette(self, path: str) -> str:
         """Escribe la paleta de la línea como JSON `afm-paleta-1` (para llevarla a otra línea con `import_palette`)."""
         pal = self._palette_or_raise()
-        with open(path, "w", encoding="utf-8") as f:
+        with open(path, "w", encoding="utf-8", newline="\n") as f:
             json.dump(pal.to_dict(), f, indent=2, ensure_ascii=False)
             f.write("\n")
         return path
@@ -932,7 +932,7 @@ class Catalog:
         m = self.meta(ref)
         m.estado = state
         path = os.path.join(self._dir(m.tipo), P.meta_name(m.id, m.version))
-        with open(path, "w") as f:
+        with open(path, "w", encoding="utf-8", newline="\n") as f:
             json.dump(m.to_dict(), f, indent=2, ensure_ascii=False)
         self.write_index()
         return m
@@ -967,7 +967,7 @@ class Catalog:
         for m in metas:
             m.nombre = name
             path = os.path.join(self._dir(m.tipo), P.meta_name(m.id, m.version))
-            with open(path, "w") as f:
+            with open(path, "w", encoding="utf-8", newline="\n") as f:
                 json.dump(m.to_dict(), f, indent=2, ensure_ascii=False)
         self.write_index()
         return metas
@@ -991,7 +991,7 @@ class Catalog:
                 m.puertos[name].capacity = cap
             path = os.path.join(self._dir(m.tipo), P.meta_name(m.id, m.version))
             tmp = path + ".tmp"
-            with open(tmp, "w") as f:
+            with open(tmp, "w", encoding="utf-8", newline="\n") as f:
                 json.dump(m.to_dict(), f, indent=2, ensure_ascii=False)
             os.replace(tmp, path)
         return out
@@ -1044,7 +1044,7 @@ class Catalog:
             rels = []
             try:
                 for path in files:              # el `.pieza.json` va primero: si algo falla, la pieza ya no figura en el catálogo
-                    rel = os.path.relpath(path, self.root)
+                    rel = os.path.relpath(path, self.root).replace(os.sep, "/")   # la ficha de la papelera viaja entre sistemas
                     dest = os.path.join(batch, rel)
                     os.makedirs(os.path.dirname(dest), exist_ok=True)
                     os.replace(path, dest)
@@ -1057,7 +1057,7 @@ class Catalog:
             deleted.append(meta)
             moved[meta.ref] = rels
         if moved:
-            with open(os.path.join(batch, TRASH_FILE), "w") as f:
+            with open(os.path.join(batch, TRASH_FILE), "w", encoding="utf-8", newline="\n") as f:
                 json.dump({"fecha": datetime.datetime.now().isoformat(timespec="seconds"), "piezas": moved}, f, indent=2, ensure_ascii=False)
         if deleted:
             self.write_index()
@@ -1071,7 +1071,7 @@ class Catalog:
         out = []
         for path in sorted(glob.glob(os.path.join(self.root, TRASH_DIR, "*", TRASH_FILE)), reverse=True):
             try:
-                with open(path) as f:
+                with open(path, encoding="utf-8") as f:
                     d = json.load(f)
             except (OSError, ValueError):
                 continue
@@ -1092,7 +1092,7 @@ class Catalog:
             raise CatalogError(f"no hay un lote «{batch_id}» en la papelera")
         folder = os.path.join(self.root, TRASH_DIR, chosen["id"])
         info_path = os.path.join(folder, TRASH_FILE)
-        with open(info_path) as f:
+        with open(info_path, encoding="utf-8") as f:
             info = json.load(f)
         left, restored, errors = dict(info["piezas"]), [], []
         for ref, rels in info["piezas"].items():
@@ -1109,7 +1109,7 @@ class Catalog:
             del left[ref]
             restored.append(self.meta(ref))
         if left:
-            with open(info_path, "w") as f:
+            with open(info_path, "w", encoding="utf-8", newline="\n") as f:
                 json.dump({**info, "piezas": left}, f, indent=2, ensure_ascii=False)
         else:
             shutil.rmtree(folder, ignore_errors=True)
@@ -1316,7 +1316,7 @@ class Catalog:
             files += sorted(glob.glob(pattern, recursive=recursive))
         for path in files:
             try:
-                with open(path) as f:
+                with open(path, encoding="utf-8") as f:
                     data = json.load(f)
             except (OSError, json.JSONDecodeError):
                 continue
@@ -1353,6 +1353,6 @@ class Catalog:
                 lines.append(f"| `{m.ref}` | {m.nombre or '—'} | {m.tipo} | {m.estado} | {', '.join(m.etiquetas) or '—'} | "
                              f"{', '.join(list(m.puertos) + ([grip] if grip else [])) or '—'} | {origen} | {m.volumen_mm3:.0f} |")
         path = os.path.join(self.root, "CATALOGO.md")
-        with open(path, "w") as f:
+        with open(path, "w", encoding="utf-8", newline="\n") as f:
             f.write("\n".join(lines) + "\n")
         return path

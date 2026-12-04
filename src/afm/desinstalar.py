@@ -205,7 +205,7 @@ def apply_remove(plan: RemovePlan, *, confirmar_dependientes: bool = False, now:
             os.replace(src, dest)
             moved_recipes.append((src, dest))
         if moved_recipes:
-            with open(os.path.join(rfolder, REMOVED_FILE), "w", encoding="utf-8") as f:
+            with open(os.path.join(rfolder, REMOVED_FILE), "w", encoding="utf-8", newline="\n") as f:
                 json.dump({"paquete": plan.id, "version": plan.version, "fecha": stamp, "recetas": list(plan.recetas)}, f, indent=2, ensure_ascii=False)
         del reg["paquetes"][plan.id]
         journal.write(reg_path, I._dump(reg))                       # al final: es lo que da la desinstalación por hecha

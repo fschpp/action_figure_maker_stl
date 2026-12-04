@@ -434,6 +434,29 @@ def close_seams(shape, tol: float = SEAM_MM):
     return shape.buffer(tol, join_style="mitre").buffer(-tol, join_style="mitre")
 
 
+POLE_TIE_MM = 1e-3    # dos centros cuyo círculo inscrito difiere menos que esto empatan
+
+
+def _stable_pole(poly):
+    """(centro, radio) del mayor círculo inscrito en `poly`, con desempate estable.
+
+    En una cara alargada y simétrica hay un segmento entero de centros igual de buenos y `polylabel` elige uno según
+    el ruido numérico: en Windows salía el extremo opuesto al de Linux. Si el centroide empata, se usa el centroide."""
+    from shapely.ops import polylabel
+
+    def radius(pt):
+        d = float(poly.exterior.distance(pt))
+        for h in poly.interiors:
+            d = min(d, float(h.distance(pt)))
+        return d
+
+    pole = polylabel(poly, tolerance=0.01)
+    mid = poly.centroid
+    if poly.contains(mid) and radius(mid) >= radius(pole) - POLE_TIE_MM:
+        pole = mid
+    return pole, radius(pole)
+
+
 def propose_geometry(face: ContactFace, spec: LimbSpec) -> LimbSpec:
     """Propone centro de pasador y extremo redondeado a partir de la cara de contacto.
 
@@ -444,15 +467,10 @@ def propose_geometry(face: ContactFace, spec: LimbSpec) -> LimbSpec:
     Lo que el usuario ya indicó en `spec` no se pisa. Medido contra Mickey: centro del círculo a 0,02 mm
     del cliente en el eje lateral y radio 3 % menor (7,40 vs 7,6); ver PROGRESS.md.
     """
-    from shapely.ops import polylabel
-
     plane, shape = _face_shape(face)
     geoms = list(shape.geoms) if hasattr(shape, "geoms") else [shape]
     big = max(geoms, key=lambda g: g.area)
-    pole = polylabel(big, tolerance=0.01)
-    radius = float(big.exterior.distance(pole))
-    for h in big.interiors:
-        radius = min(radius, float(h.distance(pole)))
+    pole, radius = _stable_pole(big)
     center = plane.to_world(np.array([[pole.x, pole.y]]))[0]
     changes = {}
     if spec.kind == "leg":

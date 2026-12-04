@@ -164,7 +164,7 @@ def pr_text(res: AltaResult) -> tuple[str, str]:
 def _gh_login(run, cwd: str) -> str:
     """Usuario con el que `gh` está autenticado ("" si no se pudo saber: entonces se bifurca como siempre)."""
     try:
-        out = run(["gh", "api", "user", "--jq", ".login"], cwd=cwd, check=True, capture_output=True, text=True)
+        out = run(["gh", "api", "user", "--jq", ".login"], cwd=cwd, check=True, capture_output=True, text=True, encoding="utf-8", errors="replace")
     except (subprocess.CalledProcessError, OSError):
         return ""
     return (out.stdout or "").strip()
@@ -186,7 +186,7 @@ def open_pr(res: AltaResult, index_repo: str, *, run=subprocess.run, which=shuti
 
     def call(cmd, cwd):
         try:
-            return run(cmd, cwd=cwd, check=True, capture_output=True, text=True)
+            return run(cmd, cwd=cwd, check=True, capture_output=True, text=True, encoding="utf-8", errors="replace")
         except subprocess.CalledProcessError as exc:
             msg = (exc.stderr or exc.stdout or "").strip().splitlines()
             raise AltaError(f"falló `{' '.join(cmd[:3])}`: {' / '.join(msg[-3:]) if msg else 'sin detalle'}") from None

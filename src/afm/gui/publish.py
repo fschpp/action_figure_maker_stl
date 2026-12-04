@@ -432,14 +432,14 @@ class PublishFlow:
 
         def call(cmd, cwd, check=True):
             try:
-                return run(cmd, cwd=cwd, check=check, capture_output=True, text=True)
+                return run(cmd, cwd=cwd, check=check, capture_output=True, text=True, encoding="utf-8", errors="replace")
             except subprocess.CalledProcessError as exc:
                 msg = (exc.stderr or exc.stdout or "").strip().splitlines()
                 raise PublishError(tr("publish.repo_fallo_cmd", cmd=" ".join(cmd[:3]), detalle=" / ".join(msg[-3:]) if msg else "-")) from None
             except OSError as exc:
                 raise PublishError(tr("publish.repo_fallo_cmd", cmd=cmd[0], detalle=str(exc))) from None
 
-        probe = run(["gh", "repo", "view", repo], cwd=parent if os.path.isdir(parent) else None, check=False, capture_output=True, text=True)
+        probe = run(["gh", "repo", "view", repo], cwd=parent if os.path.isdir(parent) else None, check=False, capture_output=True, text=True, encoding="utf-8", errors="replace")
         if getattr(probe, "returncode", 1) == 0:
             raise PublishError(tr("publish.repo_existe", repo=repo))
         folder = os.path.join(parent, self.form.effective_id())

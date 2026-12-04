@@ -310,7 +310,7 @@ class EngineSession:
             for root, _dirs, files in os.walk(out):
                 for fn in sorted(files):
                     full = os.path.join(root, fn)
-                    arc = os.path.relpath(full, out)
+                    arc = os.path.relpath(full, out).replace(os.sep, "/")       # igual en Windows que dentro del zip
                     z.write(full, arc)
                     names.append(arc)
         shutil.rmtree(out, ignore_errors=True)

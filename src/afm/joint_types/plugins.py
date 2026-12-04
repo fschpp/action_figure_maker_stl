@@ -98,7 +98,7 @@ def _save(approved: dict, path: str | None = None) -> None:
     os.makedirs(os.path.dirname(p) or ".", exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=os.path.dirname(p) or ".", suffix=".tmp")
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
             json.dump({"version": CONFIG_VERSION, "aprobados": approved}, f, indent=2, ensure_ascii=False, sort_keys=True)
         os.replace(tmp, p)
     finally:

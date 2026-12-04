@@ -191,7 +191,7 @@ def _run(args) -> int:
     if hist is not None:
         S.guardar_historial(args.historial, hist)
     if args.salida:
-        with open(args.salida, "w", encoding="utf-8") as fh:
+        with open(args.salida, "w", encoding="utf-8", newline="\n") as fh:
             fh.write(json.dumps(nuevo, ensure_ascii=False, indent=2) + "\n")
     print(f"{len(resumen.ok)} entrada(s) responden, {len(resumen.strikes)} con strike, {len(resumen.inaccesibles)} inaccesible(s).")
     for folder in resumen.recuperadas:

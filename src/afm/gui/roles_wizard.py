@@ -563,7 +563,7 @@ class RolesWizard:
         if proj_path:
             rel = os.path.relpath(path, os.path.dirname(os.path.abspath(proj_path)))
             if not rel.startswith(".."):
-                shown = rel
+                shown = rel.replace(os.sep, "/")        # ruta relativa del proyecto: la misma en Linux y Windows
 
         def action():
             try:

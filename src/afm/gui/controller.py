@@ -4627,7 +4627,7 @@ class Controller:
         if not root:
             return False
         real = os.path.realpath(root)
-        if not os.path.isfile(os.path.join(real, "linea.json")) or real in (os.path.realpath(os.path.expanduser("~")), os.sep):
+        if not os.path.isfile(os.path.join(real, "linea.json")) or real == os.path.realpath(os.path.expanduser("~")) or os.path.dirname(real) == real:
             self._changed(tr("controller.no_se_elimino_la_carpeta_no_es_un_catalogo"), scene=False)
             return False
         try:

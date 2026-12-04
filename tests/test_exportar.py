@@ -332,9 +332,9 @@ def test_manifiesto_base_y_argumentos_que_lo_pisan(cat, tmp_path):
 def test_readme_licencia_creditos_y_portada(cat, tmp_path):
     from PIL import Image
     add_arm(cat)
-    (tmp_path / "R.md").write_text("# Mío\n", encoding="utf-8")
-    (tmp_path / "L.txt").write_text("Texto completo de la licencia\n", encoding="utf-8")
-    (tmp_path / "C.md").write_text("Créditos\n", encoding="utf-8")
+    (tmp_path / "R.md").write_bytes("# Mío\n".encode("utf-8"))              # bytes exactos: el export los copia tal cual
+    (tmp_path / "L.txt").write_bytes("Texto completo de la licencia\n".encode("utf-8"))
+    (tmp_path / "C.md").write_bytes("Créditos\n".encode("utf-8"))
     Image.new("RGB", (1280, 720), (10, 20, 30)).save(tmp_path / "c.jpg")
     res = X.export_package(cat, str(tmp_path / "p.zip"), piezas=["brazo-test-01"], readme=str(tmp_path / "R.md"), license_file=str(tmp_path / "L.txt"),
                            creditos=str(tmp_path / "C.md"), portada=str(tmp_path / "c.jpg"), **OWNER)

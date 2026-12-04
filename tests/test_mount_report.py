@@ -70,9 +70,9 @@ def armados(tmp_path_factory):
         rec = dict(d, accesorios=[ARMA])
         if montura:
             rec["ajustes"] = {**d["ajustes"], "monturas": [montura]}
-        path = base / f"{tag}.receta.json"
+        path = base / f"montura_{tag}.receta.json"    # «con» a secas (o «con.algo») está reservado en Windows
         path.write_text(json.dumps(rec))
-        folder = str(base / tag)
+        folder = str(base / f"montura_{tag}")
         assert cli.main(["armar", c, str(path), "--out", folder, "--name", "fig"]) == 0
         out[tag] = folder
     return c, out

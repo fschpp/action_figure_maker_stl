@@ -3,6 +3,7 @@ import importlib
 import os
 import re
 import subprocess
+import sys
 
 import pytest
 
@@ -11,6 +12,8 @@ import afm
 tomllib = pytest.importorskip("tomllib", reason="hace falta Python >= 3.11 para leer pyproject.toml")
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+solo_linux = pytest.mark.skipif(sys.platform == "win32", reason="packaging/instalar.sh es el instalador de Linux")
 
 
 def _pyproject() -> dict:
@@ -41,6 +44,7 @@ def test_cli_version(capsys):
     assert e.value.code == 0 and f"afm {afm.__version__}" in capsys.readouterr().out
 
 
+@solo_linux
 def test_installer_dry_run_changes_nothing_and_mentions_the_key_steps(tmp_path):
     script = os.path.join(ROOT, "packaging", "instalar.sh")
     assert os.access(script, os.X_OK)
@@ -53,6 +57,7 @@ def test_installer_dry_run_changes_nothing_and_mentions_the_key_steps(tmp_path):
     assert not dest.exists() and not (tmp_path / ".local").exists()          # no escribió nada
 
 
+@solo_linux
 def test_installer_explains_what_is_missing_without_gtk(tmp_path):
     script = os.path.join(ROOT, "packaging", "instalar.sh")
     fake_py = tmp_path / "python3"

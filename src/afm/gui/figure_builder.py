@@ -803,7 +803,7 @@ class FigureBuilder:
                 rep = json.load(fh)
             if isinstance(rep.get("color"), dict):
                 rep["color"]["paleta"] = dict(built["colorizer"].palette_report or {})
-                with open(rep_path, "w", encoding="utf-8") as fh:
+                with open(rep_path, "w", encoding="utf-8", newline="\n") as fh:
                     json.dump(rep, fh, indent=2, default=float)
             rec_path = os.path.join(built["outdir"], f"{built['name']}.receta.json")
             if os.path.isfile(rec_path):

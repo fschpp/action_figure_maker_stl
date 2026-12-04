@@ -653,7 +653,7 @@ def _verify_staging(staging: str, line_bytes: bytes, palette: Palette | None, av
     with open(os.path.join(staging, "linea.json"), "wb") as f:
         f.write(line_bytes)
     if palette is not None:
-        with open(os.path.join(staging, "paleta.json"), "w", encoding="utf-8") as f:
+        with open(os.path.join(staging, "paleta.json"), "w", encoding="utf-8", newline="\n") as f:
             json.dump(palette.to_dict(), f, indent=2, ensure_ascii=False)
     for sub in ("piezas", "figuras"):
         os.makedirs(os.path.join(staging, sub), exist_ok=True)

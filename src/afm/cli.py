@@ -212,7 +212,7 @@ def run(stl_path: str, project: Project, outdir: str, name: str, progress=print,
         if "color" in files:
             progress(tr("color.resumen", n=len(files["color"]["piezas"]), carpeta=files["color"]["carpeta"],
                         s=files["color"]["segundos"]))
-    with open(os.path.join(outdir, f"{name}_informe.json"), "w") as f:
+    with open(os.path.join(outdir, f"{name}_informe.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump(info, f, indent=2, default=float)
     project.save(os.path.join(outdir, f"{name}.proyecto"))
     return info
@@ -348,7 +348,7 @@ def run_armar(recipe_path: str, outdir: str, name: str | None = None, catalog_ro
         info["color"] = {**color_info, **({"salida": files["color"]} if "color" in files else {})}
         if keep is not None:
             keep["colorizer"] = colorize
-    with open(os.path.join(outdir, f"{name}_informe.json"), "w") as f:
+    with open(os.path.join(outdir, f"{name}_informe.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump(info, f, indent=2, default=float)
     recipe.save(os.path.join(outdir, f"{name}.receta.json"))
     from . import catalog_project
@@ -437,9 +437,9 @@ def run_montura_mapa(recipe_path: str, outdir: str, catalog_root: str | None = N
     summary = MM.summarize(fm)
     os.makedirs(outdir, exist_ok=True)
     MM.to_point_cloud(fm).export(os.path.join(outdir, "mapa.ply"))
-    with open(os.path.join(outdir, "mapa.json"), "w", encoding="utf-8") as fh:
+    with open(os.path.join(outdir, "mapa.json"), "w", encoding="utf-8", newline="\n") as fh:
         json.dump(summary, fh, ensure_ascii=False, indent=2)
-    with open(os.path.join(outdir, "mapa.md"), "w", encoding="utf-8") as fh:
+    with open(os.path.join(outdir, "mapa.md"), "w", encoding="utf-8", newline="\n") as fh:
         fh.write(MM.markdown(summary))
     return {**summary, "archivos": ["mapa.ply", "mapa.json", "mapa.md"]}
 

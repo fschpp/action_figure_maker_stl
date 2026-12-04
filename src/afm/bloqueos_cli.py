@@ -67,7 +67,7 @@ def _run(args) -> int:
             return 0
         return 1
     nuevo, quitados = B.retirar(_indice(args.indice), blocks)       # retirar
-    with open(args.salida, "w", encoding="utf-8") as fh:
+    with open(args.salida, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(X.dump_json(nuevo))
     for h in quitados:
         print(h)

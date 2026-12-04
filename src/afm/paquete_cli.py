@@ -240,7 +240,7 @@ def run_fichas(args) -> int:
     if os.path.exists(args.salida) and not args.sobrescribir:
         print(f"ERROR: «{args.salida}» ya existe (usá --sobrescribir)", file=sys.stderr)
         return 2
-    with open(args.salida, "w", encoding="utf-8") as f:
+    with open(args.salida, "w", encoding="utf-8", newline="\n") as f:
         f.write(text)
     print(f"Fichas de «{args.zip}» → {args.salida}")
     return 0

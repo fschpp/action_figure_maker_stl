@@ -410,12 +410,12 @@ def _run_color(cat: Catalog, args) -> int:
     if pal is None:
         raise CatalogError(tr("color_cli.sin_paleta", line=cat.name))
     try:
-        with open(args.roles) as f:
+        with open(args.roles, encoding="utf-8") as f:
             raw = json.load(f)
         assign = {int(k): (None if v in (None, "") else str(v)) for k, v in raw.items()}
         sim = None
         if args.similitud:
-            with open(args.similitud) as f:
+            with open(args.similitud, encoding="utf-8") as f:
                 sim = json.load(f)
             sim = sim.get("similitud", sim) if isinstance(sim, dict) else sim
     except (OSError, ValueError, AttributeError) as exc:
@@ -444,7 +444,7 @@ def _run_color_rgb(cat: Catalog, args) -> int:
     sim = None
     if args.similitud:
         try:
-            with open(args.similitud) as f:
+            with open(args.similitud, encoding="utf-8") as f:
                 sim = json.load(f)
             sim = sim.get("similitud", sim) if isinstance(sim, dict) else sim
         except (OSError, ValueError, AttributeError) as exc:

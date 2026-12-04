@@ -49,7 +49,7 @@ def to_dict(asm) -> dict:
 def save(asm, path: str) -> str:
     import json
 
-    with open(path, "w", encoding="utf-8") as fh:
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
         json.dump(to_dict(asm), fh, ensure_ascii=False, indent=2)
     return path
 

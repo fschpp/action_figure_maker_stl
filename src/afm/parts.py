@@ -414,13 +414,13 @@ def write_piece(directory: str, meta: PieceMeta, mesh, color_fbx: str | None = N
     meta.sha256 = sha256_file(stl)
     meta.volumen_mm3 = abs(float(saved.volume))
     meta.bbox = [[round(float(x), 4) for x in saved.bounds[0]], [round(float(x), 4) for x in saved.bounds[1]]]
-    with open(js, "w") as f:
+    with open(js, "w", encoding="utf-8", newline="\n") as f:
         json.dump(meta.to_dict(), f, indent=2, ensure_ascii=False)
     return meta
 
 
 def read_meta(path: str) -> PieceMeta:
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:
         return PieceMeta.from_dict(json.load(f))
 
 

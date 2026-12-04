@@ -543,7 +543,7 @@ def save_standard_hand(path: str, hand_local: S.Manifold, meta: dict | None = No
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     meshio.save_stl(S.to_printable_trimesh(hand_local), path)
     if meta is not None:
-        with open(meta_path(path), "w") as f:
+        with open(meta_path(path), "w", encoding="utf-8", newline="\n") as f:
             json.dump(meta, f, indent=2, default=float, ensure_ascii=False)
 
 
@@ -561,7 +561,7 @@ def load_standard_hand(path: str) -> tuple[S.Manifold, dict | None]:
     meta = None
     mp = meta_path(path)
     if os.path.exists(mp):
-        with open(mp) as f:
+        with open(mp, encoding="utf-8") as f:
             meta = json.load(f)
         if meta.get("formato") != HAND_FORMAT:
             raise HandError(f"«{mp}» no es una mano estándar de esta versión (formato {meta.get('formato')!r})")
