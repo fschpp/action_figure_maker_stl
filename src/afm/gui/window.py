@@ -1037,6 +1037,7 @@ class MainWindow(Gtk.ApplicationWindow):
                                if self._updating or not self._spin_edited(b, get()) else cb(b.get_value()))
                     row.append(sp)
                     spins.append((sp, get))
+                row.append(self._joint_x_button(jn, spins))
             rm = Gtk.Button(icon_name="edit-delete-symbolic", tooltip_text=tr("window.quitar_el_plano_entero_con_sus_siluetas"))
             rm.add_css_class("flat")
             rm.connect("clicked", lambda _b, pid=e.id: self.ctrl.remove_plane(pid))
@@ -1050,6 +1051,26 @@ class MainWindow(Gtk.ApplicationWindow):
                 self.planes_box.append(item)
             self._plane_updaters[e.id] = self._plane_row_updater(vis, lab, al, spins)
         self._restore_plane_scroll(keep)
+
+    def _joint_x_button(self, name: str, spins: list) -> Gtk.MenuButton:
+        """Icono de la fila de una articulación que despliega el selector de la posición del pasador en X."""
+        tip = tr("window.mover_el_pasador_en_x")
+        get = lambda: self.ctrl.joint_x(name)
+        lo, hi = self.ctrl.session.work.bounds[:, 0]
+        sp = Gtk.SpinButton.new_with_range(float(lo), float(hi), 0.5)
+        sp.set_digits(1)
+        sp.set_value(get())
+        sp.connect("value-changed", lambda b: None if self._updating or not self._spin_edited(b, get())
+                   else self.ctrl.set_joint_x(name, b.get_value()))
+        spins.append((sp, get))
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        box.append(Gtk.Label(label=tip, xalign=0, wrap=True, max_width_chars=34))
+        box.append(sp)
+        pop = Gtk.Popover()
+        pop.set_child(box)
+        btn = Gtk.MenuButton(label="⇔ X", popover=pop, tooltip_text=tip)
+        btn.add_css_class("flat")
+        return btn
 
     def _plane_row_updater(self, vis: Gtk.CheckButton, lab: Gtk.Label, al: Gtk.Button | None, spins: list):
         """Función que pone al día una fila ya armada de la lista de planos (se llama dentro de `_refresh`)."""

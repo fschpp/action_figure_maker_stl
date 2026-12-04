@@ -104,3 +104,15 @@ def test_the_simulation_does_not_move_sideways(opened):
         ctrl._sync_joint_preview(scene)
         shifts.append(ctrl._jp["layout"][0].copy())
     assert all(s == pytest.approx(shifts[0]) for s in shifts)
+
+
+def test_moving_the_pin_along_x(opened):
+    win, ctrl, name = opened
+    spins = _spins(win.planes_box)
+    assert len(spins) == 4
+    joint = ctrl.session.joint(name)
+    before, height = list(joint.axis_center), ctrl.joint_height(name)
+    spins[3].set_value(before[0] - 2.0)
+    assert ctrl.joint_x(name) == pytest.approx(before[0] - 2.0, abs=0.05)
+    assert ctrl.joint_height(name) == pytest.approx(height) and joint.axis_center[1] == before[1]
+    assert _spins(win.planes_box) == spins

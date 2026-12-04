@@ -1,3 +1,13 @@
+## Current Focus — Pasador del codo/rodilla desplazable en X (2026-12-04, sobre main 8966929, rama `eje_en_x`)
+**Hecho.** Icono en la fila de la articulación con selector de X (mm); el eje se desliza paralelo al plano de articulación; textos es/en/pt; test. El fix de la inclinación ya está en main y el cliente confirmó que funciona.
+
+### Todo List
+- [x] Done: selector de X y prueba
+- [/] In Progress: aplicar el patch y probarlo en la máquina del cliente
+
+### Latest Blockers/Discoveries
+- Rehacer las guías de 2 líneas desde el costado vuelve a calcular la altura del eje; la X se toma de las guías.
+
 ## Current Focus — Fix: inclinación del eje del codo con la simulación abierta (2026-12-04, sobre main 3815d02, rama `fix_inclinacion_codo`)
 **Problema.** Al tocar repetidamente la inclinación del eje del codo con la simulación al costado: la simulación se corría en X en cada paso, la lista de planos perdía el foco y la posición, y el programa podía cerrarse con «Violación de segmento».
 **Causa.** `_rebuild_plane_list` destruía y recreaba todas las filas (incluido el selector en uso) en cada cambio; el corrimiento de la simulación se volvía a medir con cada recálculo.

@@ -1346,6 +1346,30 @@ class Session:
         self.outcome = None
         return j
 
+    def joint_x(self, name: str) -> float:
+        """Posición en X (mm) del centro del eje: dónde quedan la lengüeta y el pasador a lo ancho del miembro."""
+        j = self.joint_any(name)
+        if j is None:
+            raise KeyError(name)
+        return float(j.axis_center[0])
+
+    def set_joint_x(self, name: str, x: float) -> JointSpec:
+        """Corre la lengüeta y el pasador en X. El eje se desliza paralelo al plano de articulación (si el plano está
+        inclinado, z acompaña), así no cambia su altura sobre él ni la pared alrededor del bulón."""
+        self._refuse_catalog_joint(name)
+        j = self.joint(name)
+        if j is None:
+            raise KeyError(name)
+        n = self._joint_normal(j)
+        c = np.asarray(j.axis_center, float).copy()
+        dx = float(x) - c[0]
+        c[0] += dx
+        if abs(n[2]) > 1e-6:
+            c[2] -= n[0] * dx / n[2]
+        j.axis_center = tuple(float(v) for v in c)
+        self.outcome = None
+        return j
+
     def set_joint_range(self, name: str, lo: float | None, hi: float | None) -> JointSpec:
         """Rango de flexión (°, hiperextensión negativa). `None, None` vuelve al de los parámetros."""
         self._refuse_catalog_joint(name)

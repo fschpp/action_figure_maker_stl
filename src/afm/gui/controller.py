@@ -866,6 +866,18 @@ class Controller:
         self._changed(tr("controller.eje_de_la_name_inclinado_tilt", name=name, tilt_deg=f"{float(tilt_deg):g}"))
         return True
 
+    def joint_x(self, name: str) -> float:
+        return self.session.joint_x(name)
+
+    def set_joint_x(self, name: str, x: float) -> bool:
+        try:
+            self.session.set_joint_x(name, x)
+        except (ValueError, KeyError) as e:
+            self._changed(tr("controller.no_sirve_e", e=e), scene=False)
+            return False
+        self._changed(tr("controller.eje_de_la_name_en_x", name=name, x=f"{float(x):.1f}"))
+        return True
+
     def set_joint_range(self, name: str, lo: float | None, hi: float | None) -> bool:
         try:
             self.session.set_joint_range(name, lo, hi)
