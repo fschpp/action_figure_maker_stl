@@ -48,7 +48,7 @@ def build(win) -> None:
         label = trim_size_label(TRIM_SHAPES[win.dd_trim_shape.get_selected()])
         win.row_trim_size.set_visible(label is not None)
         if label is not None:
-            win.lbl_trim_size.set_text(label)
+            win.lbl_trim_size.set_text(loc(label))
 
     win.dd_trim_shape.connect("notify::selected", shape_changed)
     shape_changed()

@@ -4,9 +4,10 @@ prueba sin ventana; la ventana está en `catalog_window.py`.
 Sirve para ver qué hay en el catálogo (con una vista previa 3/4 de cada pieza) y eliminar versiones de pieza, por ejemplo
 las que se catalogaron por error desde un proyecto viejo."""
 from __future__ import annotations
-from ..i18n import tr, lz
+from ..i18n import tr, lz, loc
 
 import glob
+import re
 import os
 import threading
 
@@ -125,6 +126,36 @@ def can_turn_color(meta: PieceMeta | None) -> tuple[bool, str]:
     return True, ""
 
 
+def _tr_or(key: str, raw: str) -> str:
+    """Texto traducido de `key`; si el idioma no lo tiene, el valor interno tal cual (solo para mostrar)."""
+    text = tr(key)
+    return raw if text == key else text
+
+
+def type_label(tipo: str) -> str:
+    """Nombre de un tipo de pieza (`brazo`, `torso_sup`…) en el idioma de la interfaz. El valor interno no cambia."""
+    return _tr_or(f"catalog_manager.tipo_{tipo}", tipo)
+
+
+def state_label(estado: str) -> str:
+    """Nombre de un estado de pieza (`borrador`, `validada`, `impresa`) en el idioma de la interfaz."""
+    return _tr_or(f"catalog_manager.estado_{estado}", estado)
+
+
+def cert_label(text: str) -> str:
+    """Texto de certificación (`certificada 3/3`, `certificación vencida…`, `sin certificar`) en el idioma de la interfaz."""
+    if text == "sin certificar":
+        return tr("catalog_manager.sin_certificar")
+    if text.startswith("certificación vencida"):
+        return tr("catalog_manager.cert_vencida")
+    m = re.match(r"certificada (\d+/\d+)(?: \(falla con (.*?): (.*)\))?$", text)
+    if m:
+        if m.group(2) is None:
+            return tr("catalog_manager.cert_ok", n=m.group(1))
+        return tr("catalog_manager.cert_parcial", n=m.group(1), torso=m.group(2), why=m.group(3))
+    return text
+
+
 JOINT_OF_TYPE = {"brazo": "codo", "pierna": "rodilla"}                     # miembros que pueden traer la articulación propia
 SOCKET_OF_TYPE = {"antebrazo": "codo", "pantorrilla": "rodilla", "bota": "rodilla"}   # piezas distales: llevan la toma del otro lado
 
@@ -134,9 +165,10 @@ def joint_label(meta: PieceMeta) -> str:
     «○ sin rodilla» (pierna), «toma de codo / rodilla» (antebrazo, pantorrilla, bota) o «—» (el resto de los tipos)."""
     name = JOINT_OF_TYPE.get(meta.tipo)
     if name:
+        name = tr(f"catalog_manager.junta_{name}")
         return tr("catalog_manager.con_name", name=name) if (meta.articulaciones or []) else tr("catalog_manager.sin_name", name=name)
     if meta.tipo in SOCKET_OF_TYPE:
-        return tr("catalog_manager.toma_de_socket_of_type", socket_of_type=SOCKET_OF_TYPE[meta.tipo])
+        return tr("catalog_manager.toma_de_socket_of_type", socket_of_type=tr(f"catalog_manager.junta_{SOCKET_OF_TYPE[meta.tipo]}"))
     return "—"
 
 
@@ -151,8 +183,8 @@ COLUMNS = (("nombre", lz("catalog_manager.nombre"), 24), ("tipo", lz("catalog_ma
 
 def row_cells(meta: PieceMeta, cert: str = "") -> dict[str, str]:
     """Texto de cada columna de la lista para `meta` (`cert`: su certificación, «» si no se certifica o no es la última versión)."""
-    return {"nombre": meta.display_name, "tipo": meta.tipo, "version": f"@{meta.version}", "articulacion": joint_label(meta),
-            "estado": meta.estado, "certificacion": cert, "origen": piece_origin(meta)}
+    return {"nombre": meta.display_name, "tipo": type_label(meta.tipo), "version": f"@{meta.version}", "articulacion": joint_label(meta),
+            "estado": state_label(meta.estado), "certificacion": cert_label(cert), "origen": piece_origin(meta)}
 
 
 def sort_pieces(metas, key: str = "tipo", descending: bool = False, cert_of=None) -> list[PieceMeta]:
@@ -186,7 +218,7 @@ def piece_label(meta: PieceMeta) -> str:
 
 def row_text(meta: PieceMeta, badge: str = "") -> str:
     """Una línea de la lista: «pierna-belgrano-01@2 · pierna · borrador · belgrano_viejo.stl» (+ «· certificada 3/3» si hay)."""
-    parts = [piece_label(meta), meta.tipo, meta.estado]
+    parts = [piece_label(meta), type_label(meta.tipo), state_label(meta.estado)]
     if badge:
         parts.append(badge)
     if piece_origin(meta):
@@ -197,7 +229,7 @@ def row_text(meta: PieceMeta, badge: str = "") -> str:
 def detail_text(meta: PieceMeta, uses: list[str] | None = None, cert: str = "") -> str:
     """Ficha de una pieza para el panel de la derecha."""
     size = np.asarray(meta.bbox[1], float) - np.asarray(meta.bbox[0], float)
-    lines = [f"{meta.ref}" + (f" — «{meta.nombre}»" if meta.nombre else ""), tr("catalog_manager.tipo_tipo_estado_estado_etiquetas_v", tipo=meta.tipo, estado=meta.estado, v=', '.join(meta.etiquetas) or '—'),
+    lines = [f"{meta.ref}" + (f" — «{meta.nombre}»" if meta.nombre else ""), tr("catalog_manager.tipo_tipo_estado_estado_etiquetas_v", tipo=type_label(meta.tipo), estado=state_label(meta.estado), v=', '.join(meta.etiquetas) or '—'),
              tr("catalog_manager.tamano_size_size2_size3_mm_volumen", size=f"{size[0]:.1f}", size2=f"{size[1]:.1f}", size3=f"{size[2]:.1f}", volumen_mm3=f"{meta.volumen_mm3:.0f}").replace(".", ",")]
     if meta.altura_figura_mm:
         lines.append(tr("catalog_manager.altura_de_la_figura_de_origen", altura_figura_mm=f"{meta.altura_figura_mm:g}").replace(".", ","))
@@ -216,7 +248,7 @@ def detail_text(meta: PieceMeta, uses: list[str] | None = None, cert: str = "") 
     if meta.descripcion:
         lines.append(meta.descripcion)
     if cert:
-        lines.append(tr("catalog_manager.certificacion_cert", cert=cert))
+        lines.append(tr("catalog_manager.certificacion_cert", cert=cert_label(cert)))
     if uses is not None:
         lines.append((tr("catalog_manager.se_usa_en") + ' ') + ("; ".join(uses) if uses else tr("catalog_manager.ninguna_figura_ni_receta_que_se")))
     return "\n".join(lines)
@@ -614,8 +646,9 @@ class CatalogManager:
         for m in self.pieces(latest_only=True):
             if m.tipo in PLACE_OF_TIPO:
                 txt = self.cert_text(m.ref)
-                c["certificadas" if txt.startswith("certificada") and "falla" not in txt else
-                  "parciales" if txt.startswith("certificada") else "vencidas" if txt.startswith("certificación vencida") else
+                c[tr("catalog_manager.resumen_certificadas") if txt.startswith("certificada") and "falla" not in txt else
+                  tr("catalog_manager.resumen_parciales") if txt.startswith("certificada") else
+                  tr("catalog_manager.resumen_vencidas") if txt.startswith("certificación vencida") else
                   tr("catalog_manager.sin_certificar")] += 1
         return " · ".join(f"{k} {v}" for k, v in c.items())
 
@@ -876,7 +909,7 @@ class WristCutter:
 
     def message(self) -> str:
         if not self.complete:
-            return (ANKLE_HINTS if self.kind == "pie" else WRIST_HINTS)[len(self.points)]
+            return loc((ANKLE_HINTS if self.kind == "pie" else WRIST_HINTS)[len(self.points)])
         if self.plan is None:
             return tr("catalog_manager.no_sirve_error_usa_deshacer_el", error=self.error)
         p = self.plan

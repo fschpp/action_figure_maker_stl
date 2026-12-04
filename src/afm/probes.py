@@ -547,72 +547,53 @@ def tcrotch_labels_text(cells: list[BallProbeCell]) -> str:
 
 
 # --------------------------------------------------------------------------------------------------
-# Probeta de pasador suelto (disc_pin, Fase 6): holgura × Ø del pasador. A diferencia de las demás NO imprime todo armado: el pasador
-# (pieza suelta) sale tirado al costado de cada bloque y se inserta a mano por el canal.
+# Probeta del pasador de la bisagra (`pin_hinge`, Fase 6): ajuste del eje en el agujero del brazo × Ø del eje. El eje (pieza suelta) sale
+# tirado al lado de cada bloque: se prueba cuál entra a presión suave y se queda en su sitio. La holgura de la lengüeta es la de la
+# probeta de bisagra, no se mide acá.
 # --------------------------------------------------------------------------------------------------
-DISC_PIN_DELTAS = (-0.2, 0.0, 0.2)           # sobre `DiscPinSpec.pin_d`
+PIN_FITS = (0.0, 0.05, 0.1, 0.15, 0.2)       # holgura radial del agujero del brazo, mm
+PIN_FIT_DELTAS = (-0.2, 0.0, 0.2)            # sobre el Ø del eje (`Params.hinge_pin.pin_d`)
+PIN_PROBE_LEN = 10.0                         # largo del bloque y del eje, mm
+PIN_PROBE_BLOCK_H = 6.0
 
 
 @dataclass
-class DiscPinProbeCell:
+class PinFitCell:
     label: str
-    clearance: float
-    spec: "object"          # `joint_types.disc_pin.DiscPinSpec`
+    fit: float
+    pin_d: float
 
 
-def disc_pin_probe_cells(p: Params, base=None, clearances=DEFAULT_CLEARANCES, pin_deltas=DISC_PIN_DELTAS) -> list[DiscPinProbeCell]:
-    from .joint_types.disc_pin import DiscPinSpec
-    base = base or DiscPinSpec()
-    return [DiscPinProbeCell(f"{c:g}/{base.pin_d + dd:.1f}", float(c), replace(base, pin_d=round(base.pin_d + dd, 3)))
-            for c in clearances for dd in pin_deltas if base.pin_d + dd > 0.5]
+def pin_fit_probe_cells(p: Params, base_pin_d: float | None = None, fits=PIN_FITS, pin_deltas=PIN_FIT_DELTAS) -> list[PinFitCell]:
+    d0 = float(base_pin_d if base_pin_d is not None else p.hinge_pin.pin_d)
+    return [PinFitCell(f"{f:g}/{d0 + dd:.1f}", float(f), round(d0 + dd, 3)) for f in fits for dd in pin_deltas if d0 + dd > 0.8]
 
 
-def _disc_pin_cell(cell: DiscPinProbeCell, p: Params, pitch: float = 20.0, number: int | None = None) -> S.Manifold:
-    """Un bloque con la cavidad y el canal (abierto hacia +Y), el vástago con su ranura y mango en T arriba (impresos armados, el vástago
-    gira libre) y, tirado al lado, el pasador suelto. Se arma con el MISMO código del tipo (`DiscPin.build`)."""
-    from .joint_types.base import JointSite
-    from .joint_types.disc_pin import DiscPin
-    from .limbs import ContactFace
-
-    q = replace(p, clearance=cell.clearance, allow_loose_pieces=True)
-    spec = cell.spec
-    t = DiscPin()
-    w = pitch - 4.0
-    depth = t.requires(spec, q).profundidad_mm + q.min_wall
-    block = S.Manifold.cube((w, w, depth), center=False).translate((-w / 2, -w / 2, -depth))
-    stem = S.cylinder_along((0, 0, -0.01), (0, 0, 1), spec.shaft_d / 2, BALL_STEM_LEN + 0.01, 48, start=0)
-    face = ContactFace(center=np.array([0.0, 0.0, 0.0]), outward=np.array([0.0, 0.0, -1.0]), area=w * w)
-    res = t.build(JointSite(slot="hombro", side="izq", child=stem, face=face, params=q, jp=spec, parent=block, segments=24,
-                            print_hint={"pin_dir": (0.0, 1.0, 0.0)}))
-    host = S.difference(block, *res.cutters["parent"], *res.cutters.get("access", []))        # cavidad del vástago + canal del pasador
-    top = BALL_STEM_LEN
-    post = S.cylinder_along((0, 0, top - 0.01), (0, 0, 1), HANDLE_POST_R, HANDLE_POST_H + 0.01, 24, start=0)
-    bl, bw, bh = HANDLE_BAR
-    bar = S.Manifold.cube((bl, bw, bh), center=True).translate((0, 0, top + HANDLE_POST_H + bh / 2 - 0.01))
-    member = S.union(res.pieces["child"], post, bar)
-    pin = res.extras["pasador"]                          # sale dentro del canal: se lo deja tirado al costado, apoyado en la cama
-    lo, hi = (np.asarray(v, float) for v in np.asarray(pin.bounding_box(), float).reshape(2, 3))
-    c = (lo + hi) / 2
-    pin = pin.translate((w / 2 + 2.0 - c[0], -c[1], spec.pin_d / 2 - c[2]))
-    parts = [host.translate((0, 0, depth)), member.translate((0, 0, depth)), pin]
+def _pin_fit_cell(cell: PinFitCell, p: Params, pitch: float = 20.0, number: int | None = None) -> S.Manifold:
+    """Un bloque con un agujero pasante de Ø(eje + 2·ajuste) a lo largo de Y y, tirado a su lado, el eje (cilindro de Ø del eje, apoyado en la cama)."""
+    w, L, h = pitch - 4.0, PIN_PROBE_LEN, PIN_PROBE_BLOCK_H
+    block = S.Manifold.cube((w, L, h), center=False).translate((-w / 2, -L / 2, 0))
+    hole = S.cylinder_along((0.0, -L / 2 - 1.0, h / 2), (0, 1, 0), cell.pin_d / 2 + cell.fit, L + 2.0, 32, start=0)
+    pin = S.cylinder_along((w / 2 + 2.0, -L / 2, cell.pin_d / 2), (0, 1, 0), cell.pin_d / 2, L, 32, start=0)
+    parts = [S.difference(block, hole), pin]
     if number is not None:
-        parts.append(number_plaque(number, 0.0, -w / 2, 0.0, w))
+        parts.append(number_plaque(number, 0.0, -L / 2, 0.0, w))
     return S.union(*parts)
 
 
-def build_disc_pin_probe_cells(p: Params, cells: list[DiscPinProbeCell], columns: int = 3, pitch: float = 20.0) -> list[S.Manifold]:
+def build_pin_fit_probe_cells(p: Params, cells: list[PinFitCell], columns: int = 3, pitch: float = 20.0) -> list[S.Manifold]:
     py = probe_pitch_y(pitch)
-    return [_disc_pin_cell(c, p, pitch=pitch, number=i + 1).translate(((i % columns) * pitch, -(i // columns) * py, 0))
+    return [_pin_fit_cell(c, p, pitch=pitch, number=i + 1).translate(((i % columns) * pitch, -(i // columns) * py, 0))
             for i, c in enumerate(cells)]
 
 
-def disc_pin_cell_text(i: int, c: DiscPinProbeCell) -> str:
-    return f"#{i + 1}: holgura {c.clearance:g} mm, pasador Ø{c.spec.pin_d:.1f} mm × {c.spec.pin_len:g} mm (suelto, al costado)"
+def pin_fit_cell_text(i: int, c: PinFitCell) -> str:
+    return f"#{i + 1}: ajuste del agujero {c.fit:g} mm, eje Ø{c.pin_d:.1f} mm × {PIN_PROBE_LEN:g} mm (suelto, al costado)"
 
 
-def disc_pin_labels_text(cells: list[DiscPinProbeCell]) -> str:
-    """Tabla en el orden de la grilla, para anotar en cuál el vástago gira libre con el pasador puesto y no sale al tirar."""
-    return "\n".join(disc_pin_cell_text(i, c) for i, c in enumerate(cells))
+def pin_fit_labels_text(cells: list[PinFitCell]) -> str:
+    """Tabla en el orden de la grilla, para anotar cuál eje entra a presión suave y no se sale solo."""
+    return "\n".join(pin_fit_cell_text(i, c) for i, c in enumerate(cells))
 
 
 # --------------------------------------------------------------------------------------------------
@@ -1039,13 +1020,12 @@ def probe_files(tipo: str = "hongo", clearances=None, deltas=None, axiales=None,
         objs = _objects([tcrotch_cell_text(i, c) for i, c in enumerate(cells)], ms)
         manifest = _manifest("tcrotch", [{"n": i + 1, "holgura": c.clearance, "bola": c.spec.ball_d, "cuello": c.spec.neck_d,
                                           "balanceo": c.spec.swing, "abertura": c.spec.spread, "labio": c.lip_margin} for i, c in enumerate(cells)])
-    elif tipo == "pasador_suelto":
-        cells = disc_pin_probe_cells(p, clearances=list(clearances or DEFAULT_CLEARANCES), pin_deltas=list(deltas or DISC_PIN_DELTAS))
-        ms = build_disc_pin_probe_cells(p, cells)
-        mesh, text = S.union(*ms), disc_pin_labels_text(cells)
-        objs = _objects([disc_pin_cell_text(i, c) for i, c in enumerate(cells)], ms)
-        manifest = _manifest("pasador_suelto", [{"n": i + 1, "holgura": c.clearance, "pasador": c.spec.pin_d, "largo": c.spec.pin_len}
-                                                for i, c in enumerate(cells)])
+    elif tipo == "pasador_bisagra":
+        cells = pin_fit_probe_cells(p, fits=list(clearances or PIN_FITS), pin_deltas=list(deltas or PIN_FIT_DELTAS))
+        ms = build_pin_fit_probe_cells(p, cells)
+        mesh, text = S.union(*ms), pin_fit_labels_text(cells)
+        objs = _objects([pin_fit_cell_text(i, c) for i, c in enumerate(cells)], ms)
+        manifest = _manifest("pasador_bisagra", [{"n": i + 1, "ajuste": c.fit, "eje": c.pin_d} for i, c in enumerate(cells)])
     elif tipo == "hongo":
         if pasador not in ("hombro", "cadera"):
             raise ValueError(f"pasador desconocido: {pasador!r} (hombro o cadera)")

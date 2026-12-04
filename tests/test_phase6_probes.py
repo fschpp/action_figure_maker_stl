@@ -62,51 +62,30 @@ def test_probe_files_tcrotch_manifest_summary_and_profile():
         P.probe_files("tcrotch", clearances=[1.0], deltas=[-1.0])
 
 
-# --- pasador suelto ----------------------------------------------------------------------------------------------------
-def test_disc_pin_grid_is_clearance_by_pin_diameter():
-    cells = P.disc_pin_probe_cells(Params())
-    assert len(cells) == 15 and cells[0].label == "0.1/1.4" and cells[-1].label == "0.3/1.8"
-    assert P.disc_pin_labels_text(cells).splitlines()[0].startswith("#1: holgura 0.1 mm, pasador Ø1.4 mm × 10 mm")
-    assert P.disc_pin_probe_cells(Params(), pin_deltas=(-5.0,)) == []
+# --- pasador de la bisagra -----------------------------------------------------------------------------------------------
+def test_pin_fit_grid_is_hole_fit_by_axis_diameter():
+    cells = P.pin_fit_probe_cells(Params())
+    assert len(cells) == 15 and cells[0].label == "0/2.2" and cells[-1].label == "0.2/2.6"
+    assert P.pin_fit_labels_text(cells).splitlines()[0].startswith("#1: ajuste del agujero 0 mm, eje Ø2.2 mm × 10 mm")
+    assert P.pin_fit_probe_cells(Params(), base_pin_d=0.5, pin_deltas=(-0.1,)) == []
 
 
-@pytest.fixture(scope="module")
-def pin_cell():
-    c = P.disc_pin_probe_cells(Params(), clearances=(0.2,), pin_deltas=(0.0,))[0]
-    block, member, pin = [S.to_manifold(t) for t in sorted(_parts(P._disc_pin_cell(c, Params(), number=1)), key=lambda t: t.volume)[::-1]]
-    return c, block, member, pin
-
-
-def test_pin_cell_is_three_loose_pieces_with_the_pin_lying_on_the_bed(pin_cell):
-    c, block, member, pin = pin_cell
+def test_pin_fit_cell_is_a_holed_block_and_a_loose_axis_lying_on_the_bed():
+    c = P.pin_fit_probe_cells(Params(), fits=(0.1,), pin_deltas=(0.0,))[0]
+    block, pin = [S.to_manifold(t) for t in sorted(_parts(P._pin_fit_cell(c, Params(), number=1)), key=lambda t: t.volume)[::-1]]
     lo, hi = np.asarray(pin.bounding_box(), float).reshape(2, 3)
-    assert lo[2] == pytest.approx(0.0, abs=1e-6) and hi[2] == pytest.approx(c.spec.pin_d, abs=1e-6)         # apoyado en la cama
-    assert hi[1] - lo[1] == pytest.approx(c.spec.pin_len, abs=1e-6)                                       # tirado a lo largo del canal
-    assert float(S.intersection(block, pin).volume()) < TOL and float(S.intersection(member, pin).volume()) < TOL
+    assert lo[2] == pytest.approx(0.0, abs=1e-6) and hi[2] == pytest.approx(c.pin_d, abs=1e-6) and hi[1] - lo[1] == pytest.approx(P.PIN_PROBE_LEN, abs=1e-6)
+    assert float(S.intersection(block, pin).volume()) < TOL
+    inside = pin.translate((-(lo[0] + hi[0]) / 2, 0.0, P.PIN_PROBE_BLOCK_H / 2 - c.pin_d / 2))              # metido en el agujero cabe sin tocar
+    assert float(S.intersection(block, inside).volume()) < TOL
 
 
-def test_the_shaft_spins_free_in_its_block_and_cannot_be_pulled_out_with_the_pin_in_place(pin_cell):
-    c, block, member, pin = pin_cell
-    for ang in (45.0, 135.0, 270.0):
-        assert float(S.intersection(block, S.rotate_about_axis(member, (0, 0, 7.3), (0, 0, 1), ang)).volume()) < TOL
-    # el pasador, en su sitio (dentro del canal) retiene el vástago: sin él sube libre, con él topa en la ranura
-    from afm.joint_types.disc_pin import DiscPin
-    from afm.joint_types.base import JointSite
-    from afm.limbs import ContactFace
-    q = Params(clearance=c.clearance, allow_loose_pieces=True)
-    stem = S.cylinder_along((0, 0, -0.01), (0, 0, 1), c.spec.shaft_d / 2, 8.01, 48, start=0)
-    face = ContactFace(center=np.zeros(3), outward=np.array([0.0, 0.0, -1.0]), area=1.0)
-    r = DiscPin().build(JointSite(slot="hombro", side="izq", child=stem, face=face, params=q, jp=c.spec, segments=24,
-                                  print_hint={"pin_dir": (0.0, 1.0, 0.0)}))
-    assert float(S.intersection(r.pieces["child"].translate((0, 0, 1.0)), r.extras["pasador"]).volume()) > TOL
-
-
-def test_probe_files_pasador_suelto_and_cli(tmp_path):
-    files, text = P.probe_files("pasador_suelto", clearances=[0.2, 0.3], deltas=[0.0])
+def test_probe_files_pasador_bisagra_manifest_summary_and_cli(tmp_path):
+    files, text = P.probe_files("pasador_bisagra", clearances=[0.05, 0.1], deltas=[0.0])
     man = json.loads(files["probetas.json"])
-    assert man["tipo"] == "pasador_suelto" and len(man["celdas"]) == 2 and "suelto" in text
-    assert PF.probe_cell_changes(man, 2) == {"clearance": 0.3}
-    assert "(pasador suelto)" in PF.probe_cell_summary(man, PF.probe_cell(man, 1))
+    assert man["tipo"] == "pasador_bisagra" and len(man["celdas"]) == 2 and "suelto" in text
+    assert PF.probe_cell_changes(man, 2) == {"hinge_pin.pin_d": man["celdas"][1]["eje"]}
+    assert "(pasador de la bisagra)" in PF.probe_cell_summary(man, PF.probe_cell(man, 1))
     out = tmp_path / "p"
-    assert main(["probe", "--tipo", "pasador_suelto", "--clearances", "0.2", "--deltas", "0", "--out", str(out)]) == 0
-    assert json.loads((out / "probetas.json").read_text())["tipo"] == "pasador_suelto"
+    assert main(["probe", "--tipo", "pasador_bisagra", "--clearances", "0.1", "--deltas", "0", "--out", str(out)]) == 0
+    assert json.loads((out / "probetas.json").read_text())["tipo"] == "pasador_bisagra"

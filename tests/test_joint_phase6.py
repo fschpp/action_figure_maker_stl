@@ -10,7 +10,7 @@ from afm import pipeline as P
 from afm import solids as S
 from afm.joint_types import EllipticConeMotion, testing as K
 from afm.joint_types.ball import MIN_LIP_MM, BallSpec, lip_margin
-from afm.joint_types.disc_pin import DiscPin, DiscPinSpec, pin_frame
+from afm.joint_types.pin_hinge import PinHinge, PinHingeSpec, spec_of as pin_spec_of
 from afm.joint_types.double_hinge import DoubleHinge, DoubleHingeSpec, expand, link_name, min_spacing, spec_of
 from afm.joint_types.resolve import class_pin, class_requirements, class_signature, class_type_id
 from afm.joint_types.tcrotch import TCrotch, TCrotchSpec, as_ball
@@ -31,11 +31,12 @@ def _cut(parent, res):
 
 # --- registro ----------------------------------------------------------------------------------------------------------
 def test_phase6_types_are_registered_builtin_with_labels_and_only_the_concrete_stack_is():
-    for tid in ("tcrotch", "double_hinge", "disc_pin"):
+    for tid in ("tcrotch", "double_hinge", "pin_hinge"):
         t = JT.get(tid)
         assert tid in JT.BUILTIN and set(t.labels) >= {"es", "en", "pt"} and all(t.labels.values())
     assert {"cadera"} <= JT.get("tcrotch").slots and {"rodilla", "codo"} <= JT.get("double_hinge").slots
-    assert JT.get("disc_pin").needs_loose            # la pieza suelta solo se ofrece con `allow_loose_pieces` (P3)
+    assert JT.get("pin_hinge").needs_loose           # la pieza suelta solo se ofrece con `allow_loose_pieces` (P3)
+    assert "disc_pin" not in JT.REGISTRY             # la lectura equivocada del render se sacó
     assert JT.cache_key_info(Params(joints={"cadera": {"type": "tcrotch"}})) == {}      # interno: la clave de caché no cambia
     assert not [t for t in JT.REGISTRY if "+" in t]                           # `JointStack` suelto no se registra: se registra la pila concreta
     s = JT.get("ball_swivel")
@@ -191,9 +192,9 @@ def test_double_elbow_validates_clean_and_the_forearm_travels_twice_as_far(doubl
     assert np.linalg.norm(c(two, "antebrazo_izq") - c(straight, "antebrazo_izq")) > np.linalg.norm(c(one, "antebrazo_izq") - c(straight, "antebrazo_izq"))
 
 
-# --- disc_pin -----------------------------------------------------------------------------------------------------------
-def test_disc_pin_is_off_by_default_and_round_trips_the_switch():
-    t = DiscPin()
+# --- pin_hinge (bisagra con pasador suelto, el «double pin» del render) ---------------------------------------------------
+def test_pin_hinge_is_refused_until_loose_pieces_are_allowed_and_round_trips_the_switch():
+    t = PinHinge()
     site, _ = t.test_site()
     with pytest.raises(ValueError, match="allow_loose_pieces"):
         t.build(dataclasses.replace(site, params=Params()))
@@ -201,33 +202,57 @@ def test_disc_pin_is_off_by_default_and_round_trips_the_switch():
     assert Params.from_dict(Params(allow_loose_pieces=True).to_dict()).allow_loose_pieces is True
 
 
-def test_disc_pin_loose_pin_sits_in_the_groove_and_keeps_the_shaft_spinning_but_not_leaving():
-    t = DiscPin()
-    site, parent = t.test_site()
-    r = t.build(site)
-    pin, limb = r.extras["pasador"], r.pieces["child"]
-    assert r.assembly == "post_assembly" and r.warnings and "suelta" in r.warnings[0]
-    host = _cut(parent, r)
-    assert float(S.intersection(pin, host).volume()) < TOL                          # el pasador cabe en su canal (con holgura)
-    o, d = np.asarray(site.face.center, float), np.asarray(site.face.outward, float)
-    for ang in (0.0, 45.0, 90.0, 180.0, 270.0):                                      # el vástago gira libre: no toca el pasador ni el anfitrión
-        spun = S.rotate_about_axis(limb, o, d, ang)
-        assert float(S.intersection(spun, pin).volume()) < TOL and float(S.intersection(spun, host).volume()) < TOL
-    pulled = limb.translate(tuple(-d * 1.0))                                         # tirar 1 mm hacia afuera: la cabeza de la ranura topa con el pasador
-    assert float(S.intersection(pulled, pin).volume()) > TOL
-    assert abs(r.report["pin_offset_mm"] - (1.7 + 0.5 + 0.8)) < 1e-6
-
-
-def test_disc_pin_frame_inserts_from_the_back_by_default_and_rejects_a_groove_that_does_not_fit():
-    from afm.limbs import ContactFace
-    d, u, w = pin_frame(ContactFace(center=np.zeros(3), outward=np.array([-1.0, 0, 0]), area=1.0))
-    assert np.allclose(d, [-1, 0, 0]) and np.allclose(u, [0, -1, 0]) and abs(u @ d) < 1e-9 and abs(w @ u) < 1e-9
-    t = DiscPin()
+def test_pin_hinge_loose_axis_goes_through_both_parts_without_touching_and_the_tongue_turns_free():
+    t = PinHinge()
     site, _ = t.test_site()
-    with pytest.raises(ValueError, match="núcleo"):
-        t.build(dataclasses.replace(site, jp=DiscPinSpec(groove_depth=1.8)))
-    with pytest.raises(ValueError, match="no cabe"):
-        t.build(dataclasses.replace(site, jp=DiscPinSpec(shaft_len=3.0)))
+    r = t.build(site)
+    jb = r.native
+    pin = r.extras["pasador"]
+    assert r.assembly == "post_assembly" and set(r.pieces) == {"prox", "dist"} and any("eje suelto" in w for w in r.warnings)
+    assert float(S.intersection(pin, r.pieces["prox"]).volume()) < TOL               # el eje cabe en el agujero del brazo (con su ajuste)
+    lo, hi = jb.flex
+    for ang in np.linspace(lo, hi, 9):                                               # y la lengüeta gira libre sobre él
+        assert float(S.intersection(pin, jb.rotate_distal(float(ang))).volume()) < TOL
+    fixed = JT.get("hinge").build(JT.get("hinge").test_site()[0]).native             # la lengüeta pierde el volumen del agujero
+    assert jb.distal.volume() < fixed.distal.volume() - 1.0
+
+
+def test_pin_hinge_axis_enters_from_the_side_the_hole_is_open_and_the_axis_retains_the_tongue():
+    site, _ = PinHinge().test_site()
+    r = PinHinge().build(site)
+    jb, pin = r.native, r.extras["pasador"]
+    ax, c = np.asarray(jb.axis, float), np.asarray(jb.center, float)
+    for k, sgn in enumerate((-1.0, 1.0)):                                            # más allá de la punta del eje no hay material: el agujero sale
+        probe = S.Manifold.sphere(0.05, 8).translate(tuple(c + ax * sgn * (jb.tips[k] + 0.5)))
+        assert float(S.intersection(probe, r.pieces["prox"]).volume()) < 1e-9
+    stop = S.union(r.pieces["prox"], pin)                                            # con el eje puesto la lengüeta no se va para ningún lado de la ranura
+    assert float(S.intersection(jb.rotate_distal(0.0).translate((0.0, 1.0, 0.0)), stop).volume()) > TOL
+    assert float(S.intersection(jb.rotate_distal(0.0).translate((0.0, -1.0, 0.0)), stop).volume()) > TOL
+
+
+def test_pin_hinge_reads_its_fit_from_the_joint_and_the_line_profile_without_mixing_it_with_the_hinge():
+    p = Params()
+    j = _elbow(type="pin_hinge", type_params={"fit": 0.2})
+    assert pin_spec_of(j, p) == PinHingeSpec(0.2) and JT.resolve.joint_overrides(j, p) == {}
+    prof = Params(joints={"codo": {"type": "pin_hinge", "params": {"fit": 0.05}}})
+    assert pin_spec_of(_elbow(), prof) == PinHingeSpec(0.05) and JT.get("pin_hinge").needs_loose
+    off = lambda q: {o.type_id for o in JT.offer(q, "rodilla")}
+    assert "pin_hinge" not in off(p) and "pin_hinge" in off(Params(allow_loose_pieces=True))      # solo se ofrece con el interruptor
+
+
+def test_double_hinge_with_loose_pins_expands_to_two_pin_hinges_and_needs_the_switch():
+    j = _elbow(type="double_hinge", type_params={"spacing": 9.0, "loose_pins": True, "pin_fit": 0.15})
+    toward = np.array([18.5, 0.0, 59.5])
+    with pytest.raises(ValueError, match="allow_loose_pieces"):
+        expand(j, toward, Params())
+    a, b = expand(j, toward, Params(allow_loose_pieces=True))
+    assert a.type == b.type == "pin_hinge" and a.type_params == b.type_params == {"fit": 0.15}
+    t = DoubleHinge()
+    site, _ = t.test_site()
+    r = t.build(dataclasses.replace(site, jp=dataclasses.replace(site.jp, type="double_hinge", type_params={"loose_pins": True}),
+                                    params=Params(allow_loose_pieces=True)))
+    assert set(r.extras) == {"pasador_a", "pasador_b"} and r.assembly == "post_assembly"
+    assert all(float(S.intersection(r.extras["pasador_a"], r.pieces[k]).volume()) < TOL for k in ("prox", "dist"))
 
 
 # --- JointStack ---------------------------------------------------------------------------------------------------------

@@ -397,7 +397,7 @@ class Controller:
         if not self.loaded:
             return tr("controller.primero_abri_un_stl_pestana_figura")
         if self.busy:
-            return self._WAIT
+            return loc(self._WAIT)
         if self.session.catalog_origin is not None and not self.session.stl_path:
             return tr("controller.en_una_figura_armada_solo_con")
         return None
@@ -5692,9 +5692,9 @@ class Controller:
         proj = self.session.project
         loaded = self.loaded
         if what == "open":
-            return self._WAIT if self.busy else None
+            return loc(self._WAIT) if self.busy else None
         if what in ("save", "generate"):
-            return self._why_stl() or (self._WAIT if self.busy else None)
+            return self._why_stl() or (loc(self._WAIT) if self.busy else None)
         if what == "stl":
             return self._why_stl()
         if what == "sym":
@@ -5727,20 +5727,20 @@ class Controller:
             return self._why_stl() or (None if proj.foot is not None else tr("common.primero_elegi_un_pie_de_reemplazo"))
         if what == "outcome":
             if self.busy:
-                return self._WAIT
+                return loc(self._WAIT)
             if self.session.outcome is not None:
                 return None
             return (tr("controller.la_figura_generada_quedo_desactualizada_ge")
                     if self.generated_once else tr("controller.genera_la_figura_primero_pestana_generar"))
         if what == "grip":
             if self.busy:
-                return self._WAIT
+                return loc(self._WAIT)
             return None if self.grip_manual_ready else tr("controller.primero_elegi_el_plano_y_el_centro")
         if what == "grip_plate":
             return None if self.grip is not None else tr("controller.primero_taladra_una_mano_estandar_stl")
         if what == "grip_catalog":
             if self.busy:
-                return self._WAIT
+                return loc(self._WAIT)
             if self.grip is None:
                 return tr("controller.primero_taladra_una_mano_estandar_stl")
             if self.grip_stale:
@@ -5763,7 +5763,7 @@ class Controller:
             ws = self.weapon
             if ws is None or not ws.loaded:
                 return tr("controller.primero_abri_un_arma_stl")
-            return self._WAIT if self.busy else None
+            return loc(self._WAIT) if self.busy else None
         raise KeyError(what)
 
     @property

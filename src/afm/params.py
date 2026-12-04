@@ -130,7 +130,7 @@ class Params:
     # hombro | cadera | rodilla | codo. Vacío = el comportamiento de siempre (hongo, o clic según `shoulder_detent`/`hip_detent`).
     joints: dict = field(default_factory=dict)
     # Piezas sueltas (plan de plugins §4.5, P3 decidida): un tipo de articulación que necesita una pieza que se arma a mano después de imprimir
-    # (`disc_pin`) deja de ser print-in-place. Apagado por defecto: el motor rechaza esos tipos si no se enciende.
+    # (`pin_hinge`: el eje de la bisagra) deja de ser print-in-place. Apagado por defecto: el motor rechaza esos tipos si no se enciende.
     allow_loose_pieces: bool = False
 
     def with_hip_reference(self) -> "Params":

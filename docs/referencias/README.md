@@ -10,6 +10,6 @@ Las tres imágenes que se usaron como referencia para `PLAN_plugins_articulacion
 
 ## Notas
 
-- **El pasador amarillo** (aclarado el 2026-12-02 al ver el render): no retiene un vástago con ranura, es el **eje de una bisagra**. El tipo `disc_pin` (vástago con ranura + pasador cruzado) fue una lectura equivocada de esta imagen y se reemplazó por `pin_hinge`.
+- **El pasador amarillo** (aclarado el 2026-12-02 al ver el render): no retiene un vástago con ranura, es el **eje de una bisagra**. Un tipo anterior (`disc_pin`: vástago con ranura + pasador cruzado) fue una lectura equivocada de esta imagen: se eliminó y lo reemplaza `pin_hinge`.
 - **«Double pin»**: dos bisagras en serie con un eslabón entre ellas (más rango de flexión), como el eslabón de dos agujeros del render. En el despiece «Action Force» aparece rotulado en codo y rodilla.
 - La ranura superior de la pieza roja y el agujero de costado del render quedan sin interpretar más allá de lo anterior.

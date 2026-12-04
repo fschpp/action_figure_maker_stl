@@ -32,6 +32,13 @@
 - Falta una persona con Windows 10 real para probar el visor 3D.
 - Aclarar la licencia de `pymeshfix` (LICENSE: GPL v3; clasificador: AGPL v3) antes de distribuir.
 
+## Current Focus — Plugins de articulación, Fase 6 (6): pin_hinge reemplaza a disc_pin (2026-12-02)
+- El render (ya en `docs/referencias/`) mostró que el pasador amarillo es el **eje de una bisagra** (rodilla de «double pin»: eslabón con dos agujeros y un pasador en cada uno). `disc_pin` (retención cruzada de un vástago con ranura) era una lectura equivocada: **eliminado** (tipo, pipeline, resolve, probetas, perfil, CLI, tests).
+- `pin_hinge` (rodilla/codo, `allow_loose_pieces`): `build_joint(loose_pin=True, pin_fit)` deja la lengüeta con agujero (holgura de siempre) y el brazo con un agujero pasante abierto de `fit` mm (0,1); `JointBuild.pin` = el eje suelto, solidario con la pieza proximal. `double_hinge` con `loose_pins` arma la rodilla del render.
+- `pipeline.build` entrega `eje_<articulación>_izq/_der`; `posed_pieces` los mueve con su pieza proximal; `validate` cuenta el eje como tope de retención.
+- Probeta `afm probe --tipo pasador_bisagra` (ajuste del agujero × Ø del eje).
+- **Pendiente:** la cabeza ball-disc (depende de decidir el cuello); la ranura superior de la pieza roja del render; si el eje necesita trabarse (pegamento/tapón).
+
 ## Current Focus — Selector de catálogos en la pestaña Catálogo (2026-12-02, sobre main 876809a, rama `selector_catalogos`, versión 0.2.3)
 **Problema.** Con varios catálogos instalados (una carpeta por línea) solo se podía cambiar de uno a otro pasando por «Administrar catálogo». Para quien solo descarga e imprime hacía falta un camino de un clic.
 **Hecho.** Un desplegable «Catálogo:» arriba de «Lugares de la figura» lista los instalados desde internet, los recordados y el abierto (`carpetas.catalog_choices`, ordenados por nombre y sin repetir); elegir uno lo abre (`ctrl.open_catalog`) y, si falla, la lista vuelve al que seguía abierto. Sin catálogo abierto muestra «Elegí un catálogo…» y una pista. Reemplaza al botón «Abrir el catálogo instalado» de 0.2.2 (se quitaron su handler y su clave de traducción). Textos es/en/pt; versión 0.2.3 (pyproject, `__init__`, metainfo); tests de `line_name` y `catalog_choices` en `tests/test_carpetas.py`.

@@ -16,7 +16,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gdk, GLib, Gtk, Pango  # noqa: E402
 
-from ..i18n import tr  # noqa: E402
+from ..i18n import loc, tr  # noqa: E402
 from .. import remoto as R  # noqa: E402
 from . import catalog_online as CO  # noqa: E402
 
@@ -99,13 +99,13 @@ class OnlineCatalogWindow(Gtk.Window):
         frow = Gtk.Box(spacing=6)
         for key, label_key in FILTERS:
             frow.append(_label(tr(f"catalog_online_window.{label_key}"), wrap=False))
-            dd = Gtk.DropDown(model=Gtk.StringList.new([CO.ALL]))
+            dd = Gtk.DropDown(model=Gtk.StringList.new([loc(CO.ALL)]))
             dd.connect("notify::selected", self._on_filter_changed)
             self._dropdowns[key] = dd
             self._dd_values[key] = [""]
             frow.append(dd)
         frow.append(_label(tr("catalog_online_window.f_orden"), wrap=False))
-        self.dd_sort = Gtk.DropDown(model=Gtk.StringList.new([str(CO.SORT_LABELS[k]) for k in R.SORTS]))
+        self.dd_sort = Gtk.DropDown(model=Gtk.StringList.new([loc(CO.SORT_LABELS[k]) for k in R.SORTS]))
         self.dd_sort.connect("notify::selected", self._on_filter_changed)
         frow.append(self.dd_sort)
         self.lbl_count = _label("", css=("dim-label",), wrap=False)
@@ -203,7 +203,7 @@ class OnlineCatalogWindow(Gtk.Window):
             values = [""] + list(opts[key])
             self._dd_values[key] = values
             dd = self._dropdowns[key]
-            dd.set_model(Gtk.StringList.new([CO.ALL] + list(opts[key])))
+            dd.set_model(Gtk.StringList.new([loc(CO.ALL)] + list(opts[key])))
             dd.set_selected(values.index(keep) if keep in values else 0)
         self._updating = False
 
