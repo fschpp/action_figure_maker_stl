@@ -160,7 +160,7 @@ El modo UTF-8 no se puede activar desde acá porque ya es tarde. Por eso H3 se c
 - Dos ejecutables sobre la misma carpeta: `ActionFigureMaker.exe` (sin consola) y `afm.exe` (consola).
 - Datos: `afm/locales/*.json`, `afm/schemas/*.json`, certificados, licencias.
 - GTK: fijar la versión 4.0 en la configuración de los *hooks* de `gi`; comprobar que viajen *typelibs*, esquemas GSettings compilados, cargadores de imágenes e íconos Adwaita.
-- Imports que quizá haya que declarar: `manifold3d` (instalado por CMake, probablemente sin metadatos de `pip`), `mapbox_earcut`, `fast_simplification`, `pymeshfix`, `moderngl`, el contexto WGL de `glcontext`, submódulos de `scipy` y `skimage`.
+- Imports que quizá haya que declarar: `manifold3d` (extensión compilada), `mapbox_earcut`, `fast_simplification`, `pymeshfix`, `moderngl`, el contexto WGL de `glcontext`, submódulos de `scipy` y `skimage`.
 
 ### 4.4 Instalador (Inno Setup)
 
@@ -180,6 +180,7 @@ Tamaño relativo: S (chica), M (media), L (grande). No son estimaciones de calen
 - [x] Rama `windows_msys2` con `.gitattributes` (H5).
 - [x] Workflow [`windows-factibilidad.yml`](../.github/workflows/windows-factibilidad.yml) corriendo en `windows-2022`.
 - [x] Resultado anotado acá y en `PROGRESS.md`.
+- Última corrida de `windows-factibilidad.yml` ([47236676259](https://github.com/fschpp/action_figure_maker_stl/actions/runs/47236676259), commit `cd57a10`): en verde; paridad 8 pasan, y las 4 diferencias conocidas fallan en el paso informativo.
 
 **Resultado** ([corrida 47180737534](https://github.com/fschpp/action_figure_maker_stl/actions/runs/47180737534), commit `184847e`, Python 3.14.10, GCC 16.2.0, GTK 4.24.2):
 
@@ -286,7 +287,7 @@ El runner de GitHub no sirve como prueba del visor: hace falta una máquina con 
 
 | Riesgo | Impacto | Mitigación |
 |---|---|---|
-| Una versión nueva de GCC o de las librerías rompe la compilación de `fast-simplification` o `pymeshfix` | Releases frenados | Versiones y hash fijos; parches propios; plan B |
+| Una versión nueva de GCC o de las librerías rompe la compilación de `manifold3d`, `fast-simplification` o `pymeshfix` | Releases frenados | Versiones y hash fijos; parches propios; plan B |
 | MSYS2 pasa a Python 3.15 y `pymeshfix` no lo admite | Sin reparador de mallas rotas | Aviso en la v1; plan B |
 | El visor 3D falla en ciertos equipos | La app no sirve ahí | H2; modo Mesa; mensaje claro |
 | MSYS2 actualiza paquetes y rompe el build | Releases frenados | Registrar versiones, guardar los paquetes usados, probar el build periódicamente |
