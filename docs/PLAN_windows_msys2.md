@@ -2,7 +2,7 @@
 
 - **Fecha:** 2026-12-03
 - **Base revisada:** `main`, commit `d99b637`
-- **Estado:** **Fase 0 superada** el 2026-12-03 en GitHub Actions (rama `windows_msys2`). La interfaz y el empaquetado todavía no se probaron en Windows.
+- **Estado:** **Fase 0 superada** y **Fase 1 en curso** (2026-12-03, GitHub Actions, rama `windows_msys2`): línea base de la suite completa hecha. La interfaz y el empaquetado todavía no se probaron en Windows.
 
 ## 0. Resumen
 
@@ -10,12 +10,15 @@ El usuario descarga `ActionFigureMaker-Setup-x86_64.exe`, lo instala sin permiso
 
 La cadena es: **MSYS2 UCRT64 (solo en GitHub Actions) → PyInstaller en modo carpeta → Inno Setup → Release de GitHub**.
 
-Es viable en cuanto a dependencias: casi todas tienen paquete en MSYS2. Los riesgos principales son dos:
+Es viable en cuanto a dependencias: casi todas tienen paquete en MSYS2. Hay que compilar tres: `fast-simplification` y `pymeshfix` (sin paquete) y `manifold3d` (el paquete de MSYS2 **cambia la geometría**, ver §2.2). Las tres compilan.
 
-1. Compilar `fast-simplification`, que no tiene paquete y **cambia la geometría** si falta.
-2. El visor OpenGL de GTK4 en Windows.
+Quedan abiertos:
 
-La Fase 0 resolvió el primero: las dos librerías sin paquete compilan (ver §5). El segundo sigue abierto y necesita una máquina con Windows. El plan B (§8) queda de reserva.
+1. El visor OpenGL de GTK4 en Windows, que necesita una máquina real.
+2. Diferencias chicas de geometría entre Windows y Linux (holguras de piernas, hasta 0,012 mm): aparecen en cualquier Windows, no las causa MSYS2 (§5, Fase 1).
+3. Corregir las fallas propias de Windows que mostró la suite completa.
+
+El plan B (§8) queda de reserva.
 
 ## 1. Objetivo y alcance
 
@@ -42,7 +45,7 @@ Verificado contra las recetas de [msys2/MINGW-packages](https://github.com/msys2
 | numpy, scipy, pillow | `python-numpy`, `python-scipy`, `python-pillow` | 2.5.5 / 1.18.1 / 13.0.0 | |
 | trimesh, shapely, networkx, scikit-image | `python-<nombre>` | 5.2.2 / 2.2.0 / 3.7 / 0.26.0 | |
 | moderngl, glcontext | `python-moderngl`, `python-glcontext` | 5.13.0 / 3.2.0 | |
-| **manifold3d** | `manifold` + `tbb` | 3.4.1 | La receta compila con `-DMANIFOLD_PYBIND=ON`, así que trae el módulo de Python. `tbb` conviene pedirlo explícito: figura solo como dependencia de compilación |
+| **manifold3d** | **compilar desde PyPI** | 3.5.5 | El paquete `manifold` de MSYS2 es 3.4.1 y cambia resultados (§2.2). Lo compila `packaging/windows/compilar_manifold.sh` con `tbb`, `clipper2` y `nanobind` de `pacman`. `tbb` hay que pedirlo explícito: también hace falta al ejecutar |
 | mapbox_earcut | `mapbox-earcut` | 1.0.3 | PyPI va por 2.1.0 |
 | python-i18n | PyPI | 0.3.9 | Python puro; lee las traducciones en UTF-8 |
 | **fast-simplification** | **compilar desde PyPI** | 0.2.0 | Sin paquete y sin ruedas MinGW. Obligatoria |
@@ -64,12 +67,29 @@ Verificado contra las recetas de [msys2/MINGW-packages](https://github.com/msys2
 
 - `fast-simplification` es **obligatoria** para tener paridad, aunque el código la importe de forma opcional.
 - `pymeshfix` es el reparador de mallas rotas. Esta figura no lo ejercita: que pase sin él no prueba que sea prescindible. Si no compila, la v1 puede salir sin él solo con un aviso claro.
-- Las otras 6 pruebas del archivo se saltearon. La suite completa no se corrió.
+- Las otras 6 pruebas del archivo se saltearon.
 - `fast-simplification` 0.2.0 y `pymeshfix` 0.18.1 se construyen desde su código fuente en Linux. El resultado con MinGW está en §5, Fase 0.
+- **Esta prueba se quedó corta:** que el muñeco pase con 3.4.1 no alcanzaba para dar por buena esa versión (§2.2).
+
+### 2.2 Versión de `manifold3d`
+
+Comparación en Linux (2026-12-03) con 15 pruebas sensibles a la versión: las 12 de `packaging/windows/pruebas_paridad.txt`, las dos de Belgrano y una de cabeza y cuello.
+
+| manifold3d | mapbox_earcut | Resultado |
+|---|---|---|
+| 3.2.1 y 3.3.2 | 1.0.3 | pasan 3; fallan 7 y hay 5 errores |
+| 3.4.1 | 1.0.3 o 2.1.0 | pasan 2; fallan 13 |
+| 3.5.0 a 3.5.4 | 1.0.3 | pasan 12; fallan 3 |
+| 3.5.5 | 1.0.3 o 2.1.0 | pasan 12; fallan 3 |
+
+- **Se fija 3.5.5** en Windows: pasa las 12 de paridad en Linux y es la misma versión que usa la versión web (`pages.yml`).
+- Las 3 que fallan con 3.5.x son `test_belgrano_end_to_end`, la dorada de `belgrano` y `test_head_neck_ref[-24.0]`, con los mismos valores en Linux y en Windows. La figura Belgrano **no valida**: `brazo_der: holgura mínima 0.448 mm < 0.500 mm`.
+- Ninguna versión probada pasa las 15: la dorada de `belgrano` falla con todas. No se averiguó con qué entorno se capturó.
+- **No es un problema de Windows.** `pyproject.toml` pide `manifold3d>=3.0` sin tope y el Flatpak instala desde PyPI: es de esperar que un build nuevo tome 3.5.5. No se comprobó construyendo el Flatpak.
 
 ## 3. Hallazgos en el código
 
-Revisión estática. H5 ya se corrigió y el comportamiento de H12 se observó en el CI; el resto no se reprodujo ni se corrigió todavía.
+Revisión estática, completada con la suite completa en Windows. H5 ya se corrigió; H12 y H13 se observaron en el CI. Ninguno de los demás se corrigió todavía.
 
 | # | Dónde | Problema | Cambio propuesto | Prioridad |
 |---|---|---|---|---|
@@ -85,6 +105,7 @@ Revisión estática. H5 ya se corrigió y el comportamiento de H12 se observó e
 | H10 | `remoto.py` (HTTPS con `urllib`) | El paquete congelado puede no encontrar certificados | Incluir `ca-certificates`, definir `SSL_CERT_FILE` y probar descargas en un equipo limpio | Media |
 | H11 | `joint_types/plugins.py` | Los plugins por *entry point* no se pueden instalar sin `pip` | Soportar solo la carpeta de plugins; incluir completos `afm.joint_types` y la biblioteca estándar que puedan usar. Documentarlo | Baja |
 | H12 | Python de MSYS2 | Usa `/` como separador si existe la variable `MSYSTEM`, y `\` si no (parche `0030-mingw-prefer-unix-sep...`). El CI no se comporta igual que la app instalada | Correr las pruebas también desde `pwsh` sin `MSYSTEM`. Dentro de la consola MSYS2, `env -u MSYSTEM` **no** cambia el separador | Alta |
+| H13 | `tests/test_color_cli.py`, `tests/test_weapon_travels.py`, `tests/test_mount_report.py` | Crean una carpeta llamada `con`, nombre reservado en Windows: fallan 5 pruebas (incluye 3 errores) | Renombrar la carpeta en las pruebas. Revisar que la app no cree carpetas con nombres reservados a partir de texto del usuario | Media |
 
 **A favor:** no encontré imports exclusivos de POSIX (`fcntl`, `pwd`, `termios`) ni uso de `multiprocessing`; la app ya arranca con `Gio.ApplicationFlags.NON_UNIQUE`; los identificadores de piezas son en minúsculas, así que no chocan por el sistema de archivos insensible a mayúsculas.
 
@@ -102,7 +123,9 @@ packaging/windows/
   instalador.iss          # Inno Setup
   afm.ico
   LICENCIAS/              # textos de terceros (se completa en el CI)
+packaging/windows/compilar_manifold.sh         # ya está
 packaging/windows/compilar_pymeshfix.sh        # ya está
+packaging/windows/pruebas_paridad.txt          # ya está
 .github/workflows/windows-factibilidad.yml     # ya está
 .github/workflows/windows-suite.yml            # ya está
 .github/workflows/windows-release.yml
@@ -177,10 +200,44 @@ Las 6 salteadas son las figuras reales y la prueba lenta; las figuras reales se 
 
 - [ ] H3 y H4: codificación y finales de línea.
 - [ ] H6, H7, H8: papelera, rutas, guarda de borrado.
-- [/] Correr la suite completa en el CI y clasificar fallas (prueba que asume Linux, o error real). `windows-suite.yml` corre Windows y una referencia en Linux; falta analizar el resultado.
+- [x] Correr la suite completa en el CI, en Windows y en una referencia Linux (`windows-suite.yml`), y separar las fallas propias de Windows.
+- [x] Fijar `manifold3d` 3.5.5 y compilarlo en Windows.
+- [x] Averiguar si las diferencias de geometría que quedan vienen de MSYS2: no.
+- [ ] H13 y el resto de las fallas propias de Windows.
+- [ ] Decidir cómo tratar las 4 diferencias de geometría (§10).
 - [ ] Prueba cruzada: catálogo creado en Linux, verificado en Windows, y al revés.
 
 **Salida:** suite del motor en verde; los salteos tienen motivo escrito. Linux sigue pasando.
+
+#### Línea base de la suite completa
+
+| | manifold3d 3.4.1 ([corrida 47182218739](https://github.com/fschpp/action_figure_maker_stl/actions/runs/47182218739)) | manifold3d 3.5.5 ([corrida 47192285150](https://github.com/fschpp/action_figure_maker_stl/actions/runs/47192285150), commit `89a45ef`) |
+|---|---|---|
+| Windows | 58 fallan, 3723 pasan, 97 salteadas, 3 errores | 51 fallan, 3730 pasan, 97 salteadas, 3 errores |
+| Linux | 47 fallan, 3816 pasan, 29 salteadas | 34 fallan, 3829 pasan, 29 salteadas |
+
+Además hay 1 `xfail` en cada corrida. Con 3.5.5, contando fallas y errores:
+
+| Grupo | Cantidad | Detalle |
+|---|---|---|
+| En los dos sistemas | 30 | No son de Windows. Entre ellas: 10 de `test_publish`, las 3 de Belgrano y cabeza (§2.2), 3 de agarre en `test_gui_controller`, y `test_probes` porque falta `lxml` en el CI. No se revisó si fallan también en el equipo de desarrollo |
+| Solo Linux | 4 | 2 porque falta `matplotlib` en el CI; `test_gui_language` y `test_gui_plane_list_scroll` |
+| Solo Windows: carpeta `con` | 5 | H13 |
+| Solo Windows: geometría | 4 | ver abajo |
+| Solo Windows: resto | 15 | `test_gui_pin` (3), `test_packaging` (2, prueban el instalador de Linux), `test_papelera` y `test_gui_controller` de la papelera (H6), `test_exportar` (README, H4 probable), `test_carpetas`, `test_instalar_heredado` (`PermissionError`), `test_autor` (falta `yaml` en el CI), `test_webapi` (orden de una lista), `test_ziplector` (`a\\b.json`), `test_guide`, `test_pin_aid`. Faltan analizar una por una |
+
+#### Diferencias de geometría que quedan
+
+| Prueba | Linux (referencia) | Windows |
+|---|---|---|
+| Dorada `guemes`, holgura `pierna_der` | 0,4620 | 0,4716 |
+| Dorada `mickey`, holgura `pierna_der` / `pierna_izq` | 0,4624 / 0,4624 | 0,4728 / 0,4742 |
+| `test_color_cli` (2 pruebas): bytes de `muneco_torso.stl` | `1ad8bb4aa9db535a` | `fc0701b8cc915023` |
+
+- La tolerancia dorada de holgura es 0,005 mm; la diferencia máxima es 0,012 mm. Los volúmenes de las piezas quedan dentro de ±0,01 % y la validación no cambia. La dorada del muñeco pasa.
+- [Corrida de diagnóstico 47234628640](https://github.com/fschpp/action_figure_maker_stl/actions/runs/47234628640): **la misma salida** en tres armados de Windows: MSYS2 con el Clipper2 de `pacman`, MSYS2 con el Clipper2 que fija `manifold3d`, y CPython 3.12 de python.org con las ruedas de PyPI.
+- Conclusión: es una diferencia entre Windows y Linux, no de MSYS2 ni de la compilación propia. **La causa no está identificada.**
+- En `windows-factibilidad.yml` las 4 quedan aparte, a la vista y sin frenar; las otras 8 de paridad son obligatorias.
 
 ### Fase 2: interfaz y OpenGL (M a L)
 
@@ -233,7 +290,8 @@ El runner de GitHub no sirve como prueba del visor: hace falta una máquina con 
 | MSYS2 pasa a Python 3.15 y `pymeshfix` no lo admite | Sin reparador de mallas rotas | Aviso en la v1; plan B |
 | El visor 3D falla en ciertos equipos | La app no sirve ahí | H2; modo Mesa; mensaje claro |
 | MSYS2 actualiza paquetes y rompe el build | Releases frenados | Registrar versiones, guardar los paquetes usados, probar el build periódicamente |
-| Resultados distintos entre Windows y Linux | Catálogos incompatibles | Pruebas doradas y prueba cruzada |
+| Resultados distintos entre Windows y Linux (observado: §5, Fase 1) | Una misma receta da piezas apenas distintas; si algo compara huellas de piezas generadas, no coincidirán | Prueba cruzada; revisar qué compara huellas; tolerancia o referencia propia para Windows |
+| Una versión nueva de `manifold3d` cambia la geometría | Piezas distintas o figuras que no validan | Versión fija y pruebas de paridad antes de subirla |
 | SmartScreen o antivirus marcan el ejecutable | El usuario desconfía o no puede instalar | Documentar, publicar SHA-256, evaluar firma |
 | Faltan DLL o datos de GTK en el paquete | No arranca en equipos limpios | Fase 3 sin MSYS2 en el `PATH`; prueba en máquina limpia |
 
@@ -242,10 +300,11 @@ El runner de GitHub no sirve como prueba del visor: hace falta una máquina con 
 **Plan B: CPython oficial + ruedas de PyPI + GTK de [gvsbuild](https://github.com/wingtk/Gvsbuild).**
 - A favor: `manifold3d`, `fast-simplification`, `pymeshfix` y `mapbox_earcut` publican ruedas `win_amd64` en PyPI (consultado hoy), así que no habría que compilarlas. Falta confirmar que cubran la versión de Python elegida.
 - A favor: gvsbuild entrega GTK4 con ruedas de PyGObject y pycairo.
+- No mejora la paridad: con las ruedas de PyPI en Windows salen las mismas 4 diferencias de geometría que con MSYS2 (§5).
 - En contra: gvsbuild avisa que sus binarios se entregan «tal cual» y recomienda compilar los propios para distribuir.
 - Los cambios de §3 (salvo H12) y las fases 1 a 5 y las pruebas de §6 valen igual.
 
-**Recomendación:** seguir con MSYS2. La Fase 0 necesitó un solo parche chico; el plan B queda para el caso de que el visor o el empaquetado no salgan.
+**Recomendación:** seguir con MSYS2. Hizo falta un solo parche chico (`pymeshfix`) y la geometría coincide con la de las ruedas oficiales de Windows en las pruebas de paridad. El plan B queda para el caso de que el visor o el empaquetado no salgan.
 
 **Plan C: la versión web (`web/`, Pyodide).** No requiere instalar nada, pero no equivale a la app de escritorio y habría que revisar su estado de publicación y qué funciones le faltan.
 
@@ -262,6 +321,8 @@ Esto no es asesoramiento legal.
 
 | Decisión | Valor por defecto propuesto |
 |---|---|
+| ¿Se aceptan en Windows las 4 diferencias de geometría (hasta 0,012 mm)? | Sí para la v1, con referencia o tolerancia propia de Windows, después de la prueba cruzada |
+| Belgrano no valida con `manifold3d` 3.5.x (también en Linux): ¿se ajusta la figura, la prueba o la versión? | Revisarlo en `main`, fuera de este plan |
 | ¿Windows 11 también es objetivo? | Sí, probar ambos; el mínimo es Windows 10 22H2 x64 |
 | ¿Inno Setup o NSIS? | Inno Setup |
 | ¿La v1 puede salir sin `pymeshfix`? | No hace falta: compila con el parche. Solo si una versión futura deja de compilar, salir con aviso |

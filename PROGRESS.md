@@ -1,22 +1,33 @@
-## Current Focus — Versión nativa para Windows con MSYS2: Fase 0 superada, Fase 1 en curso (2026-12-03, rama windows_msys2, base main d99b637)
-**Objetivo inmediato.** Analizar la línea base de la suite completa en Windows y en Linux (`windows-suite.yml`, corrida 47182218739, commit `39de86c`) y empezar las correcciones de la Fase 1 de `docs/PLAN_windows_msys2.md`.
-**Verificado en Windows (GitHub Actions, corrida 47180737534, commit `184847e`).** Compilan `fast-simplification` 0.2.0 y `pymeshfix` 0.18.1 (parcheado); importan todas las dependencias (Python 3.14.10, GTK 4.24.2); doradas 4 pasan / 6 salteadas en consola MSYS2; doradas + reparación 5 / 6 desde `pwsh` sin `MSYSTEM`.
-**Verificado antes en Linux.** Doradas (muñeco) con manifold3d 3.4.1 + mapbox_earcut 1.0.3 o 2.1.0 y sin `pymeshfix`; los dos paquetes se construyen desde sdist.
-**No verificado.** Interfaz y visor 3D en una máquina real; empaquetado e instalador; resultado de la suite completa.
+## Current Focus — Versión nativa para Windows con MSYS2: Fase 1 en curso, línea base hecha (2026-12-03, rama windows_msys2, base main d99b637)
+**Objetivo inmediato.** Corregir las fallas propias de Windows (H3, H4, H6, H7, H8, H13) y decidir cómo tratar las 4 diferencias de geometría entre Windows y Linux.
+**Verificado: suite completa (corrida 47192285150, commit `89a45ef`, manifold3d 3.5.5).** Windows: 51 fallan, 3730 pasan, 97 salteadas, 1 xfail, 3 errores. Linux de referencia: 34 fallan, 3829 pasan, 29 salteadas, 1 xfail. En ambos: 30; solo Linux: 4; solo Windows: 24 (5 por carpeta `con`, 4 de geometría, 15 más). Línea base anterior con manifold3d 3.4.1 (corrida 47182218739, `39de86c`): Windows 58 fallan / 3723 pasan / 3 errores; Linux 47 / 3816.
+**Verificado: causa de las diferencias (corrida 47234628640, commit `50a3476`).** Las 4 salen idénticas en MSYS2 con el Clipper2 de pacman, en MSYS2 con el Clipper2 de manifold y en CPython 3.12 + ruedas de PyPI. No las causa MSYS2. Causa sin identificar.
+**Verificado: Fase 0 (corrida 47180737534, commit `184847e`).** Compilan `fast-simplification` 0.2.0 y `pymeshfix` 0.18.1 (parcheado); importan todas las dependencias (Python 3.14.10, GTK 4.24.2); doradas 4 pasan / 6 salteadas en consola MSYS2; doradas + reparación 5 / 6 desde `pwsh` sin `MSYSTEM`.
+**Verificado antes en Linux.** Doradas (muñeco) con manifold3d 3.4.1 + mapbox_earcut 1.0.3 o 2.1.0 y sin `pymeshfix` (prueba insuficiente para validar 3.4.1, ver abajo); `fast-simplification` y `pymeshfix` se construyen desde sdist.
+**No verificado.** Interfaz y visor 3D en una máquina real; empaquetado e instalador; build nuevo del Flatpak.
 
 ### Todo List
 - [x] Done: plan `docs/PLAN_windows_msys2.md`
 - [x] Done: rama `windows_msys2` creada con el plan (2026-12-03)
 - [x] Done: Fase 0 — `.gitattributes`, `windows-factibilidad.yml`, `packaging/windows/compilar_pymeshfix.sh`
-- [/] In Progress: Fase 1 — línea base de la suite completa
-- [ ] Todo: Fase 1 — correcciones H3, H4, H6, H7, H8
+- [x] Done: Fase 1 — línea base de la suite completa en Windows y Linux (`windows-suite.yml`)
+- [x] Done: Fase 1 — `manifold3d` 3.5.5 compilado en Windows (`packaging/windows/compilar_manifold.sh`, `pruebas_paridad.txt`)
+- [x] Done: Fase 1 — diagnóstico de las diferencias de geometría (workflow temporal `windows-diagnostico.yml`, ya quitado)
+- [/] In Progress: Fase 1 — fallas propias de Windows
+- [ ] Todo: Fase 1 — correcciones H3, H4, H6, H7, H8, H13
+- [ ] Todo: Fase 1 — decidir tolerancia o referencia propia para las 4 diferencias; prueba cruzada de catálogos
 - [ ] Todo: Fases 2 a 5 del plan
+- [ ] Todo (fuera del plan, `main`): Belgrano no valida con manifold3d 3.5.x
 
 ### Latest Blockers/Discoveries
+- El paquete `manifold` de MSYS2 (3.4.1, con módulo de Python: `-DMANIFOLD_PYBIND=ON`) cambia resultados: 12 pruebas fallan con él y pasan con 3.5.5 en Linux. Corrige lo anotado antes, cuando solo se había probado el muñeco.
+- Diferencias Windows/Linux: dorada `guemes` `holgura «pierna_der»: 0.462 → 0.4716`; dorada `mickey` `0.4624 → 0.4728` (der) y `0.4624 → 0.4742` (izq); `muneco_torso.stl` `1ad8bb4aa9db535a` → `fc0701b8cc915023`.
+- En Linux y Windows con manifold3d 3.5.x (probado 3.5.0 a 3.5.5): `brazo_der: holgura mínima 0.448 mm < 0.500 mm` (Belgrano) y `test_head_neck_ref[-24.0]` `1.661 < 1.5` falso. La dorada de `belgrano` falla con todas las versiones probadas. `pyproject.toml` pide `manifold3d>=3.0` sin tope.
+- Carpeta llamada `con` en 3 archivos de pruebas: nombre reservado en Windows (`WinError 3` / `WinError 267`).
+- Descargar artefactos de GitHub Actions y el código de Clipper2 desde esta sesión: rechazado por la red; se usaron los logs de los trabajos y el CI.
 - `pymeshfix` en MinGW: `io.cpp:903:14: error: cast from 'void*' to 'long int' loses precision [-fpermissive]` (3 conversiones); resuelto con parche a `intptr_t`.
 - Dentro de la consola MSYS2, `env -u MSYSTEM` no cambia `os.sep` (siguió `/`); desde `pwsh` sin la variable es `\`.
 - Sin `fast_simplification` la prueba dorada falla: `holgura «cabeza»: 0.4705 → 0.4772`.
-- El paquete `manifold` de MSYS2 incluye el módulo de Python (`-DMANIFOLD_PYBIND=ON`).
 - `gui/render.py:515` fija `backend="egl"`; 31 lecturas o escrituras de texto sin `encoding=` en 11 archivos; `papelera.py` es solo freedesktop.
 - Falta una persona con Windows 10 real para probar el visor 3D.
 - Aclarar la licencia de `pymeshfix` (LICENSE: GPL v3; clasificador: AGPL v3) antes de distribuir.
