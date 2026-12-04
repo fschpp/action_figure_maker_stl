@@ -1,3 +1,16 @@
+## Current Focus — Fix: inclinación del eje del codo con la simulación abierta (2026-12-04, sobre main 3815d02, rama `fix_inclinacion_codo`)
+**Problema.** Al tocar repetidamente la inclinación del eje del codo con la simulación al costado: la simulación se corría en X en cada paso, la lista de planos perdía el foco y la posición, y el programa podía cerrarse con «Violación de segmento».
+**Causa.** `_rebuild_plane_list` destruía y recreaba todas las filas (incluido el selector en uso) en cada cambio; el corrimiento de la simulación se volvía a medir con cada recálculo.
+**Hecho.** La lista se actualiza en su lugar mientras no cambie su forma; el corrimiento se mide al entrar a la simulación; el selector de inclinación muestra un decimal y pasar por él ya no redondea el ángulo; `tests/test_gui_joint_tilt_live.py`.
+
+### Todo List
+- [x] Done: arreglo y pruebas
+- [/] In Progress: aplicar el patch y probarlo en la máquina del cliente
+- [ ] Todo (opcional): los selectores de «Parámetros» de la vista previa tienen el mismo redondeo posible (no se tocaron)
+
+### Latest Blockers/Discoveries
+- Cierre reproducido antes del arreglo con ráfagas de clics en Xvfb (GTK 4.14), sin traza nativa; la misma ráfaga ya no se cae. Los avisos `gtk_adjustment_get_step_increment` del cliente no se reprodujeron.
+
 ## Current Focus — Fase 7: cabeza que gira e inclina (rótula en el cuello) (2026-12-03)
 - Pedido del cliente: cabeza «ball disc» (gira + se inclina), 20° a cada lado, disco bajo el mentón. Se hizo con **rótula sola** en el cuello (una pieza, sin junta): la bola ya gira libre; el disco queda opcional (`JointStack`).
 - El cuello pasa a ser lugar intercambiable (`SWAPPABLE_CLASSES` + slots de `ball`/`mushroom`; el clic no). `head.build_head(neck=("ball", BallSpec))`, `HeadBuild.motion/ball`; defaults del cuello: 20°, relieve 10°, `twist` 0 (no se valida el giro: es lento).

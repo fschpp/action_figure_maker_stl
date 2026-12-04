@@ -1022,7 +1022,9 @@ class Controller:
         lo que se está ajustando."""
         jp = self._jp
         axis, sign = jp.get("shift_axis") or (0, 1.0)
-        key = (id(pv), axis, sign)                  # NO depende de la flexión mostrada: la simulación queda quieta mientras el brazo / la pierna gira
+        # No depende de la flexión mostrada ni del cálculo (`pv`): la simulación queda quieta mientras el brazo / la pierna gira
+        # y mientras se ajusta la inclinación o el rango. Se vuelve a medir al entrar de nuevo, o con otra figura u otro lado.
+        key = (jp["name"], id(self.session.work), axis, sign)
         if jp.get("layout_key") == key:
             return jp["layout"]
         # Se mide sobre todo el barrido (de «flex_range», más la flexión 0), no sobre la flexión actual: si no, al girar el brazo
@@ -1148,6 +1150,7 @@ class Controller:
                     scene.show(key, False)
         if beside and jp.get("framed_beside") != jp["name"]:
             jp["shift_axis"] = self._beside_axis()          # al entrar: se elige el lado según desde dónde se mira
+            jp["layout_key"] = None                         # y se mide el corrimiento
         shift, box = self._joint_beside_layout(pv) if beside else (np.zeros(3), None)
         sig = (id(pv), round(jp["flex"], 6), beside, tuple(np.round(shift, 3)))
         if jp["drawn"] != sig or "junta:prox" not in scene.items:
