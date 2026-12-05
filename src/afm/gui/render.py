@@ -5,6 +5,8 @@ No depende de GTK: se usa dentro de un ``Gtk.GLArea`` (contexto adjunto) o fuera
 """
 from __future__ import annotations
 
+import contextlib
+import sys
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -506,23 +508,56 @@ class SceneRenderer:
         it.vao.render(mode, vertices=it.count)
 
 
+def _soltar_contexto_gdk() -> None:
+    """GDK recuerda cuál es su contexto activo: si otro se activa por fuera, hay que avisarle para que vuelva a activar el suyo."""
+    gdk = sys.modules.get("gi.repository.Gdk")
+    if gdk is not None:
+        gdk.GLContext.clear_current()
+
+
 class OffscreenRenderer:
-    """Contexto EGL independiente + framebuffer: dibuja una escena a un arreglo RGBA (pruebas / capturas)."""
+    """Contexto propio (EGL; en Windows, WGL) + framebuffer: dibuja una escena a un arreglo RGBA (vistas previas / capturas)."""
 
     def __init__(self, width: int = 640, height: int = 480):
         import moderngl
 
-        self.ctx = moderngl.create_standalone_context(backend="egl")
-        self.scene = SceneRenderer(self.ctx)
-        self.resize(width, height)
+        if sys.platform == "win32":                 # sin EGL: el backend por defecto de moderngl usa WGL
+            _soltar_contexto_gdk()
+            self.ctx = moderngl.create_standalone_context()
+        else:
+            self.ctx = moderngl.create_standalone_context(backend="egl")
+        self._anidado = False
+        with self._propio():
+            self.scene = SceneRenderer(self.ctx)
+            self.resize(width, height)
+
+    def _propio(self):
+        """`activo()` solo en Windows; en Linux el contexto EGL queda como lo dejó quien llama."""
+        return self.activo() if sys.platform == "win32" else contextlib.nullcontext()
+
+    @contextlib.contextmanager
+    def activo(self):
+        """Deja activo este contexto mientras se usa (GTK tiene el suyo) y repone el anterior. Se puede anidar."""
+        if self._anidado:
+            yield
+            return
+        if sys.platform == "win32":
+            _soltar_contexto_gdk()
+        with self.ctx:
+            self._anidado = True
+            try:
+                yield
+            finally:
+                self._anidado = False
 
     def resize(self, width: int, height: int) -> None:
         self.width, self.height = width, height
         self.fbo = self.ctx.simple_framebuffer((width, height), components=4)
 
     def render(self, camera: OrbitCamera) -> np.ndarray:
-        self.scene.draw(camera, self.width, self.height, self.fbo)
-        raw = self.fbo.read(components=4)
+        with self._propio():
+            self.scene.draw(camera, self.width, self.height, self.fbo)
+            raw = self.fbo.read(components=4)
         return np.frombuffer(raw, np.uint8).reshape(self.height, self.width, 4)[::-1].copy()
 
     def save_png(self, camera: OrbitCamera, path: str) -> None:

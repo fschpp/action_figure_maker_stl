@@ -442,7 +442,7 @@ class PreviewRenderer:
         off = self._ensure()
         if off is None:
             raise RuntimeError(self.error or tr("catalog_manager.sin_vista_previa"))
-        with off.ctx:                        # vuelve a poner este contexto como el actual (GTK tiene el suyo)
+        with off.activo():                   # vuelve a poner este contexto como el actual (GTK tiene el suyo)
             self._bed(off, None, None)       # la cama solo se dibuja en la vista conjunta de «sin soportes»
             key = (id(mesh), meta.ref if meta is not None else None, len(meta.articulaciones or []) if meta is not None else 0, id(color_parts), guides, edges)
             if self._mesh is not mesh or self._key != key:
@@ -503,7 +503,7 @@ class PreviewRenderer:
             raise RuntimeError(self.error or tr("catalog_manager.sin_vista_previa"))
         if not parts:
             raise ValueError(tr("catalog_manager.no_hay_piezas_para_dibujar"))
-        with off.ctx:
+        with off.activo():
             if self._mesh is not parts:
                 off.scene.clear()
                 for name, mesh, color in parts:
@@ -530,7 +530,7 @@ class PreviewRenderer:
             raise RuntimeError(self.error or tr("catalog_manager.sin_vista_previa"))
         if not parts:
             raise ValueError(tr("catalog_manager.no_hay_piezas_para_dibujar"))
-        with off.ctx:
+        with off.activo():
             if self._mesh is not parts:
                 off.scene.clear()
                 for part in parts:
@@ -552,14 +552,14 @@ class PreviewRenderer:
     def clear(self) -> None:
         """Suelta la malla de la GPU (cuando ya no hay nada elegido)."""
         if self._off is not None and self._mesh is not None:
-            with self._off.ctx:
+            with self._off.activo():
                 self._off.scene.clear()
         self._mesh = None
 
     def close(self) -> None:
         if self._off is not None:
             try:
-                with self._off.ctx:
+                with self._off.activo():
                     self._off.scene.clear()
                 self._off.ctx.release()
             except Exception:                # noqa: BLE001

@@ -260,6 +260,8 @@ class MainWindow(Gtk.ApplicationWindow):
     def _build_viewer(self) -> Gtk.Widget:
         self.gl = Gtk.GLArea()
         self.gl.set_required_version(3, 3)
+        if sys.platform == "win32":                 # OpenGL de escritorio: el visor usa GLSL 330, que GLES no admite
+            self.gl.set_allowed_apis(Gdk.GLAPI.GL)
         self.gl.set_has_depth_buffer(True)
         self.gl.set_hexpand(True)
         self.gl.set_vexpand(True)
