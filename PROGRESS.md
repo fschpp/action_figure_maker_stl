@@ -1,5 +1,7 @@
-## Current Focus — Versión nativa para Windows con MSYS2: Fase 1, fallas propias de Windows corregidas (2026-12-05, rama windows_msys2, con main ab435ae)
-**Objetivo inmediato.** Explicar los 73 salteos de más en Windows (la suite relanzada ahora imprime los motivos) y cerrar la Fase 1. Después sigue la Fase 2, que necesita una PC con Windows 10.
+## Current Focus — Versión nativa para Windows: probar el zip portable en una PC con Windows 10 (2026-12-05, rama windows_msys2, commit 5b9e6cb)
+**Objetivo inmediato.** El usuario prueba el artefacto `ActionFigureMaker-portable-prueba` (corrida 47570092869) en su PC con Windows 10 y manda `diagnostico.txt`.
+**Verificado: paquete portable (corrida 47570092869).** Sin MSYS2 en el PATH y en carpeta con acentos: importa todo, `afm demo` valida, la ventana abre; con Mesa `llvmpipe` dibujan el visor y la vista previa. No probado con GPU real.
+**Verificado: motivos de los salteos (corrida 47563116241, `dd18984`).** Unos 49 por EGL (H1, corregido después), el resto pantalla, `AFM_SLOW` y pruebas solo de Linux.
 **Verificado: suite completa con el último `main` (corrida 47557841729, commit `9b9d307`, 2026-12-05).** Windows: 32 fallan, 3779 pasan, 103 salteadas, 1 xfail. Linux: 34 fallan, 4 errores, 3861 pasan, 30 salteadas, 1 xfail. **Ninguna falla es solo de Windows.** Solo Linux: `test_gui_joint_tilt_live` (4) y `test_gui_plane_list_scroll` (2). Factibilidad (47557841734) y prueba cruzada (47557841731) en verde.
 **Verificado: prueba cruzada de catálogos (corrida 47530652114, commit `135766b`).** Linux → Windows y Windows → Linux: instala, `verificar` dice «limpio», arma, holguras iguales; volúmenes iguales salvo el torso (1,8e-6). Los STL de las 4 piezas creadas en cada sistema son idénticos byte a byte; las fichas difieren solo en el orden de vértices de los polígonos. Solo con la figura sintética.
 **Verificado: factibilidad en verde (corrida 47529709134, commit `13c2b27`).** Paridad 12 pasan; correcciones propias de Windows 219 pasan, 6 salteadas.
@@ -22,13 +24,16 @@
 - [x] Done: Fase 1 — prueba cruzada de catálogos Linux ↔ Windows (`windows-cruzada.yml`, `.github/cruzada/cruzada.py`)
 - [x] Done: `main` traído a la rama (`a2c88d5`, `f0da0c5`, `ab435ae`)
 - [x] Done: Fase 1 — suite completa repetida con el último `main` (2026-12-05, 0 fallas solo de Windows)
-- [/] In Progress: Fase 1 — motivos de los salteos en Windows
-- [ ] Todo: Fase 2 — interfaz y visor 3D en una PC real con Windows 10 (H1, H2)
-- [ ] Todo: Fases 3 a 5 del plan
+- [x] Done: Fase 1 — motivos de los salteos en Windows (2026-12-05)
+- [x] Done: H1 y H2 en el código; zip portable de prueba (`windows-portable.yml`, 2026-12-05)
+- [/] In Progress: Fase 2 — prueba del portable en una PC con Windows 10 (la hace el usuario)
+- [ ] Todo: ícono (Fase 3), instalador y publicación (Fase 4), aceptación (Fase 5)
 - [ ] Todo (opcional): revisar que la app no cree nombres reservados de Windows («con») a partir de texto del usuario
 - [ ] Todo (fuera del plan, `main`): Belgrano no valida con manifold3d 3.5.x; resto de las fallas comunes de la suite
 
 ### Latest Blockers/Discoveries
+- Primer build del portable falló: `git: command not found` en la consola MSYS2 (corrida 47569400582); se usa `github.sha`.
+- En el runner sin OpenGL 3.3: `Trying to use EGL, but it is disabled via GDK_DISABLE` y `wglCreateContextAttribsARB not found`.
 - Los bytes de `muneco_torso.stl` en Windows no son estables entre corridas (dentro de un proceso, sí); la forma coincide con Linux.
 - La medida de cara del pasador depende de la triangulación: con el corte a −1 mm un vértice queda a 0,024 mm del plano y Linux mide media cara (margen −2,02 mm; Windows +0,15 mm). Afecta también a Linux; no se cambió.
 - Pasador automático en cara alargada y simétrica: el desempate nuevo (centroide) cambia ese caso también en Linux.

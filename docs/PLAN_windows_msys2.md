@@ -2,7 +2,7 @@
 
 - **Fecha:** 2026-12-03
 - **Base revisada:** `main`, commit `d99b637`
-- **Estado:** **Fase 0 superada**; en la **Fase 1** están corregidas las fallas propias de Windows y hecha la prueba cruzada de catálogos (2026-12-05, GitHub Actions, rama `windows_msys2`). La suite completa no está en verde por fallas que también ocurren en Linux. La interfaz y el empaquetado todavía no se probaron en una máquina con Windows.
+- **Estado:** Fase 0 superada; Fase 1 sin fallas propias de Windows en las pruebas que corren; **Fase 3 adelantada: hay un `.zip` portable de prueba** (2026-12-05, rama `windows_msys2`). **Falta probarlo en una PC con Windows 10** (Fase 2). No está publicado.
 
 ## 0. Resumen
 
@@ -93,8 +93,8 @@ Revisión estática, completada con la suite completa en Windows. ✅ = corregid
 
 | # | Dónde | Problema | Cambio propuesto | Prioridad |
 |---|---|---|---|---|
-| H1 | `gui/render.py:515` | `create_standalone_context(backend="egl")` fijo: las vistas previas fuera de pantalla probablemente fallen | Pasar `backend="egl"` solo fuera de `win32`. Probar que el contexto fuera de pantalla no rompa el del visor principal | Alta |
-| H2 | `gui/window.py:259` y `:1042` | El visor pide GL 3.3 (`#version 330`) y usa `moderngl.create_context()`. Si GTK entrega EGL/GLES, es esperable que falle | Forzar OpenGL de escritorio por WGL: `GDK_DISABLE=egl,gles-api` al arrancar y `set_allowed_apis(Gdk.GLAPI.GL)` | Alta |
+| H1 ✅ | `gui/render.py:515` | `create_standalone_context(backend="egl")` fijo: las vistas previas fuera de pantalla probablemente fallen | Pasar `backend="egl"` solo fuera de `win32`. Probar que el contexto fuera de pantalla no rompa el del visor principal | Alta |
+| H2 (hecho, falta probar en una PC) | `gui/window.py:259` y `:1042` | El visor pide GL 3.3 (`#version 330`) y usa `moderngl.create_context()`. Si GTK entrega EGL/GLES, es esperable que falle | Forzar OpenGL de escritorio por WGL: `GDK_DISABLE=egl,gles-api` al arrancar y `set_allowed_apis(Gdk.GLAPI.GL)` | Alta |
 | H3 ✅ | 31 llamadas en 11 archivos (12 en `catalog.py`) | Texto sin `encoding=`: en Windows se usa la página de códigos local. Los catálogos con acentos dejarían de ser intercambiables con Linux | Agregar `encoding="utf-8"` y una prueba que corra con `-X warn_default_encoding` | Alta |
 | H4 ✅ | Escrituras de JSON en modo texto | Windows escribe `CRLF`; los archivos difieren byte a byte entre sistemas | `newline="\n"` en fichas, líneas, proyectos y manifiestos | Media |
 | H5 ✅ | No había `.gitattributes` (agregado) | El checkout en Windows puede convertir finales de línea y alterar archivos con huella (SHA-256) o referencias doradas | Agregar `* text=auto eol=lf` y `*.stl binary` | Alta (antes de la Fase 0) |
@@ -291,8 +291,10 @@ El runner de GitHub no sirve como prueba del visor: hace falta una máquina con 
 
 ### Fase 3: congelado con PyInstaller (M)
 
-- [ ] `arranque.py`, `afm.spec`, entradas e ícono.
-- [ ] En el CI, ejecutar `afm.exe --help` y una generación de la figura de prueba **sin** `/ucrt64/bin` en el `PATH`.
+- [ ] `arranque.py`, `afm.spec` y entradas: hechos; **falta el ícono**.
+- [x] En el CI, ejecutar `afm.exe` y una generación de la figura de prueba **sin** `/ucrt64/bin` en el `PATH`.
+
+**Paquete de prueba** ([`windows-portable.yml`](../.github/workflows/windows-portable.yml), [corrida 47570092869](https://github.com/fschpp/action_figure_maker_stl/actions/runs/47570092869), commit `5b9e6cb`): 308 MB descomprimido, 149 MB el artefacto. En una carpeta con espacios y acentos y sin MSYS2 en el `PATH`: importan todas las dependencias, `afm demo` valida con las mismas holguras que Linux y la ventana abre. El runner no tiene OpenGL 3.3, así que ahí visor y vista previa fallan; con Mesa por software (`llvmpipe`, OpenGL 4.6) **los dos dibujan**. `afm diagnostico` (`diagnostico.cmd`) deja ese informe en la PC de prueba.
 - [ ] Revisar que no queden dependencias de DLL externas.
 - [ ] Medir el tamaño de la carpeta y del instalador, y el tiempo de arranque.
 
