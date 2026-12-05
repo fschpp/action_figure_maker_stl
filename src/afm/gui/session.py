@@ -306,12 +306,23 @@ class Session:
         self._tex_cache = (full, part)
         return part
 
-    def pose_texture_parts(self, meshes: dict, res=None) -> tuple[dict, dict]:
+    @staticmethod
+    def _pose_skip(name: str) -> bool:
+        """Piezas de la pose que no llevan color: los ejes sueltos."""
+        return name.startswith(P.LOOSE_PREFIX)
+
+    def pose_texture_stages(self, meshes: dict) -> list:
+        """Pasos esperados (`progress.Stage`) de `pose_texture_parts` para `meshes`: uno por pieza, con peso = triángulos."""
+        from ..posecolor import pose_stages
+
+        return pose_stages(meshes, skip=self._pose_skip)
+
+    def pose_texture_parts(self, meshes: dict, res=None, progress=None) -> tuple[dict, dict]:
         """Color de la textura para las piezas de la vista de pose de la figura generada: `(partes, omitidas)` (ver `posecolor.bake_pose_parts`).
 
         `meshes` = `{pieza: trimesh}` tal como las dibuja el visor, en pose; `res` = el `BuildResult` del que salen (por defecto el de la
         figura generada). Usa la misma fuente y el mismo registro que el export (`make_colorizer`), así lo que se ve es de dónde sale el color
-        de verdad, pero en grueso. El `Colorizer` y la fuente quedan guardados mientras sea la misma figura y el mismo color del proyecto: cambiar
+        de verdad, pero en grueso. `progress(texto)` informa pieza por pieza (apto para un hilo). El `Colorizer` y la fuente quedan guardados mientras sea la misma figura y el mismo color del proyecto: cambiar
         la pose o la altura del corte no vuelve a cargar el FBX. `ColorSourceError` si la figura no lleva color; también pueden salir
         `FbxError`, `OSError` y `ValueError` si la fuente falta o cambió.
         """
@@ -328,7 +339,7 @@ class Session:
                 raise ColorSourceError(tr("session.color_sin_fuente"))
             hit = (res, self.base, spec_key, cz)
             self._pose_cz = hit
-        return bake_pose_parts(hit[3], meshes, res, skip=lambda n: n.startswith(P.LOOSE_PREFIX))
+        return bake_pose_parts(hit[3], meshes, res, skip=self._pose_skip, progress=progress)
 
     @property
     def loaded(self) -> bool:

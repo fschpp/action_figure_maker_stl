@@ -19,6 +19,10 @@ def build(win) -> None:
     win.btn_generate = win._button(tr("generar.generar_figura"), lambda *_: win._on_generate())
     win.btn_generate.add_css_class("suggested-action")
     sec.append(win.btn_generate)
+    win.chk_pose_color = Gtk.CheckButton(label=tr("generar.pose_con_color"), active=True)
+    win.chk_pose_color.set_tooltip_text(tr("generar.pose_con_color_tip"))
+    win.chk_pose_color.connect("toggled", lambda b: None if win._updating else win.ctrl.set_pose_color(b.get_active()))
+    sec.append(win.chk_pose_color)
     _help(sec, tr("generar.generar_puede_tardar_varios_minutos_si"))
 
     sec = _collapsible(box, tr("generar.opciones_de_exportacion"))

@@ -122,6 +122,7 @@ class MainWindow(Gtk.ApplicationWindow):
         self._task_serial = 0                            # cuenta de tareas: el plegado del progreso no pisa una tarea nueva
         # los cálculos largos del controlador (vista previa de la articulación) corren en un hilo y vuelven por acá
         self.ctrl.call_in_main = lambda f, *a: GLib.idle_add(lambda: (f(*a), False)[1])
+        self.ctrl.pose_tex_launcher = lambda: GLib.idle_add(self._start_pose_texture)    # la textura de la pose se hornea en un hilo, con barra de avance
         self._joint_names: list[str] = []
         self.mgl = None
         self.scene: SceneRenderer | None = None
@@ -800,6 +801,7 @@ class MainWindow(Gtk.ApplicationWindow):
             self.spin_over.set_value(ctrl.overhang_angle)
             self.chk_fill_hip.set_active(ctrl.session.project.params.flat_fill_hip)
             self.chk_fill_hip.set_sensitive(self.chk_flat.get_active())
+            self.chk_pose_color.set_active(ctrl.pose_color)
             self.dd_front.set_selected(0 if ctrl.session.project.front == "+Y" else 1)
             self._sync_side_widgets()
             self._rebuild_plane_list()
@@ -2414,6 +2416,17 @@ class MainWindow(Gtk.ApplicationWindow):
         job = self.ctrl.begin_generate()
         if job is not None:
             self._run_task(tr("window.generando_la_figura"), job, lambda outcome, err: self.ctrl.finish_generate(outcome, err), tr("common.figura_generada"))
+
+    def _start_pose_texture(self) -> bool:
+        """Colorea la vista de pose en un hilo (pedido por el visor al repintar): panel de avance, cronómetro y cancelar, como al generar."""
+        if self._task is not None:                  # otra tarea en curso: al terminar se repinta y el visor lo vuelve a pedir
+            return False
+        job = self.ctrl.begin_pose_texture()
+        if job is not None:
+            key, work = job
+            self._run_task(tr("window.coloreando_la_pose"), work, lambda res, err: (self.ctrl.finish_pose_texture(key, res, err), self.gl.queue_render()),
+                           tr("window.pose_coloreada"))
+        return False
 
     def _on_export(self) -> None:
         dlg = Gtk.FileDialog(title=tr("window.carpeta_donde_exportar_las_piezas"))

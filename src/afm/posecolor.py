@@ -18,6 +18,18 @@ PREVIEW_TEXEL_MM = 0.6        # tamaño del texel de la vista previa (el export 
 PREVIEW_EPS_MM = 0.3          # tolerancia de origen de la vista previa (más holgada que al exportar)
 
 
+def stage_text(name: str) -> str:
+    """Lo que se anuncia al empezar a colorear la pieza `name` (el paso de `pose_stages` lleva el mismo texto sin «…»)."""
+    return f"Coloreando «{name}»…"
+
+
+def pose_stages(meshes: dict, skip=lambda name: False) -> list:
+    """Pasos esperados del coloreado de la pose (`progress.Stage`), uno por pieza y con peso = triángulos: así la barra avanza pareja."""
+    from .progress import Stage
+
+    return [Stage(stage_text(n).rstrip("…"), max(1.0, float(len(m.faces)))) for n, m in meshes.items() if not skip(n)]
+
+
 class PoseTexPart(NamedTuple):
     """Una pieza en pose lista para `PreviewRenderer.set_textured_mesh`."""
 
@@ -28,13 +40,14 @@ class PoseTexPart(NamedTuple):
 
 
 def bake_pose_parts(cz, meshes: dict, res, *, texel_mm: float = PREVIEW_TEXEL_MM, eps: float = PREVIEW_EPS_MM,
-                    skip=lambda name: False) -> tuple[dict, dict]:
+                    skip=lambda name: False, progress=None) -> tuple[dict, dict]:
     """Colorea `meshes` (`{nombre: trimesh}` en pose) con el `Colorizer` `cz` ya armado con la fuente de la figura.
 
     Devuelve `(partes, omitidas)`: `partes` = `{nombre: PoseTexPart}` de las piezas que se pudieron colorear y `omitidas` =
     `{nombre: motivo}` de las que quedan con color liso (sin origen en la fuente, o un error al hornear). `skip(nombre)` deja afuera,
     sin intentar nada, las piezas que no llevan color (por ejemplo los ejes sueltos). No deja nada en `cz.pieces` ni cambia sus
-    parámetros al terminar.
+    parámetros al terminar. `progress(texto)`, si se pasa, recibe `Coloreando «pieza»…` antes de cada pieza (`pose_stages` arma los pasos esperados);
+    si lanza (se canceló la tarea) el `Colorizer` queda como estaba.
     """
     parts: dict = {}
     skipped: dict = {}
@@ -45,6 +58,8 @@ def bake_pose_parts(cz, meshes: dict, res, *, texel_mm: float = PREVIEW_TEXEL_MM
         for name, mesh in meshes.items():
             if skip(name):
                 continue
+            if progress is not None:
+                progress(stage_text(name))
             try:
                 cz(name, mesh, res)
                 unw, bk, reg, _info = cz.pieces[name]

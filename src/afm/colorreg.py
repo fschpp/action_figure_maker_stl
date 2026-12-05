@@ -254,6 +254,7 @@ def _wrap(a: float) -> float:
     return float((a + 180.0) % 360.0 - 180.0)
 
 
+BODY_MIN_SCORE = 0.15     # puntaje mínimo para aceptar la identidad en una pieza que no se mueve (sin eje de giro); el azar da ≈0
 SWEEP2_POINTS = 300      # puntos del barrido grueso en dos ángulos (24 × 24 = 576 giros)
 SWEEP2_TOP = 10          # casillas del barrido grueso que se refinan (la cuenca del óptimo es más angosta que 15° y el costo
 #                          grueso de una pieza chica cerca del eje es casi plano: la mejor casilla no siempre es la buena)
@@ -316,7 +317,12 @@ def register_piece(piece_name: str, mesh, src, res, params, n_points: int = 1500
         s = _score(inv, pts, src, thresh_mm)
         if s > best_s + (TIE_MARGIN if best_i >= 0 else 1e-9):
             best_i, best_s, best_inv = i, s, inv
-    if best_s >= min_score:
+    axes = _axes_for_piece(piece_name, res)
+    # Una pieza sin eje de giro (torso, pelvis, cabeza) no se mueve: su registro es la identidad y no hay nada que barrer. Su superficie
+    # es en buena parte interna (cavidades de cadera, pasador de la cintura, caras de corte) y esa parte no está en la fuente, así que el
+    # puntaje de la superficie exterior puede quedar bien por debajo de `min_score` (pelvis de Egon: 0,29) sin que la pieza sea otra.
+    floor = min_score if axes else min(min_score, BODY_MIN_SCORE)
+    if best_s >= floor:
         sd = seeds[best_i]
         steps = _steps(sd)
         c, ax, th = steps[-1]                       # una cadena se describe por su último paso (cadera/hombro)
@@ -324,7 +330,6 @@ def register_piece(piece_name: str, mesh, src, res, params, n_points: int = 1500
         chain = tuple(float(_wrap(-st[2])) for st in steps) if len(steps) > 1 else ()
         return Registration("identidad" if identity else "semilla", best_inv, 0.0 if identity else float(_wrap(-th)), best_s, sd,
                             tuple(map(float, c)), tuple(map(float, ax)), () if identity else chain)
-    axes = _axes_for_piece(piece_name, res)
     if not axes:
         return Registration("sin_origen", np.eye(4), 0.0, best_s, None)
     if len(axes) == 2:

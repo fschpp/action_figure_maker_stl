@@ -201,3 +201,42 @@ def test_registration_is_deterministic(built, meshes, src):
     a = register_piece("pierna_izq", meshes["pierna_izq"], src, res, p)
     b = register_piece("pierna_izq", meshes["pierna_izq"], src, res, p)
     assert a.score == b.score and np.array_equal(a.matrix, b.matrix)
+
+
+# ------------------------------------------------------------------ piezas que no se mueven (torso, pelvis)
+class _PartialSource:
+    """Fuente falsa: solo la parte de la pieza con z por encima de `z_min` tiene origen (a 0 mm); el resto, lejos."""
+
+    def __init__(self, z_min, half_x=None):
+        self.z_min, self.half_x = z_min, half_x
+
+    def distance(self, pts, upper=None):
+        pts = np.asarray(pts, float)
+        near = pts[:, 2] > self.z_min
+        if self.half_x is not None:
+            near &= np.abs(pts[:, 0]) < self.half_x
+        return np.where(near, 0.0, 5.0)
+
+
+def _fixed_piece_res():
+    return SimpleNamespace(motion={}, report={}, detent={}, joints={}, right=None, right_limbs=None)
+
+
+def test_fixed_piece_with_mostly_internal_surface_registers_as_identity():
+    """Una pelvis no se mueve y buena parte de su superficie es interna (cavidades de cadera, pasador de la cintura): con 1/3 de la
+    superficie sobre la fuente se registra por identidad en vez de quedar «sin origen» (lisa)."""
+    box = trimesh.creation.box((10, 10, 10))
+    p = dataclasses.replace(demo_project().params)
+    reg = register_piece("pelvis", box, _PartialSource(z_min=2.5), _fixed_piece_res(), p)
+    assert 0.2 < reg.score < 0.45
+    assert reg.status == "identidad"
+    assert np.allclose(reg.matrix, np.eye(4))
+
+
+def test_fixed_piece_that_is_not_from_the_source_stays_without_origin():
+    """El piso es bajo (BODY_MIN_SCORE): una pieza que casi no toca la fuente sigue siendo `sin_origen`."""
+    box = trimesh.creation.box((10, 10, 10))
+    p = dataclasses.replace(demo_project().params)
+    reg = register_piece("pelvis", box, _PartialSource(z_min=4.9, half_x=2.0), _fixed_piece_res(), p)
+    assert reg.score < 0.1
+    assert reg.status == "sin_origen"

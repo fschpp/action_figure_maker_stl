@@ -256,6 +256,9 @@ class Controller:
         self.pending_kind: str | None = None        # "arm" | "leg" mientras se elige el plano de un miembro
         self.message = tr("controller.abri_un_stl_para_empezar")
         self.one_side = False                        # trabajar un solo lado (oculta x < 0)
+        self.pose_color = True                       # tilde de «Generar»: la vista de pose (sentada, sin soportes) se pinta con la textura; apagado = color liso por pieza
+        self.pose_tex_launcher = None                # callable(): la ventana lo pone para colorear la pose en un hilo con avance; sin él se colorea en el acto (pruebas)
+        self._pose_tex_req = None                    # pedido pendiente (clave, mallas) del coloreado de la pose
         self.show_texture = False                    # el visor dibuja la figura con la textura del FBX (vista previa; no cambia la geometría)
         self.hidden: set[str] = set()                # ids de planos ocultos
         self.show_groups: dict[str, bool] = {g: False for g in SHOW_GROUPS}   # interruptores generales (planos / pines / contornos)
@@ -6390,26 +6393,84 @@ class Controller:
             self._sync_flat_plane(scene, meshes)
 
     def _pose_texture(self, meshes: dict, out, angle: float) -> dict:
-        """`{pieza: PoseTexPart}` con el color de la textura de las piezas de la pose, o `{}` (color liso) si la textura está apagada, se están
-        mostrando los voladizos (como en la vista normal: ahí se ve la figura tal cual) o no se pudo. Se hornea una vez por pose: el plano
-        del corte con la cama se dibuja encima y mover su altura no cambia el color. Un fallo no rompe el repintado: lo dice en `message`."""
-        if not self.show_texture or self.show_overhangs:
+        """`{pieza: PoseTexPart}` con el color de la textura de las piezas de la pose, o `{}` (color liso) si el tilde de «Generar» o la textura
+        están apagados, se están mostrando los voladizos (como en la vista normal: ahí se ve la figura tal cual) o no se pudo. Se hornea una vez por
+        pose: el plano del corte con la cama se dibuja encima y mover su altura no cambia el color. Con ventana (`pose_tex_launcher`) el horneado corre
+        en un hilo con barra de avance y mientras tanto las piezas se ven lisas; sin ventana, en el acto. Un fallo no rompe el repintado: lo dice en `message`."""
+        if not self.pose_color or not self.show_texture or self.show_overhangs:
             return {}
         straight, spec = self.legs_straight(), repr(self.session.project.color)
         names = tuple(sorted(meshes))
+        key = (out, round(float(angle), 6), straight, spec, names)
         c = self._pose_tex
-        if c is not None and c[0] is out and c[1:5] == (round(float(angle), 6), straight, spec, names):
+        if c is not None and c[0] is out and c[1:5] == key[1:]:
             return c[5]
+        if self.pose_tex_launcher is not None:
+            if not self.busy:
+                self._pose_tex_req = (key, dict(meshes))
+                self.pose_tex_launcher()
+            return {}
         try:
             parts, skipped = self.session.pose_texture_parts(meshes, out.result)
         except (ColorSourceError, FbxError, OSError, ValueError) as exc:
-            parts, skipped = {}, {}
-            self.message = tr("controller.textura_pose_no_disponible", motivo=str(exc))
-        else:
-            if skipped:
-                self.message = tr("controller.textura_pose_piezas_lisas", piezas=", ".join(sorted(skipped)))
-        self._pose_tex = (out, round(float(angle), 6), straight, spec, names, parts)
+            self._store_pose_tex(key, {}, {}, exc)
+            return {}
+        self._store_pose_tex(key, parts, skipped)
         return parts
+
+    def _store_pose_tex(self, key: tuple, parts: dict, skipped: dict, error: Exception | None = None) -> None:
+        """Guarda el resultado del horneado de la pose (también un fallo, con `parts = {}`, para no reintentar en cada repintado) y lo cuenta en `message`."""
+        if error is not None:
+            self.message = tr("controller.textura_pose_no_disponible", motivo=str(error))
+        elif skipped:
+            self.message = tr("controller.textura_pose_piezas_lisas",
+                              piezas=", ".join(f"{n} ({why})" for n, why in sorted(skipped.items())))
+        self._pose_tex = key + (parts,)
+
+    def begin_pose_texture(self):
+        """Prepara el coloreado de la pose pedido por el visor y devuelve ``(clave, job)``: ``job(progress=None) -> (partes, omitidas)`` es apto para un
+        hilo (no toca el estado del controlador); al terminar hay que llamar `finish_pose_texture(clave, resultado, error)` desde el hilo de la
+        interfaz. None si no hay pedido (o ya está hecho) o hay otra tarea en curso."""
+        req, self._pose_tex_req = self._pose_tex_req, None
+        if req is None or self.busy or not self.pose_color or not self.show_texture or self.session.outcome is None:
+            return None
+        key, meshes = req
+        c = self._pose_tex
+        if key[0] is not self.session.outcome or (c is not None and c[0] is key[0] and c[1:5] == key[1:]):
+            return None
+        self.busy = True
+        self.progress_prefix = tr("controller.coloreando_la_pose")
+        self.progress_stages = self.session.pose_texture_stages(meshes)
+        self._changed(tr("controller.coloreando_la_pose") + "…", scene=False)
+        out = key[0]
+        return key, (lambda progress=None: self.session.pose_texture_parts(meshes, out.result, progress))
+
+    def finish_pose_texture(self, key: tuple, result=None, error: Exception | None = None) -> None:
+        """Cierra `begin_pose_texture`: guarda las piezas coloreadas y repinta. Cancelado o con error deja las piezas lisas (y no se reintenta hasta que
+        cambie la pose o se vuelva a encender el tilde)."""
+        self.busy = False
+        self._pose_tex_req = None
+        if isinstance(error, TaskCancelled):
+            self._pose_tex = key + ({},)
+            self._changed(tr("controller.coloreo_de_la_pose_cancelado"))
+        elif error is not None:
+            self._store_pose_tex(key, {}, {}, error)
+            self._changed()
+        else:
+            parts, skipped = result
+            self._store_pose_tex(key, parts, skipped)
+            self._changed()
+
+    def set_pose_color(self, on: bool) -> None:
+        """Tilde «Colorear la pose» de «Generar»: con la figura generada y la textura encendida, la vista de pose se pinta con la textura (lleva un rato, con
+        barra de avance); apagado se ve de color liso. Volver a encenderlo repite el coloreado que se haya cancelado o fallado."""
+        on = bool(on)
+        if on == self.pose_color:
+            return
+        self.pose_color = on
+        if on:
+            self._pose_tex = None                    # lo cancelado o fallado se vuelve a intentar
+        self._changed(tr("controller.pose_con_color_encendida") if on else tr("controller.pose_con_color_apagada"))
 
     def _sync_flat_plane(self, scene, meshes: dict) -> None:
         """Plano horizontal del corte «sin soportes»: cuadro translúcido + línea gruesa delante (de costado se ve de canto)."""

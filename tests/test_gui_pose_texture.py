@@ -55,6 +55,7 @@ def c(built):
     yield built
     built.cancel(quiet=True)
     built.set_pose_view(False)
+    built.pose_color, built.pose_tex_launcher, built._pose_tex_req, built.busy = True, None, None, False
     built.show_texture = False
     built.show_overhangs = False
     built.session.project.params.flat_depth = 1.0
@@ -144,3 +145,58 @@ def test_a_missing_fbx_does_not_break_the_pose(c, tmp_path):
         spec.source_path = old
         c.session._pose_cz = None
         c._pose_tex = None
+
+
+def test_the_tilde_off_keeps_flat_colors_and_computes_nothing(c, monkeypatch):
+    assert c.set_show_texture(True)
+    c.set_pose_view(True)
+    c.set_pose_color(False)
+    calls = []
+    real = c.session.pose_texture_parts
+    monkeypatch.setattr(c.session, "pose_texture_parts", lambda *a, **k: calls.append(1) or real(*a, **k))
+    sc = _pose_scene(c)
+    assert sc.tex == {} and any(k.startswith("pose:") for k in sc.items) and not calls
+    c.set_pose_color(True)
+    assert "pose:torso" in _pose_scene(c).tex and calls
+
+
+def test_with_a_window_the_bake_runs_as_a_task_with_progress(c):
+    """La ventana pone `pose_tex_launcher`: el visor pide el coloreado, lo corre un hilo con pasos por pieza y al terminar se ve la textura."""
+    asked = []
+    c.pose_tex_launcher = lambda: asked.append(1)
+    assert c.set_show_texture(True)
+    c.set_pose_view(True)
+    c._pose_tex = None
+    sc = _pose_scene(c)
+    assert asked and sc.tex == {} and any(k.startswith("pose:") for k in sc.items)        # mientras tanto, lisas
+    key, job = c.begin_pose_texture()
+    assert c.busy and c.begin_pose_texture() is None                                       # un solo pedido a la vez
+    names = {st.key for st in c.progress_stages}
+    assert {"Coloreando «torso»", "Coloreando «pierna_izq»"} <= names
+    seen = []
+    result = job(seen.append)
+    assert {t.rstrip("…") for t in seen} == names
+    c.finish_pose_texture(key, result, None)
+    assert not c.busy
+    asked.clear()
+    sc2 = _pose_scene(c)
+    assert {"pose:torso", "pose:brazo_izq", "pose:pierna_izq"} <= set(sc2.tex) and not asked
+
+
+def test_a_cancelled_bake_leaves_flat_colors_and_is_not_retried(c):
+    from afm.progress import TaskCancelled
+
+    asked = []
+    c.pose_tex_launcher = lambda: asked.append(1)
+    assert c.set_show_texture(True)
+    c.set_pose_view(True)
+    c._pose_tex = None
+    _pose_scene(c)
+    key, _job = c.begin_pose_texture()
+    c.finish_pose_texture(key, None, TaskCancelled())
+    asked.clear()
+    assert _pose_scene(c).tex == {} and not asked and not c.busy                        # no vuelve a pedirlo en cada repintado
+    c.set_pose_color(False)
+    c.set_pose_color(True)                                                              # el tilde lo repite
+    _pose_scene(c)
+    assert asked

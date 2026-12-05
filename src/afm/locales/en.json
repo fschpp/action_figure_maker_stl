@@ -1174,7 +1174,11 @@
   "pierna_sin_pie_ref_pie_ref2": "Footless leg: %{ref}; foot: %{ref2} (ankle Ø%{v} mm). %{from_ref} was not touched.",
   "no_se_corto_el_pie_e": "The foot was not cut off: %{e}",
   "radiografia_activada": "X-ray on: the figure is drawn translucent so the pins, sockets and joint walls inside can be seen.",
-  "radiografia_desactivada": "X-ray off."
+  "radiografia_desactivada": "X-ray off.",
+  "coloreando_la_pose": "Colouring the pose",
+  "coloreo_de_la_pose_cancelado": "Pose colouring cancelled: the pieces are shown in a flat colour. Tick «Colour the figure in the pose» again to repeat it.",
+  "pose_con_color_encendida": "Coloured pose: painted with the texture.",
+  "pose_con_color_apagada": "Coloured pose off: the pieces are shown in a flat colour."
  },
  "figure_builder": {
   "sin_soportes_resumen": "No supports: cut %{corte} mm above the tail; arms rotated forward: %{giro}",
@@ -1833,7 +1837,9 @@
   "bambu_sel_auto_tip": "Picks the colours again from the cap and % above, and removes the output colour changes.",
   "bambu_exportar_ahora": "Export 3MF now",
   "bambu_exportar_ahora_tip": "Rewrites only <name>_bambu.3mf / .obj / .mtl with these colours in the folder of the last «Export», without exporting everything else again.",
-  "bambu_exportado_listo": "Files for Bambu Studio written"
+  "bambu_exportado_listo": "Files for Bambu Studio written",
+  "pose_con_color": "Colour the figure in the pose (seated, without supports)",
+  "pose_con_color_tip": "With the texture on (Colour tab), the generated figure in the pose view is painted with the texture. Colouring takes a while and runs in the background with a progress bar; when off, each piece is shown in a flat colour and nothing is computed. It does not change what is exported."
  },
  "miembros": {
   "silueta_del_miembro": "Limb outline",
@@ -2327,7 +2333,9 @@
   "tobillo_pegar_pie_estandar": "·  ankle: attach standard foot",
   "pie_estandar_stl": "Standard foot (STL)",
   "guardar_pie_estandar": "Save standard foot",
-  "tobillo_del_modelo_v_mm_de": "Model ankle Ø%{v} mm · foot Ø%{v2} mm (step %{escalon_mm} mm)"
+  "tobillo_del_modelo_v_mm_de": "Model ankle Ø%{v} mm · foot Ø%{v2} mm (step %{escalon_mm} mm)",
+  "coloreando_la_pose": "Colouring the pose",
+  "pose_coloreada": "Pose coloured"
  },
  "color": {
   "ayuda_desde": "FBX with the colour texture of the same figure (mode B): besides the STLs it writes piezas_color/ (OBJ+MTL+PNG per part) and <name>_ensamblada.glb. The STLs do not change",
