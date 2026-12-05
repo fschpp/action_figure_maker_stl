@@ -119,6 +119,7 @@ class MainWindow(Gtk.ApplicationWindow):
         self.ctrl.on_change = self._refresh
         self.ctrl.defer_history = True                   # el historial de deshacer se registra tras una pausa (agrupa arrastres y giros de spin)
         self._hist_timer = 0
+        self._jb_timer = 0                               # temporizador del cálculo de la simulación (ver `_joint_busy_sync`)
         self._task_serial = 0                            # cuenta de tareas: el plegado del progreso no pisa una tarea nueva
         # los cálculos largos del controlador (vista previa de la articulación) corren en un hilo y vuelven por acá
         self.ctrl.call_in_main = lambda f, *a: GLib.idle_add(lambda: (f(*a), False)[1])
@@ -811,7 +812,50 @@ class MainWindow(Gtk.ApplicationWindow):
                 self.joint_profile.refresh()
         finally:
             self._updating = False
+        self._joint_busy_sync()
         self.gl.queue_render()
+
+    # ------------------------------------------- cálculo de la simulación (puntero en espera, avance y cancelar)
+    def _joint_busy_sync(self) -> None:
+        """Mientras se recalcula la simulación de la articulación: puntero en espera (reloj de arena), spinner, tiempo transcurrido y
+        «Cancelar» en el panel Estado (el detalle de la etapa lo escribe el controlador en el estado). Esc también cancela."""
+        if self._jb_timer or self._task is not None or not self.ctrl.joint_busy:
+            return
+        self.btn_task_cancel.set_label(tr("common.cancelar"))
+        self.btn_task_cancel.set_sensitive(True)
+        self.btn_task_cancel.set_visible(True)
+        self.spinner.set_visible(True)
+        self.spinner.start()
+        self.set_cursor_from_name("wait")
+        self.gl.set_cursor_from_name("wait")
+        self._jb_timer = GLib.timeout_add(200, self._joint_busy_tick)
+        self._joint_busy_tick()
+
+    def _joint_busy_tick(self) -> bool:
+        if self._task is not None:                       # una tarea larga tomó el panel: se le cede
+            self._joint_busy_end(clear_text=False)
+            return False
+        if not self.ctrl.joint_busy:
+            self._joint_busy_end()
+            return False
+        extra = (' ' + tr("window.cancelando_termina_el_paso_en_curso")) if self.ctrl.joint_cancelling() else ""
+        self.lbl_task.set_text(f"{tr('simulacion.calculando')} · {self._fmt_elapsed(self.ctrl.joint_elapsed())}{extra}")
+        if extra:
+            self.btn_task_cancel.set_sensitive(False)
+            self.btn_task_cancel.set_label(tr("window.cancelando"))
+        return True
+
+    def _joint_busy_end(self, clear_text: bool = True) -> None:
+        self._jb_timer = 0
+        self.set_cursor(None)
+        self.gl.set_cursor(None)
+        if self._task is not None:
+            return
+        self.spinner.stop()
+        self.spinner.set_visible(False)
+        self.btn_task_cancel.set_visible(False)
+        if clear_text:
+            self.lbl_task.set_text(tr("common.cancelado") if self.ctrl._jp.get("cancelled") else "")
 
     def _sync_side_widgets(self) -> None:
         """Casilla «Cortes distintos para cada lado» y selector de lado (solo con cortes asimétricos)."""
@@ -1351,6 +1395,8 @@ class MainWindow(Gtk.ApplicationWindow):
                 self.ctrl.redo()
                 return True
         if keyval == Gdk.KEY_Escape:
+            if self.ctrl.cancel_joint_preview():         # recalculando la simulación de la articulación: Esc corta el cálculo
+                return True
             if self.ctrl.cancel_vertex_drag():           # en pleno arrastre de un vértice: solo deshace el arrastre
                 self.gl.queue_render()
                 return True
@@ -2334,6 +2380,7 @@ class MainWindow(Gtk.ApplicationWindow):
     def _on_task_cancel(self) -> None:
         t = self._task
         if t is None:
+            self.ctrl.cancel_joint_preview()             # sin tarea larga: es el cálculo de la simulación
             return
         t["token"].cancel()
         self.btn_task_cancel.set_sensitive(False)
