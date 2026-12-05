@@ -35,10 +35,20 @@ def _hashes(outdir):
         return hashlib.sha256(open(p, "rb").read()).hexdigest()[:16]
     out = {f: h(os.path.join(outdir, "piezas", f)) for f in sorted(os.listdir(os.path.join(outdir, "piezas")))}
     out[f"{FIG}_ensamblada.stl"] = h(os.path.join(outdir, f"{FIG}_ensamblada.stl"))
+    return out
+
+
+def _forma(outdir, f):
+    m = trimesh.load(os.path.join(outdir, "" if f.endswith("ensamblada.stl") else "piezas", f))
+    return float(m.volume), float(m.area)
+
+
+def _salidas_de_referencia(outdir):
+    """Lo que se compara con BASE_HASHES: los bytes; en Windows, torso y ensamblado se comprueban por la forma."""
+    out = _hashes(outdir)
     if sys.platform == "win32":
-        for f, (volumen, area) in FORMA_LINUX.items():
-            m = trimesh.load(os.path.join(outdir, "" if f.endswith("ensamblada.stl") else "piezas", f))
-            assert (m.volume, m.area) == (pytest.approx(volumen, rel=1e-4), pytest.approx(area, rel=1e-4)), f
+        for f, ref in FORMA_LINUX.items():
+            assert _forma(outdir, f) == pytest.approx(ref, rel=1e-4), f
             out[f] = "forma"
     return out
 
@@ -71,7 +81,7 @@ def test_export_without_colorize_is_byte_identical(res, params, tmp_path):
         info = P.export(res, str(d), FIG, orient=orient, params=params)
         assert "color" not in info
         assert not (d / COLOR_DIR).exists()
-        salidas[orient] = _hashes(str(d))
+        salidas[orient] = _salidas_de_referencia(str(d))
     assert salidas == _esperadas()
 
 
@@ -81,7 +91,7 @@ def test_export_with_colorize_leaves_stl_untouched(res, params, src, tmp_path):
         d = tmp_path / str(orient)
         cz = Colorizer(src, params, texel_mm=0.4)
         info = P.export(res, str(d), FIG, orient=orient, params=params, colorize=cz)
-        salidas[orient] = _hashes(str(d))
+        salidas[orient] = _salidas_de_referencia(str(d))
         col = info["color"]
         assert sorted(col["piezas"]) == sorted(res.pieces)
         assert os.path.isfile(d / col["glb"]) and os.path.isfile(d / col["informe"])
@@ -189,7 +199,12 @@ def test_run_with_doll_fbx_writes_color_and_same_stls(doll_stl, tmp_path):
     info0 = cli.run(stl, demo_project(), str(base), FIG, progress=lambda *_: None)
     info1 = cli.run(stl, demo_project(), str(col), FIG, progress=lambda *_: None,
                     color={"fbx": fbx, "texel_mm": 0.4, "eps": 0.15, "fill": "extend", "symmetric": False})
-    assert _hashes(str(base)) == _hashes(str(col))                         # los STL no cambian ni un byte
+    sin, con = _hashes(str(base)), _hashes(str(col))
+    if sys.platform == "win32":                                            # torso y ensamblado: la forma, no los bytes
+        for f in FORMA_LINUX:
+            assert _forma(str(col), f) == pytest.approx(_forma(str(base), f), rel=1e-4), f
+            del sin[f], con[f]
+    assert sin == con                                                      # los STL no cambian ni un byte
     assert "color" not in info0
     assert info1["color"]["alineacion"]["ok"] and info1["color"]["salida"]["piezas"]
     assert os.path.isdir(col / COLOR_DIR)
