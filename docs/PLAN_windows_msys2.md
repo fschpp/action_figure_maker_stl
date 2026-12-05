@@ -247,6 +247,19 @@ Además hay 1 `xfail` en cada corrida. Con 3.5.5, contando fallas y errores:
 
 #### Suite completa después de las correcciones
 
+**Última corrida:** [47557841729](https://github.com/fschpp/action_figure_maker_stl/actions/runs/47557841729), commit `9b9d307` (con `main` en `ab435ae`). **Ninguna falla es solo de Windows.**
+
+| | Fallan | Pasan | Salteadas |
+|---|---|---|---|
+| Windows | 32 | 3779 | 103 |
+| Linux | 34 y 4 errores | 3861 | 30 |
+
+Además, 1 `xfail` en cada una. Las 32 de Windows también fallan en Linux; las 6 de más en Linux son `test_gui_joint_tilt_live` (4) y `test_gui_plane_list_scroll` (2). En la misma versión pasaron `windows-factibilidad.yml` (47557841734) y la prueba cruzada (47557841731). Las dos pruebas de tiempo que fallaron antes en Windows pasaron esta vez: son intermitentes.
+
+**Falta para cerrar la fase:** Windows saltea 73 pruebas más que Linux y no están todas explicadas. Al menos las de ventana real no corren en Windows porque exigen `DISPLAY` o `WAYLAND_DISPLAY`. La suite ahora imprime el motivo de cada salteo (`-rs`).
+
+Corrida anterior:
+
 [Corrida 47472806982](https://github.com/fschpp/action_figure_maker_stl/actions/runs/47472806982), commit `68ba6b9` (con `main` en `f0da0c5`):
 
 | | Fallan | Pasan | Salteadas |

@@ -78,7 +78,7 @@ jobs:
         run: |
           Remove-Item Env:MSYSTEM -ErrorAction SilentlyContinue
           $env:PATH = "${{ steps.msys2.outputs.msys2-location }}\ucrt64\bin;$env:PATH"
-          & .\.venv\bin\python.exe -m pytest -p no:cacheprovider -n 4 --dist worksteal --timeout 900 -q -rfE --junitxml=windows.xml tests
+          & .\.venv\bin\python.exe -m pytest -p no:cacheprovider -n 4 --dist worksteal --timeout 900 -q -rfEs --junitxml=windows.xml tests
           exit $LASTEXITCODE
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
@@ -99,7 +99,7 @@ jobs:
           .venv/bin/pip install -q -e . manifold3d==3.5.5 mapbox_earcut==1.0.3 moderngl pillow pytest pytest-xdist pytest-timeout jsonschema rtree pyyaml lxml matplotlib
       - name: Suite completa
         env: { AFM_GOLDEN_FULL: "1" }
-        run: xvfb-run -a .venv/bin/python -m pytest -p no:cacheprovider -n 4 --dist worksteal --timeout 900 -q -rfE --junitxml=linux.xml tests
+        run: xvfb-run -a .venv/bin/python -m pytest -p no:cacheprovider -n 4 --dist worksteal --timeout 900 -q -rfEs --junitxml=linux.xml tests
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with: { name: suite-linux, path: linux.xml, if-no-files-found: warn }

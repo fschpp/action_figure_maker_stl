@@ -1,5 +1,6 @@
 ## Current Focus — Versión nativa para Windows con MSYS2: Fase 1, fallas propias de Windows corregidas (2026-12-05, rama windows_msys2, con main ab435ae)
-**Objetivo inmediato.** Confirmar la suite completa tras traer `main` (corrida 47557841729, commit `9b9d307`) y cerrar la Fase 1. Después sigue la Fase 2, que necesita una PC con Windows 10.
+**Objetivo inmediato.** Explicar los 73 salteos de más en Windows (la suite relanzada ahora imprime los motivos) y cerrar la Fase 1. Después sigue la Fase 2, que necesita una PC con Windows 10.
+**Verificado: suite completa con el último `main` (corrida 47557841729, commit `9b9d307`, 2026-12-05).** Windows: 32 fallan, 3779 pasan, 103 salteadas, 1 xfail. Linux: 34 fallan, 4 errores, 3861 pasan, 30 salteadas, 1 xfail. **Ninguna falla es solo de Windows.** Solo Linux: `test_gui_joint_tilt_live` (4) y `test_gui_plane_list_scroll` (2). Factibilidad (47557841734) y prueba cruzada (47557841731) en verde.
 **Verificado: prueba cruzada de catálogos (corrida 47530652114, commit `135766b`).** Linux → Windows y Windows → Linux: instala, `verificar` dice «limpio», arma, holguras iguales; volúmenes iguales salvo el torso (1,8e-6). Los STL de las 4 piezas creadas en cada sistema son idénticos byte a byte; las fichas difieren solo en el orden de vértices de los polígonos. Solo con la figura sintética.
 **Verificado: factibilidad en verde (corrida 47529709134, commit `13c2b27`).** Paridad 12 pasan; correcciones propias de Windows 219 pasan, 6 salteadas.
 **Verificado: suite completa (corrida 47472806982, commit `68ba6b9`).** Windows: 35 fallan, 3768 pasan, 103 salteadas, 1 xfail. Linux: 34 fallan, 4 errores, 3853 pasan, 30 salteadas, 1 xfail. En ambos: 32; solo Linux: 6; solo Windows: 3 (1 error de prueba, corregido después en `c8426c7`; 2 límites de tiempo).
@@ -20,7 +21,8 @@
 - [x] Done: Fase 1 — diferencias de geometría aceptadas (decidido 2026-12-03) con tolerancia propia de Windows
 - [x] Done: Fase 1 — prueba cruzada de catálogos Linux ↔ Windows (`windows-cruzada.yml`, `.github/cruzada/cruzada.py`)
 - [x] Done: `main` traído a la rama (`a2c88d5`, `f0da0c5`, `ab435ae`)
-- [/] In Progress: Fase 1 — repetir la suite completa con el último `main`
+- [x] Done: Fase 1 — suite completa repetida con el último `main` (2026-12-05, 0 fallas solo de Windows)
+- [/] In Progress: Fase 1 — motivos de los salteos en Windows
 - [ ] Todo: Fase 2 — interfaz y visor 3D en una PC real con Windows 10 (H1, H2)
 - [ ] Todo: Fases 3 a 5 del plan
 - [ ] Todo (opcional): revisar que la app no cree nombres reservados de Windows («con») a partir de texto del usuario
@@ -32,7 +34,8 @@
 - Pasador automático en cara alargada y simétrica: el desempate nuevo (centroide) cambia ese caso también en Linux.
 - `afm catalogo agregar --prefijo "Ñandú José"` genera ids `…-and-jos-01`: las letras con tilde o eñe se pierden (en los dos sistemas). No se cambió.
 - Con la salida redirigida en `cp1252`: `UnicodeEncodeError: 'charmap' codec can't encode character '\u2192'` (corregido).
-- Límites de tiempo en runners compartidos: `test_two_angle_sweep_fallback` 6,84 s > 6; `test_recolor_under_one_second…[relleno_extend]` 1,15 s > 1.
+- Las pruebas de ventana real exigen `DISPLAY` o `WAYLAND_DISPLAY`: en Windows se saltean siempre.
+- Límites de tiempo en runners compartidos (intermitentes; pasaron en la corrida 47557841729): `test_two_angle_sweep_fallback` 6,84 s > 6; `test_recolor_under_one_second…[relleno_extend]` 1,15 s > 1.
 - El paquete `manifold` de MSYS2 (3.4.1, con módulo de Python: `-DMANIFOLD_PYBIND=ON`) cambia resultados: 12 pruebas fallan con él y pasan con 3.5.5 en Linux. Corrige lo anotado antes, cuando solo se había probado el muñeco.
 - Diferencias Windows/Linux: dorada `guemes` `holgura «pierna_der»: 0.462 → 0.4716`; dorada `mickey` `0.4624 → 0.4728` (der) y `0.4624 → 0.4742` (izq); `muneco_torso.stl` `1ad8bb4aa9db535a` → `fc0701b8cc915023`.
 - En Linux y Windows con manifold3d 3.5.x (probado 3.5.0 a 3.5.5): `brazo_der: holgura mínima 0.448 mm < 0.500 mm` (Belgrano) y `test_head_neck_ref[-24.0]` `1.661 < 1.5` falso. La dorada de `belgrano` falla con todas las versiones probadas. `pyproject.toml` pide `manifold3d>=3.0` sin tope.
