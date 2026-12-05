@@ -1084,6 +1084,8 @@
   "textura_activada": "Textura de cor no visor.",
   "textura_apagada": "Textura desligada: o visor mostra a malha cinza.",
   "textura_no_disponible": "Não é possível mostrar a textura: %{motivo}",
+  "textura_pose_no_disponible": "Não é possível mostrar a textura na pose: %{motivo}",
+  "textura_pose_piezas_lisas": "Peças sem textura na pose (vistas em cor lisa): %{piezas}",
   "color_no_es_el_mismo_fbx": "«%{ruta}» não é o mesmo FBX com que o projeto foi montado.",
   "color_fbx_relocalizado": "FBX de cor relocalizado: %{ruta}.",
   "color_sin_color": "Sem cor.",

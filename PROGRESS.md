@@ -1,3 +1,17 @@
+## Current Focus — La figura generada conserva la textura en la pose «sin soportes» / corte con la cama (2026-12-04, sobre main 43bc1ce, rama `textura_en_pose`)
+**Problema.** Con la textura encendida, al generar y entrar a la vista de pose (sentada, «Modificar para imprimir sin soportes», «Ajustar la altura del corte»), las piezas se pintaban de un color liso por pieza (torso azul grisáceo, miembros beige, interferencia en rojo) y la figura perdía los colores de la textura.
+**Hecho.** `src/afm/posecolor.py` (sin GTK): hornea el color de las piezas en pose con el mismo `Colorizer` del exportador (registro + despliegue + horneado) pero en grueso (`PREVIEW_TEXEL_MM` = 0,6 mm). `Session.pose_texture_parts` guarda el `Colorizer` mientras sea la misma figura y el mismo color; `Controller._pose_texture` hornea una vez por pose (ángulo, piernas estiradas, color del proyecto), así que mover la altura del plano no vuelve a hornear. En `_sync_pose` las piezas con textura usan `set_textured_mesh`; la interferencia pasa a ser un velo rojo translúcido encima. Con los voladizos encendidos queda el color liso (igual que la vista normal). Si falla (FBX perdido o cambiado) la pose se ve lisa y el motivo va al estado; los ejes sueltos y las piezas sin origen quedan lisos. Textos es/en/pt. Pruebas: `tests/test_gui_pose_texture.py` (7).
+
+### Todo List
+- [x] Done: vista de pose con textura (corte con la cama y «sin soportes»), pruebas y textos
+- [/] In Progress: aplicar el patch y probarlo en la GUI real con Güemes sentado
+- [ ] Todo (opcional): hornear en un hilo con barra de progreso si en una figura grande el primer horneado se nota
+
+### Latest Blockers/Discoveries
+- Medido con el FBX de Güemes: preparar la fuente ≈ 2 s (una vez por figura generada) y hornear la figura entera a 0,6 mm ≈ 1,2 s; el muñeco de pruebas ≈ 3 s en total.
+- La exportación ya conservaba el color con `--sin-soportes` (T19); lo que faltaba era la vista previa. No se tocó `export`.
+- La OpenGL real no se probó acá (sin GPU): las pruebas usan una escena falsa que anota las llamadas a `set_textured_mesh` / `set_mesh(ghost=True)`.
+
 ## Current Focus — Textura encendida al abrir un proyecto con color de FBX (2026-12-04, rama `textura_por_defecto`)
 **Hecho.** `Controller.open_project` enciende «Mostrar textura en el visor» si el proyecto tiene color; si el FBX falta o cambió, se abre igual y el estado dice por qué. Pruebas en `tests/test_gui_color_panel.py`.
 

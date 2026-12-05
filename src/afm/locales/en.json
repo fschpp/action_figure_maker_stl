@@ -1084,6 +1084,8 @@
   "textura_activada": "Color texture shown in the viewer.",
   "textura_apagada": "Texture off: the viewer shows the gray mesh.",
   "textura_no_disponible": "Cannot show the texture: %{motivo}",
+  "textura_pose_no_disponible": "Cannot show the texture in the pose: %{motivo}",
+  "textura_pose_piezas_lisas": "Pieces without texture in the pose (shown in a flat colour): %{piezas}",
   "color_no_es_el_mismo_fbx": "«%{ruta}» is not the same FBX the project was built with.",
   "color_fbx_relocalizado": "Color FBX relocated: %{ruta}.",
   "color_sin_color": "No color.",

@@ -138,6 +138,7 @@ class Session:
         self._left_limbs: list | None = None         # miembros del lado izquierdo mientras se edita el derecho
         self._left_outcome: BuildOutcome | None = None
         self._export_cz: tuple | None = None         # (outcome, Colorizer) del último export con color: de ahí salen el selector y la vista del 3MF
+        self._pose_cz: tuple | None = None           # (BuildResult, base, color, Colorizer) de la vista previa de la textura en la pose
 
     @property
     def colorizer(self):
@@ -304,6 +305,30 @@ class Session:
         part = part_from_textured_mesh(tm, frame, name="textura")
         self._tex_cache = (full, part)
         return part
+
+    def pose_texture_parts(self, meshes: dict, res=None) -> tuple[dict, dict]:
+        """Color de la textura para las piezas de la vista de pose de la figura generada: `(partes, omitidas)` (ver `posecolor.bake_pose_parts`).
+
+        `meshes` = `{pieza: trimesh}` tal como las dibuja el visor, en pose; `res` = el `BuildResult` del que salen (por defecto el de la
+        figura generada). Usa la misma fuente y el mismo registro que el export (`make_colorizer`), así lo que se ve es de dónde sale el color
+        de verdad, pero en grueso. El `Colorizer` y la fuente quedan guardados mientras sea la misma figura y el mismo color del proyecto: cambiar
+        la pose o la altura del corte no vuelve a cargar el FBX. `ColorSourceError` si la figura no lleva color; también pueden salir
+        `FbxError`, `OSError` y `ValueError` si la fuente falta o cambió.
+        """
+        from ..posecolor import bake_pose_parts
+
+        if self.outcome is None and res is None:
+            raise ColorSourceError(tr("session.primero_genera_la_figura"))
+        res = self.outcome.result if res is None else res
+        spec_key = repr(self.project.color) + repr(self.project.head)
+        hit = self._pose_cz
+        if hit is None or hit[0] is not res or hit[1] is not self.base or hit[2] != spec_key:
+            cz, _info = self.make_colorizer(None)
+            if cz is None or (cz.src is None and not cz.sources):
+                raise ColorSourceError(tr("session.color_sin_fuente"))
+            hit = (res, self.base, spec_key, cz)
+            self._pose_cz = hit
+        return bake_pose_parts(hit[3], meshes, res, skip=lambda n: n.startswith(P.LOOSE_PREFIX))
 
     @property
     def loaded(self) -> bool:

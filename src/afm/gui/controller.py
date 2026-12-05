@@ -303,6 +303,7 @@ class Controller:
         self.pose_angle: float | None = None         # ángulo de cadera de la vista previa (None = el de la pose sentada)
         self.pose_report: dict | None = None         # resultado de `pose_check` para ese ángulo
         self._pose_cache: tuple | None = None        # (outcome, ángulo, estiradas, {pieza: sólido}) de la pose mostrada
+        self._pose_tex: tuple | None = None          # (outcome, ángulo, estiradas, color, piezas, {pieza: PoseTexPart}) de la textura en la pose
         self.flat_print = False                      # casilla «sin soportes»: la vista de pose muestra las piernas estiradas
         self.trim_cfg: dict | None = None            # recorte en edición: target / op / distance / symmetric / shape / size
         self.edit_trim: int | None = None            # índice en project.trims del polígono de recorte en edición
@@ -6370,9 +6371,15 @@ class Controller:
             hit = (0.85, 0.3, 0.85, 1.0) if self.show_overhangs else (0.95, 0.28, 0.28, 1.0)
             colors[name] = hit if name in bad else (0.85, 0.80, 0.68, 1.0)
         masks = self._pose_overhangs(meshes) if self.show_overhangs else {}
+        tex = self._pose_texture(meshes, out, rep["angle"])
         for name, mesh in meshes.items():
             mk = masks.get(name)
-            if mk is not None and mk.any():
+            tp = tex.get(name)
+            if tp is not None:                                  # con la textura encendida la pieza conserva su color
+                scene.set_textured_mesh(f"pose:{name}", tp.mesh, tp.corner_uv, tp.image, color=colors[name], key=id(tp))
+                if name in bad:                                 # la interferencia se marca con un velo rojo encima, sin tapar la textura
+                    scene.set_mesh(f"pose:{name}:choque", mesh, color=(0.95, 0.28, 0.28, 0.4), ghost=True)
+            elif mk is not None and mk.any():
                 v, f = mesh.vertices, mesh.faces
                 scene.set_mesh(f"pose:{name}", trimesh.Trimesh(v, f[~mk], process=False), color=colors[name])
                 scene.set_mesh(f"pose:{name}:voladizo", trimesh.Trimesh(v, f[mk], process=False),
@@ -6381,6 +6388,28 @@ class Controller:
                 scene.set_mesh(f"pose:{name}", mesh, color=colors[name])
         if self.mode == Mode.FLAT_PLANE:
             self._sync_flat_plane(scene, meshes)
+
+    def _pose_texture(self, meshes: dict, out, angle: float) -> dict:
+        """`{pieza: PoseTexPart}` con el color de la textura de las piezas de la pose, o `{}` (color liso) si la textura está apagada, se están
+        mostrando los voladizos (como en la vista normal: ahí se ve la figura tal cual) o no se pudo. Se hornea una vez por pose: el plano
+        del corte con la cama se dibuja encima y mover su altura no cambia el color. Un fallo no rompe el repintado: lo dice en `message`."""
+        if not self.show_texture or self.show_overhangs:
+            return {}
+        straight, spec = self.legs_straight(), repr(self.session.project.color)
+        names = tuple(sorted(meshes))
+        c = self._pose_tex
+        if c is not None and c[0] is out and c[1:5] == (round(float(angle), 6), straight, spec, names):
+            return c[5]
+        try:
+            parts, skipped = self.session.pose_texture_parts(meshes, out.result)
+        except (ColorSourceError, FbxError, OSError, ValueError) as exc:
+            parts, skipped = {}, {}
+            self.message = tr("controller.textura_pose_no_disponible", motivo=str(exc))
+        else:
+            if skipped:
+                self.message = tr("controller.textura_pose_piezas_lisas", piezas=", ".join(sorted(skipped)))
+        self._pose_tex = (out, round(float(angle), 6), straight, spec, names, parts)
+        return parts
 
     def _sync_flat_plane(self, scene, meshes: dict) -> None:
         """Plano horizontal del corte «sin soportes»: cuadro translúcido + línea gruesa delante (de costado se ve de canto)."""

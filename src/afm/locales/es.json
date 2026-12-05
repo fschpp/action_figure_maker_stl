@@ -1084,6 +1084,8 @@
   "textura_activada": "Textura de color en el visor.",
   "textura_apagada": "Textura apagada: el visor muestra la malla gris.",
   "textura_no_disponible": "No se puede mostrar la textura: %{motivo}",
+  "textura_pose_no_disponible": "La textura no se puede mostrar en la pose: %{motivo}",
+  "textura_pose_piezas_lisas": "Piezas sin textura en la pose (se ven de color liso): %{piezas}",
   "color_no_es_el_mismo_fbx": "«%{ruta}» no es el mismo FBX con el que se armó el proyecto.",
   "color_fbx_relocalizado": "FBX de color relocalizado: %{ruta}.",
   "color_sin_color": "Sin color.",
