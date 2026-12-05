@@ -105,10 +105,23 @@ def usar(paquete, base):
             figura[f] = [float(m.volume), float(m.area)]
     resumen = {"sistema": sys.platform, "paquete": sha(open(paquete, "rb").read()),
                "piezas": {n: sha(entradas[n]) for n in piezas}, "receta": recetas[0],
+               "fichas": {n: json.loads(entradas[n].decode("utf-8")) for n in piezas if n.endswith(".json")},
                "holguras": val["gaps"],
                "avisos": val["avisos"], "figura": figura}
     escribir_json(os.path.join(base, "resumen.json"), resumen)
-    print(json.dumps(resumen, ensure_ascii=True, indent=1, sort_keys=True))
+    print(json.dumps({k: v for k, v in resumen.items() if k != "fichas"}, ensure_ascii=True, indent=1, sort_keys=True))
+
+
+def diferencias(a, b, campo=""):
+    """(campo, valor en a, valor en b) de cada hoja distinta entre dos JSON."""
+    if isinstance(a, dict) and isinstance(b, dict):
+        for k in sorted(a.keys() | b.keys()):
+            yield from diferencias(a.get(k), b.get(k), f"{campo}.{k}" if campo else k)
+    elif isinstance(a, list) and isinstance(b, list) and len(a) == len(b):
+        for i, (x, y) in enumerate(zip(a, b)):
+            yield from diferencias(x, y, f"{campo}[{i}]")
+    elif a != b:
+        yield campo, a, b
 
 
 def comparar(ruta_ref, ruta_otro):
@@ -118,6 +131,9 @@ def comparar(ruta_ref, ruta_otro):
     for clave in ("paquete", "piezas", "receta"):
         if ref[clave] != otro[clave]:
             fallas.append(f"{clave}: {ref[clave]} != {otro[clave]}")
+    for n in sorted(ref["fichas"].keys() & otro["fichas"].keys()):          # informativo: qué cambia entre las fichas
+        for campo, a, b in diferencias(ref["fichas"][n], otro["fichas"][n]):
+            print(f"ficha {n} {campo}: {a!r} / {b!r}")
     if ref["holguras"].keys() != otro["holguras"].keys():
         fallas.append(f"holguras: {sorted(ref['holguras'])} != {sorted(otro['holguras'])}")
     for k in sorted(ref["holguras"].keys() & otro["holguras"].keys()):
