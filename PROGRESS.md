@@ -32,6 +32,60 @@
 - Falta una persona con Windows 10 real para probar el visor 3D.
 - Aclarar la licencia de `pymeshfix` (LICENSE: GPL v3; clasificador: AGPL v3) antes de distribuir.
 
+## Current Focus — La figura generada conserva la textura en la pose «sin soportes» / corte con la cama (2026-12-04, sobre main 43bc1ce, rama `textura_en_pose`)
+**Problema.** Con la textura encendida, al generar y entrar a la vista de pose (sentada, «Modificar para imprimir sin soportes», «Ajustar la altura del corte»), las piezas se pintaban de un color liso por pieza (torso azul grisáceo, miembros beige, interferencia en rojo) y la figura perdía los colores de la textura.
+**Hecho.** `src/afm/posecolor.py` (sin GTK): hornea el color de las piezas en pose con el mismo `Colorizer` del exportador (registro + despliegue + horneado) pero en grueso (`PREVIEW_TEXEL_MM` = 0,6 mm). `Session.pose_texture_parts` guarda el `Colorizer` mientras sea la misma figura y el mismo color; `Controller._pose_texture` hornea una vez por pose (ángulo, piernas estiradas, color del proyecto), así que mover la altura del plano no vuelve a hornear. En `_sync_pose` las piezas con textura usan `set_textured_mesh`; la interferencia pasa a ser un velo rojo translúcido encima. Con los voladizos encendidos queda el color liso (igual que la vista normal). Si falla (FBX perdido o cambiado) la pose se ve lisa y el motivo va al estado; los ejes sueltos y las piezas sin origen quedan lisos. Textos es/en/pt. Pruebas: `tests/test_gui_pose_texture.py` (7).
+
+### Todo List
+- [x] Done: vista de pose con textura (corte con la cama y «sin soportes»), pruebas y textos
+- [/] In Progress: aplicar el patch y probarlo en la GUI real con Güemes sentado
+- [ ] Todo (opcional): hornear en un hilo con barra de progreso si en una figura grande el primer horneado se nota
+
+### Latest Blockers/Discoveries
+- Medido con el FBX de Güemes: preparar la fuente ≈ 2 s (una vez por figura generada) y hornear la figura entera a 0,6 mm ≈ 1,2 s; el muñeco de pruebas ≈ 3 s en total.
+- La exportación ya conservaba el color con `--sin-soportes` (T19); lo que faltaba era la vista previa. No se tocó `export`.
+- La OpenGL real no se probó acá (sin GPU): las pruebas usan una escena falsa que anota las llamadas a `set_textured_mesh` / `set_mesh(ghost=True)`.
+
+## Current Focus — Textura encendida al abrir un proyecto con color de FBX (2026-12-04, rama `textura_por_defecto`)
+**Hecho.** `Controller.open_project` enciende «Mostrar textura en el visor» si el proyecto tiene color; si el FBX falta o cambió, se abre igual y el estado dice por qué. Pruebas en `tests/test_gui_color_panel.py`.
+
+### Todo List
+- [x] Done: cambio y pruebas
+- [/] In Progress: aplicar el patch y probarlo en la máquina del cliente
+
+### Latest Blockers/Discoveries
+- Con roles de paleta no hay vista previa de textura: queda apagada.
+
+## Current Focus — Pasador del codo/rodilla desplazable en X (2026-12-04, sobre main 8966929, rama `eje_en_x`)
+**Hecho.** Icono en la fila de la articulación con selector de X (mm); el eje se desliza paralelo al plano de articulación; textos es/en/pt; test. El fix de la inclinación ya está en main y el cliente confirmó que funciona.
+
+### Todo List
+- [x] Done: selector de X y prueba
+- [/] In Progress: aplicar el patch y probarlo en la máquina del cliente
+
+### Latest Blockers/Discoveries
+- Rehacer las guías de 2 líneas desde el costado vuelve a calcular la altura del eje; la X se toma de las guías.
+
+## Current Focus — Fix: inclinación del eje del codo con la simulación abierta (2026-12-04, sobre main 3815d02, rama `fix_inclinacion_codo`)
+**Problema.** Al tocar repetidamente la inclinación del eje del codo con la simulación al costado: la simulación se corría en X en cada paso, la lista de planos perdía el foco y la posición, y el programa podía cerrarse con «Violación de segmento».
+**Causa.** `_rebuild_plane_list` destruía y recreaba todas las filas (incluido el selector en uso) en cada cambio; el corrimiento de la simulación se volvía a medir con cada recálculo.
+**Hecho.** La lista se actualiza en su lugar mientras no cambie su forma; el corrimiento se mide al entrar a la simulación; el selector de inclinación muestra un decimal y pasar por él ya no redondea el ángulo; `tests/test_gui_joint_tilt_live.py`.
+
+### Todo List
+- [x] Done: arreglo y pruebas
+- [/] In Progress: aplicar el patch y probarlo en la máquina del cliente
+- [ ] Todo (opcional): los selectores de «Parámetros» de la vista previa tienen el mismo redondeo posible (no se tocaron)
+
+### Latest Blockers/Discoveries
+- Cierre reproducido antes del arreglo con ráfagas de clics en Xvfb (GTK 4.14), sin traza nativa; la misma ráfaga ya no se cae. Los avisos `gtk_adjustment_get_step_increment` del cliente no se reprodujeron.
+
+## Current Focus — Fase 7: cabeza que gira e inclina (rótula en el cuello) (2026-12-03)
+- Pedido del cliente: cabeza «ball disc» (gira + se inclina), 20° a cada lado, disco bajo el mentón. Se hizo con **rótula sola** en el cuello (una pieza, sin junta): la bola ya gira libre; el disco queda opcional (`JointStack`).
+- El cuello pasa a ser lugar intercambiable (`SWAPPABLE_CLASSES` + slots de `ball`/`mushroom`; el clic no). `head.build_head(neck=("ball", BallSpec))`, `HeadBuild.motion/ball`; defaults del cuello: 20°, relieve 10°, `twist` 0 (no se valida el giro: es lento).
+- Sin relieve la cabeza choca con el torso (hasta 485 mm³ en el muñeco); con relieve, no. Tests en `tests/test_head_ball.py`; rótulo «cuello» en es/en/pt.
+- 2 fallos que ya estaban en main (sin esto): `test_head_neck_ref[-24.0]` y `test_ports::test_extract_tolerates_a_slightly_tilted_cut_plane`.
+- **Pendiente:** probar con una figura real (Güemes) cuánto collar se talla y si 20° alcanza; la ranura superior del render.
+
 ## Current Focus — Plugins de articulación, Fase 6 (6): pin_hinge reemplaza a disc_pin (2026-12-02)
 - El render (ya en `docs/referencias/`) mostró que el pasador amarillo es el **eje de una bisagra** (rodilla de «double pin»: eslabón con dos agujeros y un pasador en cada uno). `disc_pin` (retención cruzada de un vástago con ranura) era una lectura equivocada: **eliminado** (tipo, pipeline, resolve, probetas, perfil, CLI, tests).
 - `pin_hinge` (rodilla/codo, `allow_loose_pieces`): `build_joint(loose_pin=True, pin_fit)` deja la lengüeta con agujero (holgura de siempre) y el brazo con un agujero pasante abierto de `fit` mm (0,1); `JointBuild.pin` = el eje suelto, solidario con la pieza proximal. `double_hinge` con `loose_pins` arma la rodilla del render.
@@ -893,7 +947,6 @@
 ### Latest Blockers/Discoveries
 - El caballo de la biblioteca no entra en los créditos (no tiene datos de licencia).
 - Las piezas de la línea base que ningún paquete trajo salen «sin paquete».
-
 
 ## Current Focus — Catálogos en línea: D22 importar `.zip` y arrastrar y soltar (2026-11-27, rama feat/catalogos-online-d22 sobre main 165b664)
 **Objetivo.** Que un `.zip` elegido o soltado en la ventana llegue al **mismo diálogo** de confirmación que «Instalar» de «Explorar», con soporte de zips heredados (D07).
@@ -4352,7 +4405,6 @@ Quedan manuales: el borde interno del pie y los recortes de la cola (dependen de
 - La cabeza queda unida al torso (fuera de alcance v1).
 - Los brazos no tienen barrido (solo la cadera lleva límite de giro).
 
-
 ## Pasador de cadera en plano de costado (Güemes) — 2026-10-15
 Causa del asistente «con el concepto erróneo»: la pierna de Güemes tenía el plano en x = 4,62 (cara interna del muslo) con extrusión
 **simétrica**; el plano atravesaba la pierna, la cara de contacto encontrada era un parche suelto de 3,5 mm² y el asistente la mostraba.
@@ -4376,7 +4428,6 @@ No existe una «cara interna del muslo» detectable en Güemes (el borde interno
 - **Entorno:** este clon no trae dependencias; se usó un venv fuera del repo (`pip install -e . pytest`). `pyflakes` no está instalado.
 - `register_repo_root` no estaba disponible en la sesión; se leyó `PROGRESS.md` directamente (no hay `CLAUDE.md` en el repo).
 
-
 ## Vocabulario UX (2026-11-13, rama vocabulario_plano_separacion)
 - [x] «corte» (unión de piezas) → «plano de separación»; «2.º corte» → «2.ª silueta»; corte «sin soportes» → «corte con la cama de impresión» (GUI, tutorial, manual, pruebas).
 - [x] Rama mejora_uiux probada por el usuario con GL real: todo bien.
@@ -4384,19 +4435,16 @@ No existe una «cara interna del muslo» detectable en Güemes (el borde interno
 - Decidido: Catálogo queda como pestaña opcional (sin modo «Desde STL / Desde catálogo»); etapa 4a desbloqueada.
 - Sin renombrar a propósito: «Guía de cortes» y claves internas (`plano_sin_soportes`, grupo «Sin soportes»).
 
-
 ## Etapa 6 completa (2026-11-14, rama miniaturas_heroe)
 - [x] Miniatura por lugar en Catálogo (`gui/thumbnails.py`, Pillow, caché en memoria y disco, render en hilo).
 - [x] Asistente «Nuevo héroe» de 3 pasos (`gui/hero_wizard.py`, lógica probada sin GTK).
 - [ ] Probar en ventana real con GL: aspecto de las miniaturas y del asistente (aquí no hay GTK).
 - Descartado: modo «Desde STL / Desde catálogo» (Catálogo sigue como pestaña opcional).
 
-
 ## Etapa 4a (2026-11-14, rama barra_visor, sobre main 04dece4)
 - [x] Barra contextual sobre el visor (`gui/mode_bar.py`: tabla de ayuda por modo probada sin GTK; `Gtk.Revealer` en el `Gtk.Overlay`; se actualiza en `_sync_title`).
 - [ ] Probar en ventana real con GL: posición (arriba al centro, puede tocar el cubo en ventanas angostas), legibilidad y botones.
 - [ ] Siguiente: sacar los párrafos largos de ayuda de Planos y Miembros ahora que la barra explica clics y teclas (criterio: ningún bloque > ~200 caracteres).
-
 
 ## Ayudas cortas (2026-11-14, rama ayuda_corta, sobre main fda170f)
 - [x] Barra contextual del visor probada por el usuario en ventana real: bien.
@@ -4404,13 +4452,11 @@ No existe una «cara interna del muslo» detectable en Güemes (el borde interno
 - [ ] Probar en ventana real: cortes de oración (algunos quedan muy cortos, p. ej. Miembros) y el botón «Más ▾».
 - [ ] Pendiente del informe: reescribir los textos más largos a mano (hoy el corte es automático), 5b riel ya hecho; revisar etapas 1b (motivo en todo botón apagado) y 2c (Cancelar generación) contra el código actual.
 
-
 ## R11 · Pincel «sin origen» del retoque de color (2026-11-22, rama r11_colorear_sin_origen, sobre main 87c1645)
 **Objetivo:** poder colorear de un tirón los polígonos/texeles que el FBX no cubre (sin muestra a ≤ 0,15 mm con normal compatible) en vez de pintar muestras que no los controlan (`docs/PLAN_retoque_color_pieza.md` §9).
 **Hecho:** (1) `retouch.py`: `Stroke.huerfana`, formato `afm-retoque-3` (solo si hay de estas pinceladas). (2) `colorsrc.py`: `paint` las guarda sin tocar muestras, `query` las aplica solo a los puntos sin origen y devuelve `ColorQuery.assigned`; `recolor` actualiza la LUT que usan. (3) `colorpreview.py` y `colorbake.py` respetan lo pintado (no lo pisa el vecino ni el color plano). (4) `RetouchSession.ORPHAN` y botón «Sin origen» en la ventana de Catálogo (es/en/pt). (5) `tests/test_retouch_orphan.py`.
 **Medido** (`cabeza-sanmartin-01@2`, 26.912 polígonos): 40,2 % sin origen; una pincelada «sin origen» (piel, r = 1,5 mm) sobre cada 5.º huérfano pinta 10.720 de 10.807 (99,2 %) y ningún punto con origen cambia; la consulta tarda 0,1 s. Pruebas: 152 pasan, 1 skip, 1 xfail (las de retoque, color, i18n y las 15 nuevas).
 **No hecho:** probar el botón con GTK/GL reales; reorientar los triángulos invertidos del FBX al importar (baja los huérfanos de ≈ 40 % a ≈ 16 %; cambia el `.color.npz`, tarea aparte).
-
 
 ## R12 · Normales del FBX: la consulta mira varias muestras (2026-11-23, rama r11_colorear_sin_origen, sobre R11)
 **Objetivo:** bajar los polígonos «sin origen» por normal rechazada (`docs/PLAN_retoque_color_pieza.md` §10).
@@ -4419,24 +4465,20 @@ No existe una «cara interna del muslo» detectable en Güemes (el borde interno
 **Medido** (`cabeza-sanmartin-01@2`): polígonos con origen 59,8 % → 80,7 %; huérfanos 40,2 % → 19,3 %; 1 M de consultas 1,3 s → 3,2 s. El `.color.npz` no cambia.
 **No hecho:** identificar qué son las capas superpuestas del FBX; el pincel normal de `paint` también filtra por normal (descarta ≈ 11 % de las muestras de cada esfera): no se tocó.
 
-
 ## Salida para Bambu Studio en la interfaz principal (rama feat/bambu-interfaz-principal)
 - [x] `gui/bambu_choice.py`, `Session.export(bambu=)` + `Session.colorizer`, estado y vista previa en `Controller`, widgets en Generar, textos es/en/pt.
 - [x] `tests/test_gui_bambu_main.py` (27 pruebas; 26 pasaron, la 27.ª era un error de la prueba, corregido).
 - [ ] Pendiente: prueba de humo de la ventana bajo Xvfb (filas del selector, «Vista Bambu», manejadores `_on_bambu_*`), regresión de Bambu/color, refactor de la lógica duplicada con `FigureBuilder`.
 - Descubierto: la vista previa del visor principal sale en pose sentada (marco de las piezas), no en el marco de trabajo.
 
-
 ## Guardar la mano de catálogo taladrada de vuelta en el catálogo
 **Problema:** «Guardar la mano taladrada en el catálogo» quedaba en gris con una mano de catálogo taladrada en «Planos»: solo se reconocía como del catálogo si se taladraba desde la previsualización sola; si se elegía su STL con el selector de archivos (`<catálogo>/piezas/mano/<id>@<n>.stl`) se trataba como «STL suelto».
 **Hecho:** `Controller.catalog_hand_of_path` reconoce por la ruta el STL de una pieza `mano` de un catálogo y `begin_grip` lo usa; prueba en `tests/test_catalog_drill_hand.py`.
-
 
 ## Mano con agarre sobre el mango no se veía (taladro grande)
 **Problema:** con una mano taladrada a Ø5 y canal de 8,54 mm, «Ver la mano con agarre sobre el mango» mostraba solo el arma: la empuñadura derivada de la mano (vástago Ø4,6, dentado Ø5,5, lengüeta 8 mm, ranura 0,5) deformaba la lengüeta 1,20 % > 1,0 %, el arma no se armaba y la mano solo se dibuja sobre el arma armada.
 **Hecho:** `weapon.line_grip` alarga la lengüeta (hasta lo que permite el canal) y ensancha la ranura si hace falta, con 10 % de margen; con taladros chicos no cambia nada. Prueba en `tests/test_weapon.py`.
 **Pendiente:** 3 pruebas de `test_gui_controller.py` (`grip_axis_choice_limits_and_stale`, `grip_preview_runs_without_drilling`, `grip_preview_with_catalog_hand_when_none_attached`) fallan también sin este cambio.
-
 
 ## «Armas en el cuerpo» seguía en gris al tildar un accesorio
 **Problema:** en «Armar figura desde catálogo», el bloque «Armas en el cuerpo (enganche)» se habilita según los accesorios marcados, pero solo se recalculaba al cambiar una pieza o abrir una receta: tildar el accesorio a mano no lo habilitaba.

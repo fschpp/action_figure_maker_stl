@@ -117,6 +117,8 @@ class HeadBuild:
     face: ContactFace            # center = centro del pasador
     axis: np.ndarray             # eje del cuello (hacia la cabeza): eje de giro
     pin_margin: float | None
+    motion: object | None = None     # con rótula en el cuello: el `ConeMotion` de la cabeza respecto del cuerpo (None = giro libre del hongo)
+    ball: object | None = None       # con rótula: el `JointResult` de `Ball.build` (informe del labio, boca del zócalo…)
 
 
 def neck_plane(spec: HeadSpec) -> Plane:
@@ -525,8 +527,12 @@ def pin_center_on(face, plane: Plane, spec: HeadSpec) -> np.ndarray:
     return face.center.copy()
 
 
-def build_head(split: HeadSplit, spec: HeadSpec, p: Params, trims=None) -> HeadBuild:
-    """Cabeza entera con pasador + cavidad (el pasador dilatado por la holgura, como en los hombros)."""
+def build_head(split: HeadSplit, spec: HeadSpec, p: Params, trims=None, neck=None, say=None) -> HeadBuild:
+    """Cabeza entera con pasador + cavidad (el pasador dilatado por la holgura, como en los hombros).
+
+    `neck = ("ball", BallSpec)`: el cuello lleva una RÓTULA en vez del hongo (plan de plugins, Fase 7): la cabeza se inclina hasta `half_angle` y
+    gira sobre el cuello (la bola gira libre en su zócalo), todo en UNA pieza, sin línea de unión. El zócalo (cono del cuello + el relieve de la
+    cabeza al inclinarse) sale como `pocket` y el movimiento como `HeadBuild.motion`."""
     from .limbs import pin_margin
     from .trims import apply_trims
 
@@ -540,6 +546,12 @@ def build_head(split: HeadSplit, spec: HeadSpec, p: Params, trims=None) -> HeadB
         whole = S.union(half, S.mirror_x(half))
     c = pin_center_of(split, spec)
     face = dataclasses.replace(split.face, center=c)
+    if neck is not None and neck[0] == "ball":
+        from . import joint_types as JT
+        jr = JT.get("ball").build(JT.JointSite(slot="cuello", side="izq", child=whole, face=face, params=p, jp=neck[1],
+                                               print_hint={"print_tilt": (0.0, 0.0, 0.0)}, opts={"relief_twist": 0.0}, say=say or (lambda _m: None)))
+        return HeadBuild(head=jr.pieces["child"], pocket=S.union(*jr.cutters["parent"]), face=face, axis=split.plane.normal.copy(),
+                         pin_margin=None, motion=jr.motion, ball=jr)
     pin = mushroom_pin(c, face.outward, p.neck_pin)
     return HeadBuild(head=S.union(whole, pin), pocket=S.dilate(pin, p.clearance), face=face,
                      axis=split.plane.normal.copy(), pin_margin=pin_margin(face, p.neck_pin.shaft_d))

@@ -205,3 +205,36 @@ def test_real_export_without_color_has_no_color_outputs(built, tmp_path):
     assert built.project.color is None
     info = built.export(str(tmp_path), "muneco")
     assert "color" not in info["archivos"] and "color" not in info and not (tmp_path / "piezas_color").exists()
+
+
+# ------------------------------------------------------------------------- textura al abrir un proyecto
+def _saved_project(files, tmp_path, color: bool) -> str:
+    fbx = str(tmp_path / "muneco.fbx")
+    shutil.copy(files["fbx"], fbx)
+    c = _ctrl_with_stl(files)
+    if color:
+        assert c.set_color(fbx)
+    path = str(tmp_path / "muneco.proyecto")
+    c.save_project(path)
+    return path
+
+
+def test_opening_a_project_with_color_shows_the_texture(files, tmp_path):
+    c = Controller()
+    c.open_project(_saved_project(files, tmp_path, color=True))
+    assert c.show_texture
+
+
+def test_opening_a_project_without_color_leaves_the_texture_off(files, tmp_path):
+    c = Controller()
+    c.show_texture = True                                       # venía encendida de otra figura
+    c.open_project(_saved_project(files, tmp_path, color=False))
+    assert not c.show_texture
+
+
+def test_opening_with_the_fbx_missing_says_why(files, tmp_path):
+    path = _saved_project(files, tmp_path, color=True)
+    os.remove(tmp_path / "muneco.fbx")
+    c = Controller()
+    c.open_project(path)
+    assert c.loaded and not c.show_texture and "muneco.fbx" in c.message

@@ -185,7 +185,10 @@ def build(body: S.Manifold, limbs: list[LimbSpec], p: Params, sym: Plane | None 
     if head is not None:
         say("Separando la cabeza…")
         split = split_head(body, head, p, head_part)
-        head_build = build_head(split, head, p, trims)
+        neck_tid = JT.resolve.class_type_id("cuello", p)               # «mushroom» o, por perfil de línea, «ball»
+        neck = ("ball", JT.resolve.class_ball("cuello", p)) if neck_tid == "ball" else None
+        pn = p if neck else dataclasses.replace(p, neck_pin=JT.resolve.class_pin("cuello", p))     # hongo con las medidas del perfil, si las hay
+        head_build = build_head(split, head, pn, trims, neck=neck, say=say)
         half = split.body_half                                # los miembros se cortan del cuerpo sin cabeza
     hand_build = None
     hand_cover: dict[str, float] = {}
@@ -563,7 +566,15 @@ def build(body: S.Manifold, limbs: list[LimbSpec], p: Params, sym: Plane | None 
             report["head"]["replacement"] = split.replacement
         if head_build.pin_margin is not None:
             report["head"]["pin_margin_mm"] = round(float(head_build.pin_margin), 3)
-        res_motion[HEAD_NAME] = JT.RevoluteMotion(head_build.head, head_build.face.center, head_build.axis, (0.0, 90.0))   # giro libre sobre el cuello: se valida 0–90°
+        if head_build.motion is not None:                       # rótula en el cuello: cono de inclinación (+ giro propio); no hay un eje de giro
+            res_motion[HEAD_NAME] = head_build.motion
+            report["head"]["mecanismo"] = "rotula"
+            report["head"]["rotula"] = {k: v for k, v in head_build.ball.report.items() if k != "avisos"}
+            mm = pin_margin(head_build.face, 2.0 * head_build.ball.report["mouth_radius_mm"])
+            report["head"]["rotula"]["boca_margen_mm"] = None if mm is None else round(float(mm), 3)
+            report["head"]["avisos_rotula"] = list(head_build.ball.warnings)
+        else:
+            res_motion[HEAD_NAME] = JT.RevoluteMotion(head_build.head, head_build.face.center, head_build.axis, (0.0, 90.0))   # giro libre sobre el cuello: se valida 0–90°
     # Manifold es perezoso: las booleanas devuelven al instante y el cómputo ocurre en la primera consulta de la malla.
     # Se fuerza acá (el resultado se necesita igual más abajo) para que «Reduciendo triángulos» mida solo la decimación.
     say("Evaluando las piezas…")
@@ -943,6 +954,15 @@ def validate(res: BuildResult, p: Params, limbs: list[LimbSpec], sit: bool = Tru
     elif hm is not None and hm < p.min_wall:
         out["avisos_pasador"].append(f"{HEAD_NAME}: el vástago queda a {hm:.2f} mm del borde de la cara del cuello "
                                      f"(< {p.min_wall:.1f} mm de pared)")
+    rot = res.report.get("head", {}).get("rotula")
+    if rot is not None:                                                  # rótula en el cuello: el labio, y que el cono no se salga de la cara
+        out["avisos"].extend(res.report["head"].get("avisos_rotula", []))
+        bm = rot.get("boca_margen_mm")
+        if bm is not None and bm < 0:
+            out["avisos_pasador"].append(f"{HEAD_NAME}: el cono de la rótula sobresale {-bm:.2f} mm de la cara del cuello")
+        elif bm is not None and bm < p.min_wall:
+            out["avisos_pasador"].append(f"{HEAD_NAME}: el cono de la rótula queda a {bm:.2f} mm del borde de la cara del cuello "
+                                         f"(< {p.min_wall:.1f} mm de pared)")
     rep = res.report.get("head", {}).get("replacement")
     if rep is not None and rep["coincidencia_base"] < MIN_BASE_IOU:
         out["avisos"].append(f"{HEAD_NAME}: la base de la cabeza importada coincide solo un {100 * rep['coincidencia_base']:.0f} % "
@@ -971,7 +991,7 @@ def validate(res: BuildResult, p: Params, limbs: list[LimbSpec], sit: bool = Tru
                                  if kind == "pie" else
                                  f"mano: solo el {100 * cov:.0f} % de la mano queda dentro del corte de «{hrep['miembro']}»; "
                                  "el resto no sale en ninguna pieza. Ampliá la silueta (o el espesor) del brazo para que la incluya")
-    if HEAD_NAME in res.pieces and p.neck_pin.shaft_d < p.min_pin_d:
+    if HEAD_NAME in res.pieces and res.report.get("head", {}).get("mecanismo") != "rotula" and p.neck_pin.shaft_d < p.min_pin_d:
         out["problems"].append(f"{HEAD_NAME}: vástago Ø{p.neck_pin.shaft_d} < {p.min_pin_d}")
     for name, mf in res.pieces.items():
         comps = len(mf.decompose())

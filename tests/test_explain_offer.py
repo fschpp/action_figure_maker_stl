@@ -36,10 +36,10 @@ def test_a_socket_with_stored_capacity_shows_the_depth(cat_dir):
     assert "(hombro/toma)" in text and "cuerpo detrás de la cara:" in text and "profundidad" in text
 
 
-def test_ports_of_classes_without_types_print_nothing(cat_dir):
+def test_neck_port_offers_the_mushroom_and_the_ball_but_never_the_click(cat_dir):
     cat = Catalog.open(cat_dir)
     text = "\n".join(OPS.port_offer_lines(cat.meta("cabeza-muneco-01@1"), cat.params))
-    assert text == ""                                      # el cuello es hongo fijo: no hay nada que elegir
+    assert "ball" in text and "mushroom" in text and "detent" not in text      # el cuello: hongo o rótula (la cabeza no arma el clic)
 
 
 def test_the_offer_follows_the_registry_and_comes_before_the_pairs(cat_dir):

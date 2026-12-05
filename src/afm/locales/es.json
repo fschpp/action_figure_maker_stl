@@ -634,6 +634,7 @@
   "capitalize_definida_con_rango_joint_range": "%{capitalize} definida con rango %{joint_range_text}; el eje quedó inclinado %{joint_tilt}° siguiendo el plano. Ajustá el eje con «Colocar eje» (clic sobre el lado de la figura) y la inclinación si hace falta.",
   "eje_de_la_name_hace_clic": "Eje de la %{name}: hacé clic sobre el costado de la figura, en el centro de la bisagra (se toman la altura y la profundidad del clic; el eje atraviesa el miembro).",
   "eje_de_la_name_movido": "Eje de la %{name} movido.",
+  "eje_de_la_name_en_x": "Eje de %{name} en x = %{x} mm. Hay que volver a generar.",
   "eje_de_la_name_inclinado_tilt": "Eje de la %{name} inclinado %{tilt_deg}°. Hay que generar de nuevo.",
   "rango_de_la_name_joint_range": "Rango de la %{name}: %{joint_range_text}. Hay que generar de nuevo.",
   "eje_de_la_name_a_joint": "Eje de la %{name} a %{joint_height} mm del plano. Hay que generar de nuevo.",
@@ -1083,6 +1084,8 @@
   "textura_activada": "Textura de color en el visor.",
   "textura_apagada": "Textura apagada: el visor muestra la malla gris.",
   "textura_no_disponible": "No se puede mostrar la textura: %{motivo}",
+  "textura_pose_no_disponible": "La textura no se puede mostrar en la pose: %{motivo}",
+  "textura_pose_piezas_lisas": "Piezas sin textura en la pose (se ven de color liso): %{piezas}",
   "color_no_es_el_mismo_fbx": "«%{ruta}» no es el mismo FBX con el que se armó el proyecto.",
   "color_fbx_relocalizado": "FBX de color relocalizado: %{ruta}.",
   "color_sin_color": "Sin color.",
@@ -1171,7 +1174,11 @@
   "pierna_sin_pie_ref_pie_ref2": "Pierna sin pie: %{ref}; pie: %{ref2} (tobillo Ø%{v} mm). %{from_ref} no se tocó.",
   "no_se_corto_el_pie_e": "No se cortó el pie: %{e}",
   "radiografia_activada": "Radiografía activada: la figura se ve translúcida y se distinguen por dentro los pasadores, huecos y paredes de las articulaciones.",
-  "radiografia_desactivada": "Radiografía desactivada."
+  "radiografia_desactivada": "Radiografía desactivada.",
+  "coloreando_la_pose": "Coloreando la pose",
+  "coloreo_de_la_pose_cancelado": "Coloreo de la pose cancelado: las piezas se ven de color liso. Volvé a tildar «Colorear la figura en la pose» para repetirlo.",
+  "pose_con_color_encendida": "Pose con color: se pinta con la textura.",
+  "pose_con_color_apagada": "Pose con color apagada: las piezas se ven de color liso."
  },
  "figure_builder": {
   "sin_soportes_resumen": "Sin soportes: corte a %{corte} mm sobre la cola; brazos girados hacia adelante: %{giro}",
@@ -1830,7 +1837,9 @@
   "bambu_sel_auto_tip": "Vuelve a elegir los colores según el tope y el % de arriba, y quita los cambios de color de la salida.",
   "bambu_exportar_ahora": "Exportar 3MF ahora",
   "bambu_exportar_ahora_tip": "Reescribe solo <nombre>_bambu.3mf / .obj / .mtl con estos colores en la carpeta del último «Exportar», sin volver a exportar lo demás.",
-  "bambu_exportado_listo": "Archivos para Bambu Studio escritos"
+  "bambu_exportado_listo": "Archivos para Bambu Studio escritos",
+  "pose_con_color": "Colorear la figura en la pose (sentada, sin soportes)",
+  "pose_con_color_tip": "Con la textura encendida (pestaña Color), la vista de la figura generada en pose se pinta con la textura. Colorear lleva un rato y se hace en segundo plano, con barra de avance; apagado, cada pieza se ve de un color liso y no se calcula nada. No cambia lo que se exporta."
  },
  "miembros": {
   "silueta_del_miembro": "Silueta del miembro",
@@ -1902,7 +1911,8 @@
    "biceps": "Bíceps (giro)",
    "muslo": "Muslo (giro)",
    "canilla": "Canilla (giro)",
-   "tobillo": "Tobillo"
+   "tobillo": "Tobillo",
+   "cuello": "Cuello (cabeza)"
   },
   "campo": {
    "shaft_d": "Ø del vástago",
@@ -2253,6 +2263,7 @@
   "alinear": "Alinear",
   "mover_este_corte_a_la_misma": "Mover este corte a la misma distancia del plano de simetría que el de la pieza de catálogo elegida",
   "colocar_el_pasador_sobre_la_cara": "Colocar el pasador sobre la cara de corte",
+  "mover_el_pasador_en_x": "Posición del pasador en X (mm). Más = hacia afuera, menos = hacia el cuerpo.",
   "colocar_el_eje_de_la_bisagra": "Colocar el eje de la bisagra (clic sobre el costado de la figura)",
   "flexion_minima_negativa_hiperextension": "Flexión mínima (° ; negativa = hiperextensión)",
   "flexion_maxima": "Flexión máxima (°)",
@@ -2322,7 +2333,9 @@
   "tobillo_pegar_pie_estandar": "·  tobillo: pegar pie estándar",
   "pie_estandar_stl": "Pie estándar (STL)",
   "guardar_pie_estandar": "Guardar pie estándar",
-  "tobillo_del_modelo_v_mm_de": "Tobillo del modelo Ø%{v} mm · del pie Ø%{v2} mm (escalón %{escalon_mm} mm)"
+  "tobillo_del_modelo_v_mm_de": "Tobillo del modelo Ø%{v} mm · del pie Ø%{v2} mm (escalón %{escalon_mm} mm)",
+  "coloreando_la_pose": "Coloreando la pose",
+  "pose_coloreada": "Pose coloreada"
  },
  "color": {
   "ayuda_desde": "FBX con la textura de color de la misma figura (modo B): además de los STL, deja piezas_color/ (OBJ+MTL+PNG por pieza) y <nombre>_ensamblada.glb. Los STL no cambian",

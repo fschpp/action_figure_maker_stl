@@ -380,7 +380,19 @@ Decisiones del cliente: **P2** el doble pin es para tener **más rango** (la fir
 - Probetas hechas: `afm probe --tipo tcrotch` (holgura × Ø de bola con el cono asimétrico, misma celda que la rótula) y `afm probe --tipo pasador_bisagra` (ajuste del agujero × Ø del eje, con el eje tirado al costado de cada bloque). «Usar esta celda» guarda la holgura (T-crotch) o el Ø del eje (`hinge_pin.pin_d`); el ajuste se anota en el resumen.
 - Kit de conformidad: las piezas sueltas (`extras`) cuentan como tope en la verificación de retención.
 - `pipeline.build`: una articulación `pin_hinge`, o `double_hinge` con `loose_pins`, se arma en la cadena como cualquier bisagra y deja los ejes como piezas aparte (`eje_…`); `posed_pieces` los mueve con su pieza proximal y la cadera. Con el interruptor apagado da un error claro.
-- Queda para una fase siguiente: la cabeza ball-disc (`JointStack(ball, swivel)` en el cuello), que depende de decidir el cuello (fuera de alcance v1). **[P]** la ranura superior de la pieza roja del render sigue sin interpretar.
+- La cabeza que gira e inclina se hizo con la rótula sola, en el cuello (§4.6). **[P]** la ranura superior de la pieza roja del render sigue sin interpretar.
+
+### 4.6 Fase 7: cabeza que gira y se inclina (rótula en el cuello, hecha)
+Pedido del cliente: que la cabeza **gire y se incline** (el «ball disc head» del despiece). Aceptó 20° hacia cada lado.
+
+**Decisión de diseño:** una rótula ya hace las dos cosas (la bola gira libre en su zócalo además de inclinarse), así que el cuello lleva **una rótula sola**: una pieza, **sin disco y sin línea de unión** (lo que se había acordado con el disco bajo el mentón queda como opcional: `JointStack(ball, swivel)`, partiría la cabeza en dos).
+- `Params.joints["cuello"] = {"type": "ball", "params": {...}}`: el cuello pasa a ser un lugar intercambiable (hongo por defecto, o rótula; el clic no se ofrece). Por defecto `BallSpec(ball_d=7, neck_d=3, neck_len=1.5, half_angle=20, twist=0, relief_step=10)`.
+- `head.build_head(..., neck=("ball", BallSpec))` arma la cabeza con la bola y el cuello hacia el torso y devuelve el `ConeMotion` en `HeadBuild.motion`; `pipeline.build` lo deja en `res.motion["cabeza"]` y lo informa en `report["head"]` (`mecanismo`, labio, margen de la boca).
+- **El relieve es lo que hace que la cabeza se incline sin chocar:** talla en el torso un collar con el barrido de la cabeza cada 10° (solo inclinación; el giro se valida aparte con `twist`, que por defecto es 0 porque multiplica el tiempo de validación). En el muñeco, sin relieve la cabeza choca con el cuerpo a cualquier altura de cuello probada (hasta 485 mm³) y con relieve no choca.
+- El espacio visible bajo el mentón es ese collar tallado en el torso.
+- Una cabeza importada del catálogo usa el mismo camino (la cabeza es el hijo); el puerto de cuello del catálogo toma la medida de la bola vía el contrato de interfaz.
+- Pendiente: probar con una figura real (Güemes) cuánto collar hay que tallar y si 20° es lo que el cuello permite.
+
 
 ---
 

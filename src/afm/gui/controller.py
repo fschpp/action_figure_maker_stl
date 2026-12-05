@@ -256,6 +256,9 @@ class Controller:
         self.pending_kind: str | None = None        # "arm" | "leg" mientras se elige el plano de un miembro
         self.message = tr("controller.abri_un_stl_para_empezar")
         self.one_side = False                        # trabajar un solo lado (oculta x < 0)
+        self.pose_color = True                       # tilde de «Generar»: la vista de pose (sentada, sin soportes) se pinta con la textura; apagado = color liso por pieza
+        self.pose_tex_launcher = None                # callable(): la ventana lo pone para colorear la pose en un hilo con avance; sin él se colorea en el acto (pruebas)
+        self._pose_tex_req = None                    # pedido pendiente (clave, mallas) del coloreado de la pose
         self.show_texture = False                    # el visor dibuja la figura con la textura del FBX (vista previa; no cambia la geometría)
         self.hidden: set[str] = set()                # ids de planos ocultos
         self.show_groups: dict[str, bool] = {g: False for g in SHOW_GROUPS}   # interruptores generales (planos / pines / contornos)
@@ -303,6 +306,7 @@ class Controller:
         self.pose_angle: float | None = None         # ángulo de cadera de la vista previa (None = el de la pose sentada)
         self.pose_report: dict | None = None         # resultado de `pose_check` para ese ángulo
         self._pose_cache: tuple | None = None        # (outcome, ángulo, estiradas, {pieza: sólido}) de la pose mostrada
+        self._pose_tex: tuple | None = None          # (outcome, ángulo, estiradas, color, piezas, {pieza: PoseTexPart}) de la textura en la pose
         self.flat_print = False                      # casilla «sin soportes»: la vista de pose muestra las piernas estiradas
         self.trim_cfg: dict | None = None            # recorte en edición: target / op / distance / symmetric / shape / size
         self.edit_trim: int | None = None            # índice en project.trims del polígono de recorte en edición
@@ -568,7 +572,22 @@ class Controller:
             GUI_SETTINGS.remember_catalog(self.session.catalog_name(), self.session.catalog_root)
         self._after_load()
         what = (' ' + tr("controller.figura_armada_con_piezas_de_catalogo")) if self.session.catalog_origin is not None else ""
-        self._changed(tr("controller.proyecto_abierto_v_what", v=path.split('/')[-1], what=what) + self._auto_catalog())
+        message = tr("controller.proyecto_abierto_v_what", v=path.split('/')[-1], what=what) + self._auto_catalog()
+        self._changed(message + self._texture_on_open())
+
+    def _texture_on_open(self) -> str:
+        """Al abrir un proyecto con color de FBX el visor arranca mostrando la textura. Devuelve el motivo para el estado
+        si no se pudo (FBX movido o cambiado…); con roles de paleta no hay vista previa y se abre sin avisar."""
+        self.show_texture = False
+        spec = self.color_spec()
+        if spec is None or spec.roles:
+            return ""
+        try:
+            self.session.preview_texture()
+        except (ColorSourceError, FbxError, OSError, ValueError) as exc:
+            return " " + tr("controller.textura_no_disponible", motivo=str(exc))
+        self.show_texture = True
+        return ""
 
     def save_project(self, path: str) -> None:
         self.record_history()                       # lo último hecho entra al historial antes de marcarlo como guardado
@@ -866,6 +885,18 @@ class Controller:
         self._changed(tr("controller.eje_de_la_name_inclinado_tilt", name=name, tilt_deg=f"{float(tilt_deg):g}"))
         return True
 
+    def joint_x(self, name: str) -> float:
+        return self.session.joint_x(name)
+
+    def set_joint_x(self, name: str, x: float) -> bool:
+        try:
+            self.session.set_joint_x(name, x)
+        except (ValueError, KeyError) as e:
+            self._changed(tr("controller.no_sirve_e", e=e), scene=False)
+            return False
+        self._changed(tr("controller.eje_de_la_name_en_x", name=name, x=f"{float(x):.1f}"))
+        return True
+
     def set_joint_range(self, name: str, lo: float | None, hi: float | None) -> bool:
         try:
             self.session.set_joint_range(name, lo, hi)
@@ -1022,7 +1053,9 @@ class Controller:
         lo que se está ajustando."""
         jp = self._jp
         axis, sign = jp.get("shift_axis") or (0, 1.0)
-        key = (id(pv), axis, sign)                  # NO depende de la flexión mostrada: la simulación queda quieta mientras el brazo / la pierna gira
+        # No depende de la flexión mostrada ni del cálculo (`pv`): la simulación queda quieta mientras el brazo / la pierna gira
+        # y mientras se ajusta la inclinación o el rango. Se vuelve a medir al entrar de nuevo, o con otra figura u otro lado.
+        key = (jp["name"], id(self.session.work), axis, sign)
         if jp.get("layout_key") == key:
             return jp["layout"]
         # Se mide sobre todo el barrido (de «flex_range», más la flexión 0), no sobre la flexión actual: si no, al girar el brazo
@@ -1148,6 +1181,7 @@ class Controller:
                     scene.show(key, False)
         if beside and jp.get("framed_beside") != jp["name"]:
             jp["shift_axis"] = self._beside_axis()          # al entrar: se elige el lado según desde dónde se mira
+            jp["layout_key"] = None                         # y se mide el corrimiento
         shift, box = self._joint_beside_layout(pv) if beside else (np.zeros(3), None)
         sig = (id(pv), round(jp["flex"], 6), beside, tuple(np.round(shift, 3)))
         if jp["drawn"] != sig or "junta:prox" not in scene.items:
@@ -6340,9 +6374,15 @@ class Controller:
             hit = (0.85, 0.3, 0.85, 1.0) if self.show_overhangs else (0.95, 0.28, 0.28, 1.0)
             colors[name] = hit if name in bad else (0.85, 0.80, 0.68, 1.0)
         masks = self._pose_overhangs(meshes) if self.show_overhangs else {}
+        tex = self._pose_texture(meshes, out, rep["angle"])
         for name, mesh in meshes.items():
             mk = masks.get(name)
-            if mk is not None and mk.any():
+            tp = tex.get(name)
+            if tp is not None:                                  # con la textura encendida la pieza conserva su color
+                scene.set_textured_mesh(f"pose:{name}", tp.mesh, tp.corner_uv, tp.image, color=colors[name], key=id(tp))
+                if name in bad:                                 # la interferencia se marca con un velo rojo encima, sin tapar la textura
+                    scene.set_mesh(f"pose:{name}:choque", mesh, color=(0.95, 0.28, 0.28, 0.4), ghost=True)
+            elif mk is not None and mk.any():
                 v, f = mesh.vertices, mesh.faces
                 scene.set_mesh(f"pose:{name}", trimesh.Trimesh(v, f[~mk], process=False), color=colors[name])
                 scene.set_mesh(f"pose:{name}:voladizo", trimesh.Trimesh(v, f[mk], process=False),
@@ -6351,6 +6391,86 @@ class Controller:
                 scene.set_mesh(f"pose:{name}", mesh, color=colors[name])
         if self.mode == Mode.FLAT_PLANE:
             self._sync_flat_plane(scene, meshes)
+
+    def _pose_texture(self, meshes: dict, out, angle: float) -> dict:
+        """`{pieza: PoseTexPart}` con el color de la textura de las piezas de la pose, o `{}` (color liso) si el tilde de «Generar» o la textura
+        están apagados, se están mostrando los voladizos (como en la vista normal: ahí se ve la figura tal cual) o no se pudo. Se hornea una vez por
+        pose: el plano del corte con la cama se dibuja encima y mover su altura no cambia el color. Con ventana (`pose_tex_launcher`) el horneado corre
+        en un hilo con barra de avance y mientras tanto las piezas se ven lisas; sin ventana, en el acto. Un fallo no rompe el repintado: lo dice en `message`."""
+        if not self.pose_color or not self.show_texture or self.show_overhangs:
+            return {}
+        straight, spec = self.legs_straight(), repr(self.session.project.color)
+        names = tuple(sorted(meshes))
+        key = (out, round(float(angle), 6), straight, spec, names)
+        c = self._pose_tex
+        if c is not None and c[0] is out and c[1:5] == key[1:]:
+            return c[5]
+        if self.pose_tex_launcher is not None:
+            if not self.busy:
+                self._pose_tex_req = (key, dict(meshes))
+                self.pose_tex_launcher()
+            return {}
+        try:
+            parts, skipped = self.session.pose_texture_parts(meshes, out.result)
+        except (ColorSourceError, FbxError, OSError, ValueError) as exc:
+            self._store_pose_tex(key, {}, {}, exc)
+            return {}
+        self._store_pose_tex(key, parts, skipped)
+        return parts
+
+    def _store_pose_tex(self, key: tuple, parts: dict, skipped: dict, error: Exception | None = None) -> None:
+        """Guarda el resultado del horneado de la pose (también un fallo, con `parts = {}`, para no reintentar en cada repintado) y lo cuenta en `message`."""
+        if error is not None:
+            self.message = tr("controller.textura_pose_no_disponible", motivo=str(error))
+        elif skipped:
+            self.message = tr("controller.textura_pose_piezas_lisas",
+                              piezas=", ".join(f"{n} ({why})" for n, why in sorted(skipped.items())))
+        self._pose_tex = key + (parts,)
+
+    def begin_pose_texture(self):
+        """Prepara el coloreado de la pose pedido por el visor y devuelve ``(clave, job)``: ``job(progress=None) -> (partes, omitidas)`` es apto para un
+        hilo (no toca el estado del controlador); al terminar hay que llamar `finish_pose_texture(clave, resultado, error)` desde el hilo de la
+        interfaz. None si no hay pedido (o ya está hecho) o hay otra tarea en curso."""
+        req, self._pose_tex_req = self._pose_tex_req, None
+        if req is None or self.busy or not self.pose_color or not self.show_texture or self.session.outcome is None:
+            return None
+        key, meshes = req
+        c = self._pose_tex
+        if key[0] is not self.session.outcome or (c is not None and c[0] is key[0] and c[1:5] == key[1:]):
+            return None
+        self.busy = True
+        self.progress_prefix = tr("controller.coloreando_la_pose")
+        self.progress_stages = self.session.pose_texture_stages(meshes)
+        self._changed(tr("controller.coloreando_la_pose") + "…", scene=False)
+        out = key[0]
+        return key, (lambda progress=None: self.session.pose_texture_parts(meshes, out.result, progress))
+
+    def finish_pose_texture(self, key: tuple, result=None, error: Exception | None = None) -> None:
+        """Cierra `begin_pose_texture`: guarda las piezas coloreadas y repinta. Cancelado o con error deja las piezas lisas (y no se reintenta hasta que
+        cambie la pose o se vuelva a encender el tilde)."""
+        self.busy = False
+        self._pose_tex_req = None
+        if isinstance(error, TaskCancelled):
+            self._pose_tex = key + ({},)
+            self._changed(tr("controller.coloreo_de_la_pose_cancelado"))
+        elif error is not None:
+            self._store_pose_tex(key, {}, {}, error)
+            self._changed()
+        else:
+            parts, skipped = result
+            self._store_pose_tex(key, parts, skipped)
+            self._changed()
+
+    def set_pose_color(self, on: bool) -> None:
+        """Tilde «Colorear la pose» de «Generar»: con la figura generada y la textura encendida, la vista de pose se pinta con la textura (lleva un rato, con
+        barra de avance); apagado se ve de color liso. Volver a encenderlo repite el coloreado que se haya cancelado o fallado."""
+        on = bool(on)
+        if on == self.pose_color:
+            return
+        self.pose_color = on
+        if on:
+            self._pose_tex = None                    # lo cancelado o fallado se vuelve a intentar
+        self._changed(tr("controller.pose_con_color_encendida") if on else tr("controller.pose_con_color_apagada"))
 
     def _sync_flat_plane(self, scene, meshes: dict) -> None:
         """Plano horizontal del corte «sin soportes»: cuadro translúcido + línea gruesa delante (de costado se ve de canto)."""

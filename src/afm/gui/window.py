@@ -122,6 +122,7 @@ class MainWindow(Gtk.ApplicationWindow):
         self._task_serial = 0                            # cuenta de tareas: el plegado del progreso no pisa una tarea nueva
         # los cálculos largos del controlador (vista previa de la articulación) corren en un hilo y vuelven por acá
         self.ctrl.call_in_main = lambda f, *a: GLib.idle_add(lambda: (f(*a), False)[1])
+        self.ctrl.pose_tex_launcher = lambda: GLib.idle_add(self._start_pose_texture)    # la textura de la pose se hornea en un hilo, con barra de avance
         self._joint_names: list[str] = []
         self.mgl = None
         self.scene: SceneRenderer | None = None
@@ -800,6 +801,7 @@ class MainWindow(Gtk.ApplicationWindow):
             self.spin_over.set_value(ctrl.overhang_angle)
             self.chk_fill_hip.set_active(ctrl.session.project.params.flat_fill_hip)
             self.chk_fill_hip.set_sensitive(self.chk_flat.get_active())
+            self.chk_pose_color.set_active(ctrl.pose_color)
             self.dd_front.set_selected(0 if ctrl.session.project.front == "+Y" else 1)
             self._sync_side_widgets()
             self._rebuild_plane_list()
@@ -919,15 +921,43 @@ class MainWindow(Gtk.ApplicationWindow):
         b.set_child(box)
         return b
 
+    def _plane_list_shape(self, entries: list) -> tuple:
+        """Qué widgets lleva la lista (no sus valores): mientras no cambie, `_rebuild_plane_list` los actualiza en su lugar."""
+        shape = []
+        for e in entries:
+            extra = None
+            if e.kind in ("arm", "leg"):
+                spec = self.ctrl.session.limb(e.id)
+                if spec is not None:
+                    extra = (len(spec.polygon) >= 3, spec.cross is not None, spec.cross2 is not None)
+            elif e.kind == "joint":
+                extra = e.id[len(JOINT_PREFIX):] in self.ctrl.joint_guides
+            shape.append((e.id, e.kind, extra))
+        return tuple(shape)
+
+    @staticmethod
+    def _spin_edited(spin: Gtk.SpinButton, current: float) -> bool:
+        """¿El valor del selector es un cambio del usuario? Al perder el foco, GTK vuelve a leer el texto (redondeado a los
+        decimales que muestra): sin este filtro, solo pasar por el selector cambiaba 9,46° a 9,5°."""
+        return abs(spin.get_value() - current) > 0.5 * 10.0 ** -spin.get_digits() + 1e-9
+
     def _rebuild_plane_list(self) -> None:
+        cuts = {r["id"]: r for r in self.ctrl.cut_rows()}
+        entries = self.ctrl.plane_entries()
+        shape = (self._plane_list_shape(entries), tuple(sorted(str(k) for k in cuts)))
+        if shape == getattr(self, "_planes_shape", None):
+            # Mismos widgets: solo se actualizan. Destruirlos mientras se usa uno (p. ej. el selector de inclinación del codo)
+            # perdía el foco y la posición de la lista, y podía cerrar el programa.
+            for e in entries:
+                self._plane_updaters[e.id](e, cuts.get(e.id))
+            return
+        self._planes_shape, self._plane_updaters = shape, {}
         # Vaciar y rehacer la lista manda el scroll arriba (y si el botón tocado tenía el foco, GTK lo lleva al primer widget):
         # se guarda la posición y se repone al terminar, también tras el layout.
         adj = self.planes_scroller.get_vadjustment()
         keep = adj.get_value()
         while (child := self.planes_box.get_first_child()) is not None:
             self.planes_box.remove(child)
-        cuts = {r["id"]: r for r in self.ctrl.cut_rows()}
-        entries = self.ctrl.plane_entries()
         self.lbl_planes_empty.set_visible(not entries)
         self.planes_scroller.set_visible(bool(entries))
         for e in entries:
@@ -940,11 +970,14 @@ class MainWindow(Gtk.ApplicationWindow):
             cut = cuts.get(e.id)
             lab = Gtk.Label(label=self.ctrl.cut_row_text(cut) if cut else e.label, xalign=0, hexpand=True, wrap=True)
             row.append(lab)
-            if cut and cut["dif_mm"] is not None and abs(cut["dif_mm"]) >= 0.05:
+            al = None
+            if cut is not None:
                 al = Gtk.Button(label=tr("window.alinear"), tooltip_text=tr("window.mover_este_corte_a_la_misma"))
                 al.add_css_class("flat")
                 al.connect("clicked", lambda _b, pid=e.id: self.ctrl.align_cut_to_line(pid))
+                al.set_visible(cut["dif_mm"] is not None and abs(cut["dif_mm"]) >= 0.05)
                 row.append(al)
+            spins = []
             sub = None
             if e.kind in ("arm", "leg"):
                 # segunda línea, con texto en cada botón: «Silueta» y «2.ª silueta» son grupos aparte, y la ✕ de cada grupo
@@ -988,19 +1021,25 @@ class MainWindow(Gtk.ApplicationWindow):
                     sd.add_css_class("flat")
                     sd.connect("clicked", lambda _b, n=jn: self.ctrl.start_joint_side(n))
                     row.append(sd)
-                lo, hi = self.ctrl.joint_limits(jn)
-                for tip, val, lo_b, hi_b, cb in (
-                        (tr("window.flexion_minima_negativa_hiperextension"), lo, -45.0, 149.0,
-                         lambda b, n=jn: self.ctrl.set_joint_limit(n, "lo", b.get_value())),
-                        (tr("window.flexion_maxima"), hi, -44.0, 150.0,
-                         lambda b, n=jn: self.ctrl.set_joint_limit(n, "hi", b.get_value())),
-                        (tr("window.inclinacion_del_eje_vista_de_frente"), self.ctrl.joint_tilt(jn), -45.0, 45.0,
-                         lambda b, n=jn: self.ctrl.set_joint_tilt(n, b.get_value()))):
+                for tip, lo_b, hi_b, digits, get, cb in (
+                        (tr("window.flexion_minima_negativa_hiperextension"), -45.0, 149.0, 0,
+                         lambda n=jn: self.ctrl.joint_limits(n)[0],
+                         lambda v, n=jn: self.ctrl.set_joint_limit(n, "lo", v)),
+                        (tr("window.flexion_maxima"), -44.0, 150.0, 0,
+                         lambda n=jn: self.ctrl.joint_limits(n)[1],
+                         lambda v, n=jn: self.ctrl.set_joint_limit(n, "hi", v)),
+                        (tr("window.inclinacion_del_eje_vista_de_frente"), -45.0, 45.0, 1,
+                         lambda n=jn: self.ctrl.joint_tilt(n),
+                         lambda v, n=jn: self.ctrl.set_joint_tilt(n, v))):
                     sp = Gtk.SpinButton.new_with_range(lo_b, hi_b, 1.0)
-                    sp.set_value(val)
+                    sp.set_digits(digits)
+                    sp.set_value(get())
                     sp.set_tooltip_text(tip)
-                    sp.connect("value-changed", lambda b, cb=cb: None if self._updating else cb(b))
+                    sp.connect("value-changed", lambda b, get=get, cb=cb: None
+                               if self._updating or not self._spin_edited(b, get()) else cb(b.get_value()))
                     row.append(sp)
+                    spins.append((sp, get))
+                row.append(self._joint_x_button(jn, spins))
             rm = Gtk.Button(icon_name="edit-delete-symbolic", tooltip_text=tr("window.quitar_el_plano_entero_con_sus_siluetas"))
             rm.add_css_class("flat")
             rm.connect("clicked", lambda _b, pid=e.id: self.ctrl.remove_plane(pid))
@@ -1012,7 +1051,45 @@ class MainWindow(Gtk.ApplicationWindow):
                 item.append(row)
                 item.append(sub)
                 self.planes_box.append(item)
+            self._plane_updaters[e.id] = self._plane_row_updater(vis, lab, al, spins)
         self._restore_plane_scroll(keep)
+
+    def _joint_x_button(self, name: str, spins: list) -> Gtk.MenuButton:
+        """Icono de la fila de una articulación que despliega el selector de la posición del pasador en X."""
+        tip = tr("window.mover_el_pasador_en_x")
+        get = lambda: self.ctrl.joint_x(name)
+        lo, hi = self.ctrl.session.work.bounds[:, 0]
+        sp = Gtk.SpinButton.new_with_range(float(lo), float(hi), 0.5)
+        sp.set_digits(1)
+        sp.set_value(get())
+        sp.connect("value-changed", lambda b: None if self._updating or not self._spin_edited(b, get())
+                   else self.ctrl.set_joint_x(name, b.get_value()))
+        spins.append((sp, get))
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        box.append(Gtk.Label(label=tip, xalign=0, wrap=True, max_width_chars=34))
+        box.append(sp)
+        pop = Gtk.Popover()
+        pop.set_child(box)
+        btn = Gtk.MenuButton(label="⇔ X", popover=pop, tooltip_text=tip)
+        btn.add_css_class("flat")
+        return btn
+
+    def _plane_row_updater(self, vis: Gtk.CheckButton, lab: Gtk.Label, al: Gtk.Button | None, spins: list):
+        """Función que pone al día una fila ya armada de la lista de planos (se llama dentro de `_refresh`)."""
+        def update(e, cut) -> None:
+            if vis.get_active() != e.visible:
+                vis.set_active(e.visible)
+            text = self.ctrl.cut_row_text(cut) if cut else e.label
+            if lab.get_label() != text:
+                lab.set_label(text)
+            if al is not None:
+                al.set_visible(bool(cut) and cut["dif_mm"] is not None and abs(cut["dif_mm"]) >= 0.05)
+            for spin, get in spins:
+                value = get()
+                if abs(spin.get_value() - value) > 1e-9:
+                    spin.set_value(value)
+
+        return update
 
     def _restore_plane_scroll(self, value: float) -> None:
         """Devuelve el scroll de la lista de planos a `value` (acotado al rango nuevo), ahora y cuando GTK termine el layout."""
@@ -2339,6 +2416,17 @@ class MainWindow(Gtk.ApplicationWindow):
         job = self.ctrl.begin_generate()
         if job is not None:
             self._run_task(tr("window.generando_la_figura"), job, lambda outcome, err: self.ctrl.finish_generate(outcome, err), tr("common.figura_generada"))
+
+    def _start_pose_texture(self) -> bool:
+        """Colorea la vista de pose en un hilo (pedido por el visor al repintar): panel de avance, cronómetro y cancelar, como al generar."""
+        if self._task is not None:                  # otra tarea en curso: al terminar se repinta y el visor lo vuelve a pedir
+            return False
+        job = self.ctrl.begin_pose_texture()
+        if job is not None:
+            key, work = job
+            self._run_task(tr("window.coloreando_la_pose"), work, lambda res, err: (self.ctrl.finish_pose_texture(key, res, err), self.gl.queue_render()),
+                           tr("window.pose_coloreada"))
+        return False
 
     def _on_export(self) -> None:
         dlg = Gtk.FileDialog(title=tr("window.carpeta_donde_exportar_las_piezas"))

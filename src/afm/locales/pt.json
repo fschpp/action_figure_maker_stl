@@ -634,6 +634,7 @@
   "capitalize_definida_con_rango_joint_range": "%{capitalize} definida com faixa %{joint_range_text}; o eixo ficou inclinado %{joint_tilt}° seguindo o plano. Ajuste o eixo com “Colocar eixo” (clique no lado da figura) e a inclinação se necessário.",
   "eje_de_la_name_hace_clic": "Eixo de %{name}: clique na lateral da figura, no centro da dobradiça (usam-se a altura e a profundidade do clique; o eixo atravessa o membro).",
   "eje_de_la_name_movido": "Eixo de %{name} movido.",
+  "eje_de_la_name_en_x": "Eixo de %{name} em x = %{x} mm. É preciso gerar de novo.",
   "eje_de_la_name_inclinado_tilt": "Eixo de %{name} inclinado %{tilt_deg}°. É preciso gerar de novo.",
   "rango_de_la_name_joint_range": "Faixa de %{name}: %{joint_range_text}. É preciso gerar de novo.",
   "eje_de_la_name_a_joint": "Eixo de %{name} a %{joint_height} mm do plano. É preciso gerar de novo.",
@@ -1083,6 +1084,8 @@
   "textura_activada": "Textura de cor no visor.",
   "textura_apagada": "Textura desligada: o visor mostra a malha cinza.",
   "textura_no_disponible": "Não é possível mostrar a textura: %{motivo}",
+  "textura_pose_no_disponible": "Não é possível mostrar a textura na pose: %{motivo}",
+  "textura_pose_piezas_lisas": "Peças sem textura na pose (vistas em cor lisa): %{piezas}",
   "color_no_es_el_mismo_fbx": "«%{ruta}» não é o mesmo FBX com que o projeto foi montado.",
   "color_fbx_relocalizado": "FBX de cor relocalizado: %{ruta}.",
   "color_sin_color": "Sem cor.",
@@ -1171,7 +1174,11 @@
   "pierna_sin_pie_ref_pie_ref2": "Perna sem pé: %{ref}; pé: %{ref2} (tornozelo Ø%{v} mm). %{from_ref} não foi alterado.",
   "no_se_corto_el_pie_e": "O pé não foi cortado: %{e}",
   "radiografia_activada": "Radiografia ativada: a figura fica translúcida e dá para ver por dentro os pinos, furos e paredes das articulações.",
-  "radiografia_desactivada": "Radiografia desativada."
+  "radiografia_desactivada": "Radiografia desativada.",
+  "coloreando_la_pose": "Colorindo a pose",
+  "coloreo_de_la_pose_cancelado": "Coloração da pose cancelada: as peças aparecem em cor lisa. Marque «Colorir a figura na pose» de novo para repetir.",
+  "pose_con_color_encendida": "Pose com cor: pintada com a textura.",
+  "pose_con_color_apagada": "Pose com cor desligada: as peças aparecem em cor lisa."
  },
  "figure_builder": {
   "sin_soportes_resumen": "Sem suportes: corte a %{corte} mm sobre a cauda; braços girados para frente: %{giro}",
@@ -1830,7 +1837,9 @@
   "bambu_sel_auto_tip": "Escolhe de novo as cores conforme o limite e a % acima, e remove as trocas de cor da saída.",
   "bambu_exportar_ahora": "Exportar 3MF agora",
   "bambu_exportar_ahora_tip": "Reescreve só <nome>_bambu.3mf / .obj / .mtl com estas cores na pasta do último «Exportar», sem exportar o resto de novo.",
-  "bambu_exportado_listo": "Arquivos para o Bambu Studio escritos"
+  "bambu_exportado_listo": "Arquivos para o Bambu Studio escritos",
+  "pose_con_color": "Colorir a figura na pose (sentada, sem suportes)",
+  "pose_con_color_tip": "Com a textura ligada (aba Cor), a figura gerada na vista da pose é pintada com a textura. Colorir demora um pouco e roda em segundo plano, com barra de progresso; desligado, cada peça aparece em cor lisa e nada é calculado. Não muda o que é exportado."
  },
  "miembros": {
   "silueta_del_miembro": "Silhueta do membro",
@@ -1902,7 +1911,8 @@
    "biceps": "Bíceps (giro)",
    "muslo": "Coxa (giro)",
    "canilla": "Canela (giro)",
-   "tobillo": "Tornozelo"
+   "tobillo": "Tornozelo",
+   "cuello": "Pescoço (cabeça)"
   },
   "campo": {
    "shaft_d": "Ø da haste",
@@ -2253,6 +2263,7 @@
   "alinear": "Alinhar",
   "mover_este_corte_a_la_misma": "Mover este corte à mesma distância do plano de simetria que o da peça de catálogo escolhida",
   "colocar_el_pasador_sobre_la_cara": "Colocar o pino sobre a face de corte",
+  "mover_el_pasador_en_x": "Posição do pino em X (mm). Mais = para fora, menos = em direção ao corpo.",
   "colocar_el_eje_de_la_bisagra": "Colocar o eixo da dobradiça (clique na lateral da figura)",
   "flexion_minima_negativa_hiperextension": "Flexão mínima (°; negativa = hiperextensão)",
   "flexion_maxima": "Flexão máxima (°)",
@@ -2322,7 +2333,9 @@
   "tobillo_pegar_pie_estandar": "·  tornozelo: colar pé padrão",
   "pie_estandar_stl": "Pé padrão (STL)",
   "guardar_pie_estandar": "Salvar pé padrão",
-  "tobillo_del_modelo_v_mm_de": "Tornozelo do modelo Ø%{v} mm · do pé Ø%{v2} mm (degrau %{escalon_mm} mm)"
+  "tobillo_del_modelo_v_mm_de": "Tornozelo do modelo Ø%{v} mm · do pé Ø%{v2} mm (degrau %{escalon_mm} mm)",
+  "coloreando_la_pose": "Colorindo a pose",
+  "pose_coloreada": "Pose colorida"
  },
  "color": {
   "ayuda_desde": "FBX com a textura de cor da mesma figura (modo B): além dos STL, grava piezas_color/ (OBJ+MTL+PNG por peça) e <nome>_ensamblada.glb. Os STL não mudam",
