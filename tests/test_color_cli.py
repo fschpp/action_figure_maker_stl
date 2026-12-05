@@ -5,6 +5,7 @@ import os
 import sys
 
 import pytest
+import trimesh
 
 from afm import cli, pipeline as P
 from afm.colorexport import COLOR_DIR, Colorizer
@@ -24,10 +25,9 @@ BASE_HASHES = {
 }
 
 
-# En Windows el torso (y por eso el ensamblado) sale con otros bytes, igual con MSYS2 que con las ruedas de PyPI.
-# Diferencia aceptada el 2026-12-03: docs/PLAN_windows_msys2.md §5, Fase 1.
-if sys.platform == "win32":
-    BASE_HASHES[False].update({"muneco_torso.stl": "fc0701b8cc915023", "muneco_ensamblada.stl": "07a826f13df62a60"})
+# En Windows el torso (y por eso el ensamblado) no sale con los bytes de Linux, ni siempre con los mismos de una corrida a otra.
+# En esos dos archivos se compara la forma: (volumen mm³, área mm²) medidos en Linux. docs/PLAN_windows_msys2.md §5, Fase 1.
+FORMA_LINUX = {f"{FIG}_torso.stl": (19279.8866, 6936.7031), f"{FIG}_ensamblada.stl": (37643.4403, 14596.6406)}
 
 
 def _hashes(outdir):
@@ -35,7 +35,18 @@ def _hashes(outdir):
         return hashlib.sha256(open(p, "rb").read()).hexdigest()[:16]
     out = {f: h(os.path.join(outdir, "piezas", f)) for f in sorted(os.listdir(os.path.join(outdir, "piezas")))}
     out[f"{FIG}_ensamblada.stl"] = h(os.path.join(outdir, f"{FIG}_ensamblada.stl"))
+    if sys.platform == "win32":
+        for f, (volumen, area) in FORMA_LINUX.items():
+            m = trimesh.load(os.path.join(outdir, "" if f.endswith("ensamblada.stl") else "piezas", f))
+            assert (m.volume, m.area) == (pytest.approx(volumen, rel=1e-4), pytest.approx(area, rel=1e-4)), f
+            out[f] = "forma"
     return out
+
+
+def _esperadas():
+    """BASE_HASHES, salvo los archivos que en esta plataforma se comparan por la forma."""
+    por_forma = FORMA_LINUX if sys.platform == "win32" else ()
+    return {o: {f: "forma" if f in por_forma else v for f, v in d.items()} for o, d in BASE_HASHES.items()}
 
 
 @pytest.fixture(scope="module")
@@ -61,7 +72,7 @@ def test_export_without_colorize_is_byte_identical(res, params, tmp_path):
         assert "color" not in info
         assert not (d / COLOR_DIR).exists()
         salidas[orient] = _hashes(str(d))
-    assert salidas == BASE_HASHES
+    assert salidas == _esperadas()
 
 
 def test_export_with_colorize_leaves_stl_untouched(res, params, src, tmp_path):
@@ -77,6 +88,7 @@ def test_export_with_colorize_leaves_stl_untouched(res, params, src, tmp_path):
         for p in col["piezas"].values():
             assert os.path.isfile(d / p["obj"]) and os.path.isfile(d / p["png"])
         json.dumps(info, default=float)                    # R13
+    assert salidas == _esperadas()
 
 
 def test_colorize_hook_gets_full_res_with_right(res, params, tmp_path):
