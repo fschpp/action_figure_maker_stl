@@ -1,0 +1,126 @@
+name: windows-portable
+# Fase 3 de docs/PLAN_windows_msys2.md: .zip portable de PRUEBA (no se publica en Releases).
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [windows_msys2]
+    paths: [".github/workflows/windows-portable.yml", "packaging/windows/**", "src/**", "pyproject.toml"]
+permissions: { contents: read }
+concurrency: { group: "windows-portable-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  portable:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    defaults:
+      run: { shell: "msys2 {0}" }
+    steps:
+      - name: Sin conversión de finales de línea
+        shell: pwsh
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        id: msys2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-python
+            mingw-w64-ucrt-x86_64-python-pip
+            mingw-w64-ucrt-x86_64-python-setuptools
+            mingw-w64-ucrt-x86_64-python-wheel
+            mingw-w64-ucrt-x86_64-gtk4
+            mingw-w64-ucrt-x86_64-adwaita-icon-theme
+            mingw-w64-ucrt-x86_64-python-gobject
+            mingw-w64-ucrt-x86_64-python-cairo
+            mingw-w64-ucrt-x86_64-python-numpy
+            mingw-w64-ucrt-x86_64-python-scipy
+            mingw-w64-ucrt-x86_64-python-pillow
+            mingw-w64-ucrt-x86_64-python-trimesh
+            mingw-w64-ucrt-x86_64-python-shapely
+            mingw-w64-ucrt-x86_64-python-networkx
+            mingw-w64-ucrt-x86_64-python-scikit-image
+            mingw-w64-ucrt-x86_64-python-moderngl
+            mingw-w64-ucrt-x86_64-python-glcontext
+            mingw-w64-ucrt-x86_64-clipper2
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-tbb
+            mingw-w64-ucrt-x86_64-mapbox-earcut
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-nanobind
+            mingw-w64-ucrt-x86_64-python-build
+            mingw-w64-ucrt-x86_64-python-scikit-build-core
+            mingw-w64-ucrt-x86_64-python-setuptools-scm
+            mingw-w64-ucrt-x86_64-python-pytest
+            mingw-w64-ucrt-x86_64-pyinstaller
+            mingw-w64-ucrt-x86_64-ca-certificates
+      - name: Versiones de los paquetes
+        run: pacman -Q | grep '^mingw-w64-ucrt' | tee paquetes-msys2.txt
+      - name: Entorno virtual sobre los paquetes de pacman
+        run: python -m venv --system-site-packages .venv
+      - name: Compilar manifold3d (la versión de pacman cambia la geometría)
+        env: { CMAKE_GENERATOR: Ninja, CC: gcc, CXX: g++ }
+        run: |
+          source .venv/bin/activate
+          bash packaging/windows/compilar_manifold.sh
+      - name: Compilar fast-simplification (obligatoria)
+        env: { CMAKE_GENERATOR: Ninja, CC: gcc, CXX: g++, CXXFLAGS: "-include cstdio" }
+        run: |
+          source .venv/bin/activate
+          python -m pip install --no-deps --no-build-isolation fast-simplification==0.2.0
+      - name: Compilar pymeshfix (con parche para Windows)
+        env: { CMAKE_GENERATOR: Ninja, CC: gcc, CXX: g++ }
+        run: |
+          source .venv/bin/activate
+          bash packaging/windows/compilar_pymeshfix.sh
+      - name: Instalar python-i18n y la app
+        id: app
+        run: |
+          source .venv/bin/activate
+          python -m pip install --no-deps python-i18n==0.3.9
+          python -m pip install --no-deps --no-build-isolation .
+      - name: Congelar con PyInstaller
+        run: |
+          source .venv/bin/activate
+          python -m PyInstaller --noconfirm packaging/windows/afm.spec
+          d=dist/ActionFigureMaker
+          mkdir -p $d/_internal/certs
+          cp /ucrt64/etc/ssl/certs/ca-bundle.crt $d/_internal/certs/
+          cp packaging/windows/LEEME.txt packaging/windows/diagnostico.cmd $d/
+          sed -i 's/$/\r/' $d/LEEME.txt $d/diagnostico.cmd
+          pacman -Q | grep '^mingw-w64-ucrt' > $d/paquetes-msys2.txt
+          git rev-parse HEAD > $d/commit.txt
+          du -sh $d
+      - name: Probar el paquete SIN MSYS2 en el PATH, en una carpeta con espacios y acentos
+        shell: pwsh
+        run: |
+          $dest = "$env:RUNNER_TEMP\Prueba de José"
+          Copy-Item -Recurse dist\ActionFigureMaker $dest
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          Remove-Item Env:MSYSTEM -ErrorAction SilentlyContinue
+          & "$dest\afm.exe" --version
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & "$dest\afm.exe" diagnostico "$dest\diagnostico.txt"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & "$dest\afm.exe" demo --out "$dest\salida"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $p = Start-Process "$dest\ActionFigureMaker.exe" -ArgumentList "`"$dest\salida\muneco.stl`"" -PassThru
+          Start-Sleep 40
+          $log = "$env:LOCALAPPDATA\ActionFigureMaker\afm.log"
+          if (Test-Path $log) { Write-Host "--- afm.log"; Get-Content $log -Encoding utf8 }
+          if ($p.HasExited) { Write-Host "la ventana se cerró sola, código $($p.ExitCode)"; exit 1 }
+          $p.Refresh(); Write-Host "ventana: '$($p.MainWindowTitle)'"
+          if (-not $p.MainWindowTitle) { Write-Host "no hay ventana principal"; Stop-Process $p; exit 1 }
+          Stop-Process $p
+      - uses: actions/upload-artifact@v4
+        with: { name: ActionFigureMaker-portable-prueba, path: dist/ActionFigureMaker, if-no-files-found: error }
+      - name: Informativo, el mismo paquete con OpenGL por software (Mesa)
+        continue-on-error: true
+        run: |
+          pacman -S --noconfirm --needed mingw-w64-ucrt-x86_64-mesa
+          cp -r dist/ActionFigureMaker "$RUNNER_TEMP/con-mesa"
+          cd "$(cygpath -u "$RUNNER_TEMP")/con-mesa"
+          cp /ucrt64/bin/opengl32.dll /ucrt64/bin/libgallium_wgl.dll . 2>/dev/null || cp /ucrt64/bin/opengl32.dll .
+          cp /ucrt64/bin/opengl32.dll _internal/ || true
+          GALLIUM_DRIVER=llvmpipe PATH="$PATH:/ucrt64/bin" ./afm.exe diagnostico

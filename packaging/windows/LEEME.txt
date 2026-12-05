@@ -1,0 +1,10 @@
+Action Figure Maker para Windows - VERSION DE PRUEBA (no publicada)
+
+1. Descomprimir TODO el zip en una carpeta (no abrir desde adentro del zip).
+2. Abrir ActionFigureMaker.exe.
+   Windows puede avisar "Windows protegió su PC": Más información -> Ejecutar de todas formas.
+3. Hacer doble clic en diagnostico.cmd: deja el informe diagnostico.txt en esta carpeta.
+4. Si la app no abre o falla, mandar también %LOCALAPPDATA%\ActionFigureMaker\afm.log
+
+No hay que instalar nada. Para quitarla, borrar la carpeta.
+Los datos quedan en %LOCALAPPDATA%\ActionFigureMaker
