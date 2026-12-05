@@ -2,7 +2,7 @@
 
 - **Fecha:** 2026-12-03
 - **Base revisada:** `main`, commit `d99b637`
-- **Estado:** **Fase 0 superada** y **Fase 1 en curso** (2026-12-03, GitHub Actions, rama `windows_msys2`): línea base de la suite completa hecha. La interfaz y el empaquetado todavía no se probaron en Windows.
+- **Estado:** **Fase 0 superada**; en la **Fase 1** están corregidas las fallas propias de Windows y hecha la prueba cruzada de catálogos (2026-12-05, GitHub Actions, rama `windows_msys2`). La suite completa no está en verde por fallas que también ocurren en Linux. La interfaz y el empaquetado todavía no se probaron en una máquina con Windows.
 
 ## 0. Resumen
 
@@ -15,8 +15,8 @@ Es viable en cuanto a dependencias: casi todas tienen paquete en MSYS2. Hay que 
 Quedan abiertos:
 
 1. El visor OpenGL de GTK4 en Windows, que necesita una máquina real.
-2. Diferencias chicas de geometría entre Windows y Linux (holguras de piernas, hasta 0,012 mm): aparecen en cualquier Windows, no las causa MSYS2 (§5, Fase 1).
-3. Corregir las fallas propias de Windows que mostró la suite completa.
+2. Diferencias chicas de geometría entre Windows y Linux (holguras de piernas, hasta 0,012 mm): aparecen en cualquier Windows, no las causa MSYS2. **Aceptadas** el 2026-12-03; los catálogos se intercambian bien (§5, Fase 1).
+3. La suite completa tiene fallas que no son de Windows (§5, Fase 1).
 
 El plan B (§8) queda de reserva.
 
@@ -89,23 +89,26 @@ Comparación en Linux (2026-12-03) con 15 pruebas sensibles a la versión: las 1
 
 ## 3. Hallazgos en el código
 
-Revisión estática, completada con la suite completa en Windows. H5 ya se corrigió; H12 y H13 se observaron en el CI. Ninguno de los demás se corrigió todavía.
+Revisión estática, completada con la suite completa en Windows. ✅ = corregido en la rama `windows_msys2`; la columna «Cambio» dice lo que se propuso.
 
 | # | Dónde | Problema | Cambio propuesto | Prioridad |
 |---|---|---|---|---|
 | H1 | `gui/render.py:515` | `create_standalone_context(backend="egl")` fijo: las vistas previas fuera de pantalla probablemente fallen | Pasar `backend="egl"` solo fuera de `win32`. Probar que el contexto fuera de pantalla no rompa el del visor principal | Alta |
 | H2 | `gui/window.py:259` y `:1042` | El visor pide GL 3.3 (`#version 330`) y usa `moderngl.create_context()`. Si GTK entrega EGL/GLES, es esperable que falle | Forzar OpenGL de escritorio por WGL: `GDK_DISABLE=egl,gles-api` al arrancar y `set_allowed_apis(Gdk.GLAPI.GL)` | Alta |
-| H3 | 31 llamadas en 11 archivos (12 en `catalog.py`) | Texto sin `encoding=`: en Windows se usa la página de códigos local. Los catálogos con acentos dejarían de ser intercambiables con Linux | Agregar `encoding="utf-8"` y una prueba que corra con `-X warn_default_encoding` | Alta |
-| H4 | Escrituras de JSON en modo texto | Windows escribe `CRLF`; los archivos difieren byte a byte entre sistemas | `newline="\n"` en fichas, líneas, proyectos y manifiestos | Media |
+| H3 ✅ | 31 llamadas en 11 archivos (12 en `catalog.py`) | Texto sin `encoding=`: en Windows se usa la página de códigos local. Los catálogos con acentos dejarían de ser intercambiables con Linux | Agregar `encoding="utf-8"` y una prueba que corra con `-X warn_default_encoding` | Alta |
+| H4 ✅ | Escrituras de JSON en modo texto | Windows escribe `CRLF`; los archivos difieren byte a byte entre sistemas | `newline="\n"` en fichas, líneas, proyectos y manifiestos | Media |
 | H5 ✅ | No había `.gitattributes` (agregado) | El checkout en Windows puede convertir finales de línea y alterar archivos con huella (SHA-256) o referencias doradas | Agregar `* text=auto eol=lf` y `*.stl binary` | Alta (antes de la Fase 0) |
-| H6 | `papelera.py` | Implementa la papelera de freedesktop. En Windows movería todo a una carpeta que el Explorador no muestra como papelera | Rama `win32` con la Papelera de reciclaje (`SHFileOperationW` por `ctypes`, con `FOF_ALLOWUNDO`). Si falla, no borrar | Alta |
-| H7 | `catalog.py`, `profile.py`, `remoto.py`, `gui/settings.py`, `gui/thumbnails.py`, `joint_types/plugins.py` | Rutas estilo Linux (`~/.config`, `~/.local/share`, `~/.cache`) | Todas respetan `XDG_*`: definirlas al arrancar apuntando a `%LOCALAPPDATA%\ActionFigureMaker\` | Media |
-| H8 | `gui/controller.py:4630` | La guarda contra borrar la raíz compara con `os.sep`, que no cubre `C:\` | Rechazar si `os.path.dirname(real) == real` | Media |
+| H6 ✅ | `papelera.py` | Implementa la papelera de freedesktop. En Windows movería todo a una carpeta que el Explorador no muestra como papelera | Rama `win32` con la Papelera de reciclaje (`SHFileOperationW` por `ctypes`, con `FOF_ALLOWUNDO`). Si falla, no borrar | Alta |
+| H7 ✅ | `catalog.py`, `profile.py`, `remoto.py`, `gui/settings.py`, `gui/thumbnails.py`, `joint_types/plugins.py` | Rutas estilo Linux (`~/.config`, `~/.local/share`, `~/.cache`) | Todas respetan `XDG_*`: definirlas al arrancar apuntando a `%LOCALAPPDATA%\ActionFigureMaker\`. Hecho en `packaging/windows/arranque.py`; falta engancharlo en el `.spec` (Fase 3) | Media |
+| H8 ✅ | `gui/controller.py:4630` | La guarda contra borrar la raíz compara con `os.sep`, que no cubre `C:\` | Rechazar si `os.path.dirname(real) == real` | Media |
 | H9 | `alta.py`, `gui/publish.py` | Publicar depende de `git` y `gh`; la salida se decodifica con la codificación local | `encoding="utf-8"` y `CREATE_NO_WINDOW`. Sin esas herramientas, mostrar el camino manual | Baja |
 | H10 | `remoto.py` (HTTPS con `urllib`) | El paquete congelado puede no encontrar certificados | Incluir `ca-certificates`, definir `SSL_CERT_FILE` y probar descargas en un equipo limpio | Media |
 | H11 | `joint_types/plugins.py` | Los plugins por *entry point* no se pueden instalar sin `pip` | Soportar solo la carpeta de plugins; incluir completos `afm.joint_types` y la biblioteca estándar que puedan usar. Documentarlo | Baja |
 | H12 | Python de MSYS2 | Usa `/` como separador si existe la variable `MSYSTEM`, y `\` si no (parche `0030-mingw-prefer-unix-sep...`). El CI no se comporta igual que la app instalada | Correr las pruebas también desde `pwsh` sin `MSYSTEM`. Dentro de la consola MSYS2, `env -u MSYSTEM` **no** cambia el separador | Alta |
-| H13 | `tests/test_color_cli.py`, `tests/test_weapon_travels.py`, `tests/test_mount_report.py` | Crean una carpeta llamada `con`, nombre reservado en Windows: fallan 5 pruebas (incluye 3 errores) | Renombrar la carpeta en las pruebas. Revisar que la app no cree carpetas con nombres reservados a partir de texto del usuario | Media |
+| H13 ✅ | `tests/test_color_cli.py`, `tests/test_weapon_travels.py`, `tests/test_mount_report.py`, `tests/test_instalar_heredado.py` | Usaban `con` como nombre, reservado en Windows | Renombrado en las pruebas. Queda sin revisar si la app puede crear nombres reservados a partir de texto del usuario | Media |
+| H14 ✅ | `cli.py` | Con la salida redirigida a un archivo o a otro programa, Windows usa la página de códigos local y un «→» hacía fallar el comando (reproducido en Linux forzando `cp1252`) | En Windows, pasar la salida a UTF-8 salvo que esté definido `PYTHONIOENCODING` | Media |
+| H15 ✅ | `ziplector.py`, `webapi.py`, `papelera.py` | `zipfile` convierte `\` en `/` al leer en Windows; algunas rutas internas se guardaban con el separador del sistema | Revisar el nombre original en el lector; guardar siempre con `/` | Media |
+| H16 ✅ | `limbs.py` | Pasador automático en una cara alargada y simétrica: ante el empate, Windows elegía el extremo opuesto al de Linux | Desempate estable: queda en el centroide. **Cambia ese caso también en Linux** | Media |
 
 **A favor:** no encontré imports exclusivos de POSIX (`fcntl`, `pwd`, `termios`) ni uso de `multiprocessing`; la app ya arranca con `Gio.ApplicationFlags.NON_UNIQUE`; los identificadores de piezas son en minúsculas, así que no chocan por el sistema de archivos insensible a mayúsculas.
 
@@ -118,7 +121,7 @@ Revisión estática, completada con la suite completa en Windows. H5 ya se corri
 packaging/windows/
   afm_gui.py              # entrada de la interfaz
   afm_cli.py              # entrada de la línea de comandos
-  arranque.py             # runtime hook de PyInstaller
+  arranque.py             # runtime hook de PyInstaller (ya está)
   afm.spec
   instalador.iss          # Inno Setup
   afm.ico
@@ -128,31 +131,16 @@ packaging/windows/compilar_pymeshfix.sh        # ya está
 packaging/windows/pruebas_paridad.txt          # ya está
 .github/workflows/windows-factibilidad.yml     # ya está
 .github/workflows/windows-suite.yml            # ya está
+.github/workflows/windows-cruzada.yml          # ya está
+.github/cruzada/cruzada.py                     # ya está
 .github/workflows/windows-release.yml
 ```
 
-### 4.2 Arranque (`arranque.py`, borrador)
+### 4.2 Arranque (`arranque.py`)
 
-```python
-import os
-import sys
+Escrito en [`packaging/windows/arranque.py`](../packaging/windows/arranque.py): en Windows apunta `XDG_DATA_HOME`, `XDG_CONFIG_HOME` y `XDG_CACHE_HOME` a `%LOCALAPPDATA%\ActionFigureMaker\`, define `GDK_DISABLE=egl,gles-api` (H2, a validar), usa los certificados del paquete si están y, sin consola, manda `stdout` y `stderr` a `afm.log`.
 
-if sys.platform == "win32":
-    base = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "ActionFigureMaker")
-    for var, sub in (("XDG_DATA_HOME", "datos"), ("XDG_CONFIG_HOME", "config"), ("XDG_CACHE_HOME", "cache")):
-        os.environ.setdefault(var, os.path.join(base, sub))
-    os.environ.setdefault("GDK_DISABLE", "egl,gles-api")          # H2: a validar en la Fase 2
-    ca = os.path.join(getattr(sys, "_MEIPASS", ""), "certs", "ca-bundle.crt")
-    if os.path.isfile(ca):
-        os.environ.setdefault("SSL_CERT_FILE", ca)
-    if sys.stdout is None or sys.stderr is None:                  # ejecutable sin consola
-        os.makedirs(base, exist_ok=True)
-        log = open(os.path.join(base, "afm.log"), "w", encoding="utf-8", buffering=1)
-        sys.stdout = sys.stdout or log
-        sys.stderr = sys.stderr or log
-```
-
-El modo UTF-8 no se puede activar desde acá porque ya es tarde. Por eso H3 se corrige en el código, y además conviene activarlo en las opciones del intérprete dentro del `.spec`.
+El modo UTF-8 no se puede activar desde ahí porque ya es tarde. Por eso H3 se corrige en el código, y además conviene activarlo en las opciones del intérprete dentro del `.spec`.
 
 ### 4.3 PyInstaller (`afm.spec`)
 
@@ -199,14 +187,14 @@ Las 6 salteadas son las figuras reales y la prueba lenta; las figuras reales se 
 
 ### Fase 1: motor en Windows (M)
 
-- [ ] H3 y H4: codificación y finales de línea.
-- [ ] H6, H7, H8: papelera, rutas, guarda de borrado.
+- [x] H3 y H4: codificación y finales de línea (`tests/test_texto_utf8.py` lo exige en todo el código).
+- [x] H6, H7, H8: papelera de reciclaje (solo en discos fijos), rutas, guarda de borrado.
 - [x] Correr la suite completa en el CI, en Windows y en una referencia Linux (`windows-suite.yml`), y separar las fallas propias de Windows.
 - [x] Fijar `manifold3d` 3.5.5 y compilarlo en Windows.
 - [x] Averiguar si las diferencias de geometría que quedan vienen de MSYS2: no.
-- [ ] H13 y el resto de las fallas propias de Windows.
-- [ ] Decidir cómo tratar las 4 diferencias de geometría (§10).
-- [ ] Prueba cruzada: catálogo creado en Linux, verificado en Windows, y al revés.
+- [x] H13 a H16 y el resto de las fallas propias de Windows (quedan 2 pruebas de tiempo, abajo).
+- [x] Decidir cómo tratar las 4 diferencias de geometría: aceptadas.
+- [x] Prueba cruzada: catálogo creado en Linux, verificado en Windows, y al revés.
 
 **Salida:** suite del motor en verde; los salteos tienen motivo escrito. Linux sigue pasando.
 
@@ -238,7 +226,44 @@ Además hay 1 `xfail` en cada corrida. Con 3.5.5, contando fallas y errores:
 - La tolerancia dorada de holgura es 0,005 mm; la diferencia máxima es 0,012 mm. Los volúmenes de las piezas quedan dentro de ±0,01 % y la validación no cambia. La dorada del muñeco pasa.
 - [Corrida de diagnóstico 47234628640](https://github.com/fschpp/action_figure_maker_stl/actions/runs/47234628640): **la misma salida** en tres armados de Windows: MSYS2 con el Clipper2 de `pacman`, MSYS2 con el Clipper2 que fija `manifold3d`, y CPython 3.12 de python.org con las ruedas de PyPI.
 - Conclusión: es una diferencia entre Windows y Linux, no de MSYS2 ni de la compilación propia. **La causa no está identificada.**
-- En `windows-factibilidad.yml` las 4 quedan aparte, a la vista y sin frenar; las otras 8 de paridad son obligatorias.
+- **Decisión (2026-12-03): se aceptan.** En Windows la dorada admite 0,015 mm de holgura; `test_color_cli` compara el torso y el ensamblado por volumen y área (1e-4 relativo) y no por bytes.
+- Los bytes del torso en Windows **no son estables entre corridas** (8 exportaciones dentro de un mismo proceso salieron iguales; entre máquinas del CI, no). La forma coincide con la de Linux.
+- `test_guide` tiene una rama para Windows. Con el corte a −1 mm la cara del brazo tiene un triángulo con un vértice a 0,024 mm del plano (la tolerancia de cara es 0,001 mm): en Linux se mide media cara (margen −2,02 mm) y en Windows la cara entera (+0,15 mm). **Es una medida que depende de la triangulación, también en Linux**; no se cambió.
+
+#### Prueba cruzada de catálogos
+
+[`windows-cruzada.yml`](../.github/workflows/windows-cruzada.yml) ([corrida 47530652114](https://github.com/fschpp/action_figure_maker_stl/actions/runs/47530652114), commit `135766b`): Linux crea un catálogo, Windows lo usa y crea otro, Linux usa el de Windows. Carpetas, personaje y autor llevan espacios, tildes y eñes; en Windows se corre sin `MSYSTEM` ni `PYTHONUTF8`.
+
+| Comprobación | Resultado en los dos sentidos |
+|---|---|
+| Instalar el paquete y `catalogo verificar` | bien, «limpio»; lo instalado es byte a byte lo del paquete |
+| Armar la figura de la receta | valida |
+| Holguras mínimas | iguales (4 decimales) |
+| Volumen y área de las piezas armadas | iguales, salvo el torso: 1,8e-6 y 6,2e-6 relativos |
+| STL de las 4 piezas: catálogo creado en Linux contra creado en Windows | idénticos byte a byte |
+| Fichas `.pieza.json` | cambia solo el orden de los vértices de los polígonos de las caras (mismos valores) |
+
+**Alcance:** se probó solo con la figura sintética (`afm demo`), no con las figuras reales, que son las que muestran las diferencias de holgura.
+
+#### Suite completa después de las correcciones
+
+[Corrida 47472806982](https://github.com/fschpp/action_figure_maker_stl/actions/runs/47472806982), commit `68ba6b9` (con `main` en `f0da0c5`):
+
+| | Fallan | Pasan | Salteadas |
+|---|---|---|---|
+| Windows | 35 | 3768 | 103 |
+| Linux | 34 y 4 errores | 3853 | 30 |
+
+Además, 1 `xfail` en cada una.
+
+| Grupo | Cantidad | Detalle |
+|---|---|---|
+| En los dos sistemas | 32 | No son de Windows |
+| Solo Linux | 6 | `test_gui_joint_tilt_live` (4) y `test_gui_plane_list_scroll` (2) |
+| Solo Windows: error de la prueba | 1 | La de color con FBX; corregida en `c8426c7` |
+| Solo Windows: límites de tiempo | 2 | `test_two_angle_sweep_fallback` (6,84 s contra 6) y `test_recolor_under_one_second…[relleno_extend]` (1,15 s contra 1). La primera ya había fallado en Linux. No se aflojaron los límites |
+
+De las 38 fallas de Linux se repitieron las pruebas en el entorno de esta sesión sobre `main` (`f0da0c5`) y sobre la rama: **el resultado es idéntico** (30 fallan en las dos y 8 pasan en las dos: las 6 «solo Linux», `test_gui_language` y `test_import_zip`, que solo se ven en el CI). No apareció ninguna falla introducida por la rama.
 
 ### Fase 2: interfaz y OpenGL (M a L)
 
@@ -291,7 +316,7 @@ El runner de GitHub no sirve como prueba del visor: hace falta una máquina con 
 | MSYS2 pasa a Python 3.15 y `pymeshfix` no lo admite | Sin reparador de mallas rotas | Aviso en la v1; plan B |
 | El visor 3D falla en ciertos equipos | La app no sirve ahí | H2; modo Mesa; mensaje claro |
 | MSYS2 actualiza paquetes y rompe el build | Releases frenados | Registrar versiones, guardar los paquetes usados, probar el build periódicamente |
-| Resultados distintos entre Windows y Linux (observado: §5, Fase 1) | Una misma receta da piezas apenas distintas; si algo compara huellas de piezas generadas, no coincidirán | Prueba cruzada; revisar qué compara huellas; tolerancia o referencia propia para Windows |
+| Resultados distintos entre Windows y Linux (observado: §5, Fase 1) | Una misma receta da piezas apenas distintas; si algo compara huellas de piezas generadas, no coincidirán | Aceptado, con tolerancia propia en las pruebas y prueba cruzada de catálogos en el CI |
 | Una versión nueva de `manifold3d` cambia la geometría | Piezas distintas o figuras que no validan | Versión fija y pruebas de paridad antes de subirla |
 | SmartScreen o antivirus marcan el ejecutable | El usuario desconfía o no puede instalar | Documentar, publicar SHA-256, evaluar firma |
 | Faltan DLL o datos de GTK en el paquete | No arranca en equipos limpios | Fase 3 sin MSYS2 en el `PATH`; prueba en máquina limpia |
@@ -322,7 +347,7 @@ Esto no es asesoramiento legal.
 
 | Decisión | Valor por defecto propuesto |
 |---|---|
-| ¿Se aceptan en Windows las 4 diferencias de geometría (hasta 0,012 mm)? | Sí para la v1, con referencia o tolerancia propia de Windows, después de la prueba cruzada |
+| ~~¿Se aceptan en Windows las 4 diferencias de geometría (hasta 0,012 mm)?~~ | **Decidido (2026-12-03): sí** |
 | Belgrano no valida con `manifold3d` 3.5.x (también en Linux): ¿se ajusta la figura, la prueba o la versión? | Revisarlo en `main`, fuera de este plan |
 | ¿Windows 11 también es objetivo? | Sí, probar ambos; el mínimo es Windows 10 22H2 x64 |
 | ¿Inno Setup o NSIS? | Inno Setup |
