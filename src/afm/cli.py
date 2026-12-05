@@ -615,7 +615,18 @@ def _plugins_cmd(args) -> int:
     return 0
 
 
+def _salida_en_utf8(flujos, plataforma: str = sys.platform, env=os.environ) -> None:
+    """En Windows, con la salida redirigida a un archivo o a otro programa, Python usa la página de códigos local y un «→»
+    o un «−» hacen fallar el comando. Se pasa a UTF-8, salvo que el usuario haya elegido con `PYTHONIOENCODING`."""
+    if plataforma != "win32" or env.get("PYTHONIOENCODING"):
+        return
+    for s in flujos:
+        if (getattr(s, "encoding", None) or "").lower() not in ("utf-8", "utf8") and hasattr(s, "reconfigure"):
+            s.reconfigure(encoding="utf-8")
+
+
 def main(argv=None) -> int:
+    _salida_en_utf8((sys.stdout, sys.stderr))
     ap = argparse.ArgumentParser(prog="afm", description=__doc__)
     ap.add_argument("--version", action="version", version=f"afm {__version__}")
     ap.add_argument("--sin-plugins", action="store_true", help="no cargar los tipos de articulación de terceros aprobados")

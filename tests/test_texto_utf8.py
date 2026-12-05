@@ -1,6 +1,9 @@
 """La app lee y escribe texto en UTF-8 y con finales de línea LF en cualquier sistema (plan de Windows, H3 y H4)."""
 import ast
+import io
 import pathlib
+
+from afm.cli import _salida_en_utf8
 
 SRC = pathlib.Path(__file__).resolve().parent.parent / "src" / "afm"
 
@@ -32,3 +35,23 @@ def test_toda_lectura_y_escritura_de_texto_fija_codificacion_y_finales_de_linea(
             if isinstance(nodo, ast.Call) and _faltantes(nodo):
                 malas.append(f"{ruta.relative_to(SRC).as_posix()}:{nodo.lineno} sin {', '.join(_faltantes(nodo))}")
     assert malas == []
+
+
+def _consola_cp1252():
+    crudo = io.BytesIO()
+    return crudo, io.TextIOWrapper(crudo, encoding="cp1252")
+
+
+def test_en_windows_la_salida_redirigida_acepta_simbolos():
+    crudo, s = _consola_cp1252()
+    _salida_en_utf8((s, None), "win32", {})
+    s.write("paquete → José −1")
+    s.flush()
+    assert crudo.getvalue() == "paquete → José −1".encode("utf-8")
+
+
+def test_la_salida_no_se_toca_fuera_de_windows_ni_si_el_usuario_eligio():
+    for plataforma, env in (("linux", {}), ("win32", {"PYTHONIOENCODING": "cp1252"})):
+        _, s = _consola_cp1252()
+        _salida_en_utf8((s,), plataforma, env)
+        assert s.encoding == "cp1252"
