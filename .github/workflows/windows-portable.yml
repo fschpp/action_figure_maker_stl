@@ -90,7 +90,7 @@ jobs:
           cp packaging/windows/LEEME.txt packaging/windows/diagnostico.cmd $d/
           sed -i 's/$/\r/' $d/LEEME.txt $d/diagnostico.cmd
           pacman -Q | grep '^mingw-w64-ucrt' > $d/paquetes-msys2.txt
-          git rev-parse HEAD > $d/commit.txt
+          echo "${{ github.sha }}" > $d/commit.txt
           du -sh $d
       - name: Probar el paquete SIN MSYS2 en el PATH, en una carpeta con espacios y acentos
         shell: pwsh
