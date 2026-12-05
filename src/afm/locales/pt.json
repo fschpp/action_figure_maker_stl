@@ -3176,5 +3176,17 @@
    "ausente": "aprovado, não está mais instalado",
    "error": "erro"
   }
+ },
+ "simulacion": {
+  "calculando": "Calculando a simulação da articulação",
+  "detalle": "Calculando a simulação: %{detalle} (Esc cancela)",
+  "cancelando": "Cancelando o cálculo da simulação: termina o passo em curso…",
+  "cancelada": "Cálculo da simulação cancelado (Esc). A figura continua à vista; altere um parâmetro para calcular de novo.",
+  "preparando_el_cuerpo": "preparando a metade do corpo",
+  "cortando_el_miembro": "cortando o membro da figura",
+  "recortando_alrededor_del_pasador": "recortando em volta do pino",
+  "armando_el_pasador_y_el_hueco": "montando o pino e o encaixe",
+  "tallando_el_hueco_en_el_torso": "esculpindo o encaixe no torso",
+  "midiendo_el_resultado": "medindo o resultado"
  }
 }

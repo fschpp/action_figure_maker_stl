@@ -14,6 +14,7 @@ import json
 import os
 import re
 import shutil
+import time
 from dataclasses import dataclass
 from enum import Enum
 
@@ -36,11 +37,11 @@ from ..trims import Trim
 from .camera import OrbitCamera
 from .picking import Picker, PickResult
 from .polygon_editor import EDGE_PX, VERTEX_PX, PolygonDraft, ray_plane_uv
-from ..progress import TaskCancelled
+from ..progress import CancelToken, TaskCancelled
 from .history import History
 from ..fbxio import FbxError
 from .bambu_choice import BambuChoice
-from .session import ColorSourceError, Session, color_rows, json_sig
+from .session import ColorSourceError, Session, color_rows, json_sig, new_session
 from ..messages import fill_hip_message   # noqa: F401  (se mantiene importable desde aquí; vive fuera de gui/ para que la CLI y el motor no dependan de la GUI)
 
 SYMMETRY_ID = "simetria"
@@ -246,7 +247,7 @@ JOINT_PREVIEW_FLEX_MIN, JOINT_PREVIEW_FLEX_MAX = -45.0, 150.0
 
 class Controller:
     def __init__(self, session: Session | None = None):
-        self.session = session or Session()
+        self.session = session or new_session()
         self.camera = OrbitCamera()
         self.picker: Picker | None = None
         self.mode = Mode.VIEW
@@ -353,7 +354,8 @@ class Controller:
         self.show_joint_preview = False              # vista previa de la articulación (rodilla / codo) en lugar de la figura
         self.call_in_main = None                     # callable(f, *args): la ventana lo pone para que los cálculos corran en un hilo
         self._jp: dict = {"name": None, "key": None, "pv": None, "flex": 0.0, "busy": False, "error": "",
-                          "cache": {}, "drawn": None}      # estado de la vista previa de la articulación
+                          "cache": {}, "drawn": None,      # estado de la vista previa de la articulación
+                          "token": None, "t0": 0.0, "detail": "", "cancelled": False, "cancelled_key": None}
         self.scene_dirty = True
         self.on_change = None                        # callable() para refrescar la barra lateral
         if self.session.loaded:
@@ -512,7 +514,7 @@ class Controller:
         self._changed(tr("controller.abriendo_v", v=path.split('/')[-1]), scene=False)
 
         def job(progress=None) -> Session:
-            session = Session()
+            session = new_session()
             session.load(path, crown_z, progress=progress)
             return session
         return job
@@ -968,7 +970,7 @@ class Controller:
             return False
         jp = self._jp
         if jp["name"] != name:
-            jp.update(name=name, key=None, pv=None, error="", cache={}, drawn=None)
+            jp.update(name=name, key=None, pv=None, error="", cache={}, drawn=None, cancelled=False, cancelled_key=None)
             if self.is_hip_preview(name):
                 jp["flex"] = 0.0                      # la cadera arranca de pie; el giro lo elige quien mira
         jp["framed"] = None                          # al encender, la cámara se vuelve a encuadrar sobre la articulación
@@ -1089,6 +1091,8 @@ class Controller:
         jp = self._jp
         if not self.show_joint_preview:
             return ""
+        if jp.get("cancelled"):
+            return tr("simulacion.cancelada")
         if jp["error"]:
             return tr("controller.no_se_puede_previsualizar_error", error=jp['error'])
         if jp["pv"] is None:
@@ -1104,24 +1108,36 @@ class Controller:
         return text + (('\n  ' + tr("common.actualizando")) if jp["busy"] else "")
 
     def _request_joint_preview(self, name: str) -> None:
-        """Lanza el cálculo si cambió algo desde el último (en un hilo si la ventana puso `call_in_main`)."""
+        """Lanza el cálculo si cambió algo desde el último (en un hilo si la ventana puso `call_in_main`).
+
+        El cálculo informa cada etapa (`_joint_preview_progress`) y se puede cancelar (`cancel_joint_preview`, Esc): corta en la próxima
+        etapa. Un cálculo cancelado no se reintenta solo con los mismos datos; con cualquier cambio de parámetro se vuelve a calcular."""
         jp = self._jp
         try:
             key = self.session.joint_preview_key(name)
         except KeyError:
             return
-        if jp["busy"] or key == jp["key"]:
+        if jp["busy"] or key == jp["key"] or key == jp.get("cancelled_key"):
             return
         try:
             run = self.session.joint_preview_job(name)
         except (ValueError, KeyError) as e:
             self._joint_preview_done(key, None, e)
             return
-        jp["busy"] = True
+        token = CancelToken()
+        jp.update(busy=True, token=token, t0=time.monotonic(), detail="", cancelled=False)
+
+        def on_progress(text: str) -> None:
+            if self.call_in_main is None:
+                self._joint_preview_progress(key, text)
+            else:
+                self.call_in_main(self._joint_preview_progress, key, text)
+
+        progress = token.wrap(on_progress)
 
         def work():
             try:
-                return run(jp["cache"]), None
+                return run(jp["cache"], progress), None
             except Exception as e:                   # cualquier falla del motor se muestra en el estado, no tira la ventana
                 return None, e
 
@@ -1136,8 +1152,47 @@ class Controller:
         import threading
         threading.Thread(target=threaded, daemon=True, name="afm-joint-preview").start()
 
+    @property
+    def joint_busy(self) -> bool:
+        """¿Se está calculando la simulación que se ve ahora? (la ventana pone el puntero en espera y muestra el avance)"""
+        return bool(self._jp["busy"]) and self.show_joint_preview
+
+    def joint_elapsed(self) -> float:
+        """Segundos desde que arrancó el cálculo en curso."""
+        return max(time.monotonic() - float(self._jp["t0"]), 0.0) if self._jp["busy"] else 0.0
+
+    def joint_cancelling(self) -> bool:
+        tok = self._jp.get("token")
+        return bool(self._jp["busy"] and tok is not None and tok.cancelled)
+
+    def cancel_joint_preview(self) -> bool:
+        """Esc / «Cancelar»: pide cortar el cálculo de la simulación (termina el paso en curso). False si no hay nada que cancelar."""
+        jp = self._jp
+        tok = jp.get("token")
+        if not jp["busy"] or tok is None or tok.cancelled:
+            return False
+        tok.cancel()
+        self._changed(tr("simulacion.cancelando"), scene=False)
+        return True
+
+    def _joint_preview_progress(self, key: str, text: str) -> None:
+        """Etapa que empieza (ya en el hilo de la interfaz): el detalle va a la barra de estado."""
+        jp = self._jp
+        if not jp["busy"] or jp.get("token") is None or jp["token"].cancelled:
+            return
+        jp["detail"] = text
+        self._changed(tr("simulacion.detalle", detalle=text), scene=False)
+
     def _joint_preview_done(self, key: str, pv, err) -> None:
         jp = self._jp
+        tok, jp["token"] = jp.get("token"), None
+        if isinstance(err, TaskCancelled) or (tok is not None and tok.cancelled):
+            # cancelado por la persona: el resultado (si llegó a haber uno) se descarta y se avisa
+            jp.update(busy=False, key=None, pv=None, error="", cancelled=True, cancelled_key=key, detail="", drawn=None)
+            self.scene_dirty = True
+            self._changed(tr("simulacion.cancelada"))
+            return
+        jp["cancelled"], jp["cancelled_key"], jp["detail"] = False, None, ""
         jp["busy"], jp["key"] = False, key
         jp["pv"] = None if err is not None else pv
         jp["error"] = "" if err is None else (str(err) if isinstance(err, (ValueError, KeyError)) else f"{type(err).__name__}: {err}")

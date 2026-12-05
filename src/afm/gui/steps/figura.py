@@ -7,6 +7,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk  # noqa: E402
 
+from ..session import FACTORY_FRONT
 from ..widgets import collapsible as _collapsible
 from ..widgets import help_note as _help
 
@@ -18,6 +19,7 @@ def build(win) -> None:
     row = Gtk.Box(spacing=6)
     row.append(Gtk.Label(label=tr("figura.frente_hacia"), xalign=0, hexpand=True))
     win.dd_front = Gtk.DropDown.new_from_strings(["+Y", "-Y"])
+    win.dd_front.set_selected(1 if FACTORY_FRONT == "-Y" else 0)      # coincide con la sesión vacía (antes de conectar la señal)
     win.dd_front.connect("notify::selected", win._on_front)
     row.append(win.dd_front)
     sec.append(row)

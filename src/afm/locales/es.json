@@ -3176,5 +3176,17 @@
    "ausente": "aprobado, ya no está",
    "error": "error"
   }
+ },
+ "simulacion": {
+  "calculando": "Calculando la simulación de la articulación",
+  "detalle": "Calculando la simulación: %{detalle} (Esc cancela)",
+  "cancelando": "Cancelando el cálculo de la simulación: termina el paso en curso…",
+  "cancelada": "Cálculo de la simulación cancelado (Esc). La figura queda a la vista; cambiá un parámetro para volver a calcular.",
+  "preparando_el_cuerpo": "preparando la mitad del cuerpo",
+  "cortando_el_miembro": "cortando el miembro de la figura",
+  "recortando_alrededor_del_pasador": "recortando alrededor del pasador",
+  "armando_el_pasador_y_el_hueco": "armando el pasador y el hueco",
+  "tallando_el_hueco_en_el_torso": "tallando el hueco en el torso",
+  "midiendo_el_resultado": "midiendo el resultado"
  }
 }

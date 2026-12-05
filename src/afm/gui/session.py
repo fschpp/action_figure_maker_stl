@@ -119,6 +119,17 @@ def json_sig(obj) -> str:
     return json.dumps(obj, sort_keys=True, default=lambda o: np.asarray(o).tolist())
 
 
+FACTORY_FRONT = "-Y"            # hacia dónde mira la figura por defecto al abrir el programa / un STL nuevo («Frente hacia»)
+DEFAULT_FRONT = FACTORY_FRONT   # lo que usa `new_session` (los tests lo fijan en +Y: sus figuras de prueba miran hacia +Y)
+
+
+def new_session() -> "Session":
+    """Sesión vacía de la GUI: igual que `Session()` pero con «Frente hacia» en `DEFAULT_FRONT`. (`Session()` y `Project()` siguen en +Y:\n    los proyectos guardados sin el campo, la CLI y los tests no cambian.)"""
+    s = Session()
+    s.project.front = DEFAULT_FRONT
+    return s
+
+
 class Session:
     def __init__(self, project: Project | None = None):
         self.project = project or Project(params=app_defaults())      # los de fábrica o los que el usuario puso por defecto
@@ -1542,18 +1553,20 @@ class Session:
         p = copy.deepcopy(self.project.params)
         trims = copy.deepcopy(list(self.project.trims))
 
-        def run(cache: dict | None = None):
+        def run(cache: dict | None = None, progress=None):
             cache = {} if cache is None else cache
             lk = (id(work), json_sig(spec.to_dict()), json_sig([t.to_dict() for t in trims if t.target == spec.name]),
                   json_sig(p.to_dict()), part_sig)
             if cache.get("key") != lk:
                 cache["key"] = None
+                if progress is not None:
+                    progress(tr("simulacion.preparando_el_cuerpo"))
                 body = S.to_manifold(work)
-                cache["val"] = (prepare_limb(body, spec, p, trims) if choice is None
-                                else prepare_limb_from_part(body, spec, choice, p, trims))
+                cache["val"] = (prepare_limb(body, spec, p, trims, progress=progress) if choice is None
+                                else prepare_limb_from_part(body, spec, choice, p, trims, progress=progress))
                 cache["key"] = lk
             limb, face = cache["val"]
-            return preview_joint(limb, face, joint, p)
+            return preview_joint(limb, face, joint, p, progress=progress)
 
         return run
 
@@ -1581,19 +1594,21 @@ class Session:
         p = copy.deepcopy(self.project.params)
         trims = copy.deepcopy(list(self.project.trims))
 
-        def run(cache: dict | None = None):
+        def run(cache: dict | None = None, progress=None):
             cache = {} if cache is None else cache
             lk = ("hip", id(work), json_sig(spec.to_dict()), json_sig([t.to_dict() for t in trims if t.target == spec.name]),
                   json_sig(p.to_dict()), part_sig)
             if cache.get("key") != lk:
                 cache["key"] = None
                 body = S.to_manifold(work)
+                if progress is not None:
+                    progress(tr("simulacion.preparando_el_cuerpo"))
                 half = body.trim_by_plane((1.0, 0.0, 0.0), 0.0)
-                cache["val"] = (prepare_limb(body, spec, p, trims, half) if choice is None
-                                else prepare_limb_from_part(body, spec, choice, p, trims, half)), half
+                cache["val"] = (prepare_limb(body, spec, p, trims, half, progress=progress) if choice is None
+                                else prepare_limb_from_part(body, spec, choice, p, trims, half, progress=progress)), half
                 cache["key"] = lk
             (limb, face), half = cache["val"]
-            return preview_hip(half, limb, face, spec, p)
+            return preview_hip(half, limb, face, spec, p, progress=progress)
 
         return run
 
@@ -1609,8 +1624,8 @@ class Session:
         pp = self._catalog_joint_state()["placed"][j.limb]
         joint, p = copy.deepcopy(j), copy.deepcopy(self.project.params)
 
-        def run(cache: dict | None = None):
-            return preview_joint(pp.mesh, pp.face, joint, p)
+        def run(cache: dict | None = None, progress=None):
+            return preview_joint(pp.mesh, pp.face, joint, p, progress=progress)
 
         return run
 

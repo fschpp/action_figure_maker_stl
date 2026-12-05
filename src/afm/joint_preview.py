@@ -29,6 +29,7 @@ from .limbs import ContactFace, LimbSpec, separate_limb
 from .params import Params
 from .planes import Plane
 from .trims import Trim, apply_trims
+from .i18n import tr
 
 CROP_MM = 28.0           # mitad del lado de la caja que se conserva alrededor del eje
 PREVIEW_STEP = 10.0      # paso del barrido en la vista previa (el de la figura final es `Params.sweep_step`)
@@ -76,25 +77,35 @@ class JointPreview:
         return text + ("".join(f"\n  · {w}" for w in self.warnings) if self.warnings else "")
 
 
+def _step(progress, key: str) -> None:
+    """Avisa la etapa que empieza (`progress(texto)`, ya traducido). Quien llama puede cancelar haciendo que `progress` lance `TaskCancelled`."""
+    if progress is not None:
+        progress(tr(key))
+
+
 def prepare_limb(body: S.Manifold, spec: LimbSpec, p: Params, trims: list[Trim] | None = None,
-                 half: S.Manifold | None = None) -> tuple[S.Manifold, ContactFace]:
+                 half: S.Manifold | None = None, progress=None) -> tuple[S.Manifold, ContactFace]:
     """El miembro tal como lo recibe `build_joint` en `pipeline.build` para un miembro del modelo: cortado de la mitad
     +X del cuerpo, con los recortes manuales. (No lleva el pasador del hombro: está lejos del codo / de la rodilla.)"""
     if half is None:
+        _step(progress, "simulacion.preparando_el_cuerpo")
         half = body.trim_by_plane((1.0, 0.0, 0.0), 0.0)
+    _step(progress, "simulacion.cortando_el_miembro")
     limb_raw, face = separate_limb(half, spec, p.burr)
     return apply_trims(limb_raw, list(trims or []), spec.name), face
 
 
 def prepare_limb_from_part(body: S.Manifold, spec: LimbSpec, choice, p: Params, trims: list[Trim] | None = None,
-                           half: S.Manifold | None = None) -> tuple[S.Manifold, ContactFace]:
+                           half: S.Manifold | None = None, progress=None) -> tuple[S.Manifold, ContactFace]:
     """Igual que `prepare_limb`, pero el miembro es una **pieza de catálogo** (`assembly.PartChoice`) llevada al lugar del
     miembro del modelo, como hace `pipeline.build`: el lugar lo da la cara de contacto del miembro propio en el torso y la
     pieza se coloca por su puerto (sin escala). Los recortes manuales se aplican a la pieza ya colocada."""
     from .assembly import AssemblyError, place_part
 
     if half is None:
+        _step(progress, "simulacion.preparando_el_cuerpo")
         half = body.trim_by_plane((1.0, 0.0, 0.0), 0.0)
+    _step(progress, "simulacion.cortando_el_miembro")
     _own, host_face = separate_limb(half, spec, p.burr)
     try:
         pp = place_part(choice, spec.kind, host_face, p, p.ref_height)       # sin `host_mesh`: la capacidad no cambia la forma
@@ -129,10 +140,11 @@ def _crop_box(center, half_size: float) -> S.Manifold:
 
 
 def preview_joint(limb: S.Manifold, face: ContactFace, joint: JointSpec, p: Params,
-                  crop_mm: float = CROP_MM, step: float = PREVIEW_STEP) -> JointPreview:
+                  crop_mm: float = CROP_MM, step: float = PREVIEW_STEP, progress=None) -> JointPreview:
     """Arma la articulación sobre el miembro (ya cortado, ver `prepare_limb`). Falla con ValueError como `build_joint`
     (eje a menos de 0,5 mm del plano, eje perpendicular al plano…)."""
     fast = dataclasses.replace(p, sweep_step=max(float(p.sweep_step), float(step)))
+    _step(progress, "simulacion.recortando_alrededor_del_pasador")
     cropped = S.intersection(limb, _crop_box(joint.axis_center, crop_mm)) if crop_mm else limb
     if cropped.is_empty():
         raise ValueError(f"«{joint.name}»: el eje queda fuera del miembro (revisá su posición)")
@@ -143,7 +155,9 @@ def preview_joint(limb: S.Manifold, face: ContactFace, joint: JointSpec, p: Para
     else:
         site = JointSite(slot=joint.name, side="izq", child=cropped, face=face, params=fast, jp=joint,
                          segments=PREVIEW_SEGMENTS, opts={"rod_step": PREVIEW_ROD_STEP})
+    _step(progress, "simulacion.armando_el_pasador_y_el_hueco")
     jb = JT.get(tid).build(site).native
+    _step(progress, "simulacion.midiendo_el_resultado")
     n = np.asarray(joint.plane.normal, float)
     n = n / np.linalg.norm(n)
     if (np.asarray(face.center, float) - joint.plane.origin) @ n < 0:
@@ -255,7 +269,7 @@ class HipPreview:
 
 
 def preview_hip(half: S.Manifold, limb: S.Manifold, face: ContactFace, spec: LimbSpec, p: Params,
-                crop_mm: float = HIP_CROP_MM, step: float = PREVIEW_STEP) -> HipPreview:
+                crop_mm: float = HIP_CROP_MM, step: float = PREVIEW_STEP, progress=None) -> HipPreview:
     """Arma SOLO la cadera: el muslo con su pasador y la pelvis tallada con el barrido de cadera, recortados a una caja
     alrededor del pasador. Hace lo mismo que `pipeline.build` para un miembro `leg` (hongo: el miembro + pasador ensanchado
     por la holgura y girado en todo el rango; clic: el volumen del mecanismo), con un paso de barrido más grueso.
@@ -271,6 +285,7 @@ def preview_hip(half: S.Manifold, limb: S.Manifold, face: ContactFace, spec: Lim
         raise ValueError(f"«{spec.name}»: solo las piernas (cadera) y los brazos (hombro) tienen pasador de pivote")
     center = np.asarray(face.center, float)
     box = _crop_box(center, crop_mm)
+    _step(progress, "simulacion.recortando_alrededor_del_pasador")
     limb_c = S.intersection(limb, box)
     torso_c = S.intersection(half, box)
     if limb_c.is_empty() or torso_c.is_empty():
@@ -281,6 +296,7 @@ def preview_hip(half: S.Manifold, limb: S.Manifold, face: ContactFace, spec: Lim
     axis = _rotation_axis(face)
     fast = dataclasses.replace(p, sweep_step=max(float(p.sweep_step), float(step)))
     dspec = DT.detent_spec_for(spec, p)
+    _step(progress, "simulacion.armando_el_pasador_y_el_hueco")
     if dspec is not None:
         rng = _detent_sweep(spec, p) or (0.0, 0.0)
         jr = JT.get("detent").build(JointSite(slot=spec.name, side="izq", child=limb_c, face=face, params=fast, jp=dspec, flex=rng,
@@ -292,6 +308,7 @@ def preview_hip(half: S.Manifold, limb: S.Manifold, face: ContactFace, spec: Lim
         mech = "hongo"
     distal, sweep = jr.pieces["child"], jr.cutters["parent"][0]
     a0, a1 = _sweep_range(spec, p)
+    _step(progress, "simulacion.tallando_el_hueco_en_el_torso")
     proximal = S.difference(torso_c, sweep)
     margin = pin_margin(face, pin.shaft_d)
     warnings: list = []
@@ -308,10 +325,10 @@ def preview_hip(half: S.Manifold, limb: S.Manifold, face: ContactFace, spec: Lim
 
 
 def preview_shoulder(half: S.Manifold, limb: S.Manifold, face: ContactFace, spec: LimbSpec, p: Params,
-                     crop_mm: float = HIP_CROP_MM, step: float = PREVIEW_STEP) -> HipPreview:
+                     crop_mm: float = HIP_CROP_MM, step: float = PREVIEW_STEP, progress=None) -> HipPreview:
     """Vista previa del hombro de un brazo: el mismo armado que `preview_hip` (pasador + hueco del barrido en el torso)
     con el brazo girando alrededor del pasador. Por defecto el brazo no tiene barrido (cuelga): `HipPreview.collision_mm3`
     dice cuánto se mete en el torso al girarlo, para decidir el barrido (`LimbSpec.sweep_deg`)."""
     if spec.kind != "arm":
         raise ValueError(f"«{spec.name}» no es un brazo: el hombro solo existe en los brazos")
-    return preview_hip(half, limb, face, spec, p, crop_mm, step)
+    return preview_hip(half, limb, face, spec, p, crop_mm, step, progress)

@@ -32,6 +32,32 @@
 - Falta una persona con Windows 10 real para probar el visor 3D.
 - Aclarar la licencia de `pymeshfix` (LICENSE: GPL v3; clasificador: AGPL v3) antes de distribuir.
 
+## Current Focus — Recalcular la simulación de la articulación: reloj de arena, avance con tiempo y Esc para cancelar (2026-12-05, sobre main 8e24b4d, rama `recalculo_con_cancelar`)
+**Hecho.** Al colocar un pasador (o con cualquier herramienta que muestre la simulación de la articulación), si un cambio obliga a recalcular: el puntero pasa a «wait» (reloj de arena) en la ventana y en el visor; el panel Estado muestra spinner, el tiempo transcurrido y «Cancelar», y la barra de estado el detalle de la etapa en curso («preparando la mitad del cuerpo», «cortando el miembro», «recortando alrededor del pasador», «armando el pasador y el hueco», «tallando el hueco en el torso», «midiendo el resultado»). **Esc** (o «Cancelar») corta el cálculo en la próxima etapa y avisa en el estado; con los mismos datos no se reintenta solo, con cualquier cambio de parámetro se vuelve a calcular. Código: `joint_preview.py` (`progress=` opcional en `prepare_limb*`, `preview_joint`, `preview_hip`, `preview_shoulder`), `gui/session.py` (`run(cache, progress)`), `gui/controller.py` (`CancelToken` por cálculo, `joint_busy`, `cancel_joint_preview`, `_joint_preview_progress`, estado «cancelado»), `gui/window.py` (`_joint_busy_sync` / `_tick` / `_end`, Esc en `_on_key`), textos es/en/pt en la sección `simulacion`. Pruebas: `tests/test_gui_joint_preview_cancel.py` (3).
+
+### Todo List
+- [x] Done: avance por etapas, cancelar con Esc y botón, cursor de espera, textos y pruebas
+- [/] In Progress: aplicar el patch y probarlo en la GUI real (cursor y tiempos no se pueden probar sin pantalla)
+- [ ] Todo (opcional): lo mismo para otros cálculos síncronos del modo Pasador (`pin_preview` / `contact_preview`), que hoy no tienen hilo
+
+### Latest Blockers/Discoveries
+- La cancelación es cooperativa: corta entre etapas, no dentro de un booleano de manifold3d (el aviso dice «termina el paso en curso»). Con el cálculo ya en su última etapa, Esc igual descarta el resultado.
+- `pin_preview` (cara de contacto al entrar al modo Pasador) corre en el hilo de la interfaz; no se tocó.
+- Probado sin GUI real: tests del controlador con hilo y cola `call_in_main`; `test_joint_preview`, `test_hip_preview`, `test_i18n` y los `test_gui_*_beside` / `tilt_live` / `pin_ghost` pasan.
+
+## Current Focus — «Frente hacia» arranca en -Y al abrir el programa (2026-12-05, sobre main f0da0c5, rama `frente_por_defecto`)
+**Hecho.** La GUI arranca con «Frente hacia» = `-Y` (al abrir el programa y al abrir un STL nuevo). `Session()`, `Project()` y los `.proyecto` sin el campo siguen en `+Y`, así que la CLI y los proyectos guardados no cambian. `gui/session.py`: `FACTORY_FRONT`, `DEFAULT_FRONT` y `new_session()`; `Controller` usa `new_session()` al arrancar y en `begin_open_stl`; el desplegable de `steps/figura.py` empieza en `-Y`. `tests/conftest.py` fija `DEFAULT_FRONT` en `+Y` (las figuras de prueba miran hacia +Y); `tests/test_gui_front_default.py` prueba el valor de fábrica.
+
+### Todo List
+- [x] Done: cambio, pruebas nuevas y conftest
+- [/] In Progress: aplicar el patch y probarlo en la GUI real
+- [ ] Todo (opcional): que sea configurable en «valores por defecto propios» si alguna vez hace falta otro frente
+
+### Latest Blockers/Discoveries
+- `test_gui_controller.py::test_grip_axis_choice_limits_and_stale` falla en main también sin este cambio (AttributeError, ya existía).
+- No corrí la suite completa (pasa de 5 min); corrí `test_gui_front_default`, `test_gui_history`, `test_gui_controller`, `test_gui_session`, `test_gui_head` y `test_gui_waist`: pasan, salvo el fallo anterior.
+
+
 ## Current Focus — La figura generada conserva la textura en la pose «sin soportes» / corte con la cama (2026-12-04, sobre main 43bc1ce, rama `textura_en_pose`)
 **Problema.** Con la textura encendida, al generar y entrar a la vista de pose (sentada, «Modificar para imprimir sin soportes», «Ajustar la altura del corte»), las piezas se pintaban de un color liso por pieza (torso azul grisáceo, miembros beige, interferencia en rojo) y la figura perdía los colores de la textura.
 **Hecho.** `src/afm/posecolor.py` (sin GTK): hornea el color de las piezas en pose con el mismo `Colorizer` del exportador (registro + despliegue + horneado) pero en grueso (`PREVIEW_TEXEL_MM` = 0,6 mm). `Session.pose_texture_parts` guarda el `Colorizer` mientras sea la misma figura y el mismo color; `Controller._pose_texture` hornea una vez por pose (ángulo, piernas estiradas, color del proyecto), así que mover la altura del plano no vuelve a hornear. En `_sync_pose` las piezas con textura usan `set_textured_mesh`; la interferencia pasa a ser un velo rojo translúcido encima. Con los voladizos encendidos queda el color liso (igual que la vista normal). Si falla (FBX perdido o cambiado) la pose se ve lisa y el motivo va al estado; los ejes sueltos y las piezas sin origen quedan lisos. Textos es/en/pt. Pruebas: `tests/test_gui_pose_texture.py` (7).

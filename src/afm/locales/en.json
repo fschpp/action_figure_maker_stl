@@ -3176,5 +3176,17 @@
    "ausente": "approved, no longer installed",
    "error": "error"
   }
+ },
+ "simulacion": {
+  "calculando": "Calculating the joint simulation",
+  "detalle": "Calculating the simulation: %{detalle} (Esc cancels)",
+  "cancelando": "Cancelling the simulation: finishing the current step…",
+  "cancelada": "Simulation calculation cancelled (Esc). The figure stays in view; change a parameter to calculate again.",
+  "preparando_el_cuerpo": "preparing the body half",
+  "cortando_el_miembro": "cutting the limb out of the figure",
+  "recortando_alrededor_del_pasador": "cropping around the pin",
+  "armando_el_pasador_y_el_hueco": "building the pin and the socket",
+  "tallando_el_hueco_en_el_torso": "carving the socket in the torso",
+  "midiendo_el_resultado": "measuring the result"
  }
 }
