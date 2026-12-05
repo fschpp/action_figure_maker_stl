@@ -1,3 +1,13 @@
+## Current Focus — Textura encendida al abrir un proyecto con color de FBX (2026-12-04, rama `textura_por_defecto`)
+**Hecho.** `Controller.open_project` enciende «Mostrar textura en el visor» si el proyecto tiene color; si el FBX falta o cambió, se abre igual y el estado dice por qué. Pruebas en `tests/test_gui_color_panel.py`.
+
+### Todo List
+- [x] Done: cambio y pruebas
+- [/] In Progress: aplicar el patch y probarlo en la máquina del cliente
+
+### Latest Blockers/Discoveries
+- Con roles de paleta no hay vista previa de textura: queda apagada.
+
 ## Current Focus — Pasador del codo/rodilla desplazable en X (2026-12-04, sobre main 8966929, rama `eje_en_x`)
 **Hecho.** Icono en la fila de la articulación con selector de X (mm); el eje se desliza paralelo al plano de articulación; textos es/en/pt; test. El fix de la inclinación ya está en main y el cliente confirmó que funciona.
 

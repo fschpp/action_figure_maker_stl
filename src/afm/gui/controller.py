@@ -568,7 +568,22 @@ class Controller:
             GUI_SETTINGS.remember_catalog(self.session.catalog_name(), self.session.catalog_root)
         self._after_load()
         what = (' ' + tr("controller.figura_armada_con_piezas_de_catalogo")) if self.session.catalog_origin is not None else ""
-        self._changed(tr("controller.proyecto_abierto_v_what", v=path.split('/')[-1], what=what) + self._auto_catalog())
+        message = tr("controller.proyecto_abierto_v_what", v=path.split('/')[-1], what=what) + self._auto_catalog()
+        self._changed(message + self._texture_on_open())
+
+    def _texture_on_open(self) -> str:
+        """Al abrir un proyecto con color de FBX el visor arranca mostrando la textura. Devuelve el motivo para el estado
+        si no se pudo (FBX movido o cambiado…); con roles de paleta no hay vista previa y se abre sin avisar."""
+        self.show_texture = False
+        spec = self.color_spec()
+        if spec is None or spec.roles:
+            return ""
+        try:
+            self.session.preview_texture()
+        except (ColorSourceError, FbxError, OSError, ValueError) as exc:
+            return " " + tr("controller.textura_no_disponible", motivo=str(exc))
+        self.show_texture = True
+        return ""
 
     def save_project(self, path: str) -> None:
         self.record_history()                       # lo último hecho entra al historial antes de marcarlo como guardado
