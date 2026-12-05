@@ -2,6 +2,7 @@ name: windows-suite
 # Fase 1 de docs/PLAN_windows_msys2.md: línea base de la suite completa en Windows (MSYS2) y en Linux con las
 # mismas versiones de manifold3d y mapbox_earcut, para separar fallas propias de Windows de las que ya existen.
 # Es diagnóstico: tarda mucho (unos 50 min) y solo se dispara cuando cambia este archivo o el empaquetado.
+# Los resultados se anotan en docs/PLAN_windows_msys2.md.
 on:
   workflow_dispatch: {}
   push:
