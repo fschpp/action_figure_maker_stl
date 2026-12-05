@@ -40,7 +40,7 @@ from ..progress import TaskCancelled
 from .history import History
 from ..fbxio import FbxError
 from .bambu_choice import BambuChoice
-from .session import ColorSourceError, Session, color_rows, json_sig
+from .session import ColorSourceError, Session, color_rows, json_sig, new_session
 from ..messages import fill_hip_message   # noqa: F401  (se mantiene importable desde aquí; vive fuera de gui/ para que la CLI y el motor no dependan de la GUI)
 
 SYMMETRY_ID = "simetria"
@@ -246,7 +246,7 @@ JOINT_PREVIEW_FLEX_MIN, JOINT_PREVIEW_FLEX_MAX = -45.0, 150.0
 
 class Controller:
     def __init__(self, session: Session | None = None):
-        self.session = session or Session()
+        self.session = session or new_session()
         self.camera = OrbitCamera()
         self.picker: Picker | None = None
         self.mode = Mode.VIEW
@@ -512,7 +512,7 @@ class Controller:
         self._changed(tr("controller.abriendo_v", v=path.split('/')[-1]), scene=False)
 
         def job(progress=None) -> Session:
-            session = Session()
+            session = new_session()
             session.load(path, crown_z, progress=progress)
             return session
         return job

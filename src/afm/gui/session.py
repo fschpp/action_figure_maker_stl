@@ -119,6 +119,17 @@ def json_sig(obj) -> str:
     return json.dumps(obj, sort_keys=True, default=lambda o: np.asarray(o).tolist())
 
 
+FACTORY_FRONT = "-Y"            # hacia dónde mira la figura por defecto al abrir el programa / un STL nuevo («Frente hacia»)
+DEFAULT_FRONT = FACTORY_FRONT   # lo que usa `new_session` (los tests lo fijan en +Y: sus figuras de prueba miran hacia +Y)
+
+
+def new_session() -> "Session":
+    """Sesión vacía de la GUI: igual que `Session()` pero con «Frente hacia» en `DEFAULT_FRONT`. (`Session()` y `Project()` siguen en +Y:\n    los proyectos guardados sin el campo, la CLI y los tests no cambian.)"""
+    s = Session()
+    s.project.front = DEFAULT_FRONT
+    return s
+
+
 class Session:
     def __init__(self, project: Project | None = None):
         self.project = project or Project(params=app_defaults())      # los de fábrica o los que el usuario puso por defecto
