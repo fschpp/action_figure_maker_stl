@@ -115,6 +115,47 @@ jobs:
           Stop-Process $p
       - uses: actions/upload-artifact@v4
         with: { name: ActionFigureMaker-portable-prueba, path: dist/ActionFigureMaker, if-no-files-found: error }
+      - name: Armar el instalador (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; if ($LASTEXITCODE) { exit $LASTEXITCODE } }
+          $v = (Select-String -Path pyproject.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          & $iscc "/DVersion=$v" packaging\windows\instalador.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-FileHash salida-instalador\*.exe -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } | Set-Content salida-instalador\SHA256SUMS
+          Get-ChildItem salida-instalador | ForEach-Object { "$($_.Name) $($_.Length)" }
+      - name: Instalar, usar y desinstalar (los datos del usuario quedan)
+        shell: pwsh
+        run: |
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          Remove-Item Env:MSYSTEM -ErrorAction SilentlyContinue
+          $app = "$env:LOCALAPPDATA\Programs\ActionFigureMaker"
+          $datos = "$env:LOCALAPPDATA\ActionFigureMaker"
+          $silencio = "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"
+          $p = Start-Process salida-instalador\ActionFigureMaker-Setup-x86_64.exe -ArgumentList ($silencio + "/CURRENTUSER" + "/TASKS=proyecto") -Wait -PassThru
+          if ($p.ExitCode) { Write-Host "el instalador devolvió $($p.ExitCode)"; exit 1 }
+          $menu = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Action Figure Maker\Action Figure Maker.lnk"
+          if (-not (Test-Path $menu)) { Write-Host "falta el acceso del menú Inicio"; exit 1 }
+          & "$app\afm.exe" demo --out "$env:RUNNER_TEMP\demo instalado"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force "$datos\datos", "$datos\cache" | Out-Null
+          Set-Content "$datos\datos\mio.txt" "catálogo del usuario"
+          Set-Content "$datos\cache\tmp.txt" "caché"
+          $g = Start-Process "$app\ActionFigureMaker.exe" -PassThru
+          Start-Sleep 30
+          if ($g.HasExited) { Write-Host "la app instalada se cerró sola"; exit 1 }
+          Stop-Process $g; Start-Sleep 3
+          $u = Start-Process "$app\unins000.exe" -ArgumentList $silencio -Wait -PassThru
+          if ($u.ExitCode) { Write-Host "el desinstalador devolvió $($u.ExitCode)"; exit 1 }
+          Start-Sleep 5
+          if (Test-Path "$app\ActionFigureMaker.exe") { Write-Host "quedó el programa"; exit 1 }
+          if (Test-Path $menu) { Write-Host "quedó el acceso del menú"; exit 1 }
+          if (-not (Test-Path "$datos\datos\mio.txt")) { Write-Host "se borraron datos del usuario"; exit 1 }
+          if (Test-Path "$datos\cache\tmp.txt") { Write-Host "quedó la caché"; exit 1 }
+          Write-Host "instalar, usar y desinstalar: bien"
+      - uses: actions/upload-artifact@v4
+        with: { name: ActionFigureMaker-instalador-prueba, path: salida-instalador, if-no-files-found: error }
       - name: Informativo, el mismo paquete con OpenGL por software (Mesa)
         continue-on-error: true
         run: |

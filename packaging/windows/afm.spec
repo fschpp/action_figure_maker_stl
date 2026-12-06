@@ -21,7 +21,7 @@ def analizar(guion):
 
 
 def ejecutable(a, nombre, consola):
-    return EXE(PYZ(a.pure), a.scripts, [("X utf8", None, "OPTION")], exclude_binaries=True, name=nombre, console=consola, upx=False)
+    return EXE(PYZ(a.pure), a.scripts, [("X utf8", None, "OPTION")], exclude_binaries=True, name=nombre, console=consola, upx=False, icon=os.path.join(AQUI, "afm.ico"))
 
 
 gui, cli = analizar("afm_gui.py"), analizar("afm_cli.py")
