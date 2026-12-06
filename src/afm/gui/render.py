@@ -6,6 +6,7 @@ No depende de GTK: se usa dentro de un ``Gtk.GLArea`` (contexto adjunto) o fuera
 from __future__ import annotations
 
 import contextlib
+import locale
 import sys
 from dataclasses import dataclass, field
 
@@ -241,6 +242,21 @@ def plane_quad(plane: Plane, half_size: float, center=None) -> np.ndarray:
     return p
 
 
+@contextlib.contextmanager
+def _numeros_con_punto():
+    """En Windows con coma decimal (GTK adopta la configuración regional), el compilador de GLSL de Mesa lee mal los
+    decimales de los *shaders* y las mallas no se dibujan. Mientras se compila, los números van con punto."""
+    if sys.platform != "win32":
+        yield
+        return
+    previo = locale.setlocale(locale.LC_NUMERIC)
+    locale.setlocale(locale.LC_NUMERIC, "C")
+    try:
+        yield
+    finally:
+        locale.setlocale(locale.LC_NUMERIC, previo)
+
+
 class SceneRenderer:
     """Mantiene los objetos de la escena por nombre y los dibuja con una `OrbitCamera`."""
 
@@ -249,11 +265,12 @@ class SceneRenderer:
 
         self.mgl = moderngl
         self.ctx = ctx
-        self.mesh_prog = ctx.program(vertex_shader=_MESH_VS, fragment_shader=_MESH_FS)
-        # la misma fuente con `TEXTURED`: las mallas con UV usan este programa; las de color plano siguen en `mesh_prog`, sin cambios
-        self.tex_prog = ctx.program(vertex_shader=_with_define(_MESH_VS, "TEXTURED"), fragment_shader=_with_define(_MESH_FS, "TEXTURED"))
-        self.flat_prog = ctx.program(vertex_shader=_FLAT_VS, fragment_shader=_FLAT_FS)
-        self.thick_prog = ctx.program(vertex_shader=_THICK_VS, fragment_shader=_FLAT_FS)
+        with _numeros_con_punto():
+            self.mesh_prog = ctx.program(vertex_shader=_MESH_VS, fragment_shader=_MESH_FS)
+            # la misma fuente con `TEXTURED`: las mallas con UV usan este programa; las de color plano siguen en `mesh_prog`, sin cambios
+            self.tex_prog = ctx.program(vertex_shader=_with_define(_MESH_VS, "TEXTURED"), fragment_shader=_with_define(_MESH_FS, "TEXTURED"))
+            self.flat_prog = ctx.program(vertex_shader=_FLAT_VS, fragment_shader=_FLAT_FS)
+            self.thick_prog = ctx.program(vertex_shader=_THICK_VS, fragment_shader=_FLAT_FS)
         self.items: dict[str, Item] = {}
         self.background = (0.13, 0.14, 0.16, 1.0)
         self.xray = False                  # vista «Radiografía»: la figura translúcida, con lo de adentro a la vista

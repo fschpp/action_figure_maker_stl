@@ -1,5 +1,6 @@
 """Informe para pruebas en equipos reales: qué importa, qué OpenGL hay y si dibujan el visor y las vistas previas."""
 import importlib
+import locale
 import os
 import platform
 import sys
@@ -64,6 +65,35 @@ def _visor() -> str:
     return f"FALLA: el visor no dibujó ({error.message if error else 'sin motivo informado'})"
 
 
+def _con_coma_decimal() -> str:
+    """Con configuración regional de coma decimal: cuánto lee el compilador de GLSL en «0.5» y si la app igual dibuja."""
+    import moderngl
+
+    from afm.gui.render import OffscreenRenderer
+
+    off = OffscreenRenderer(16, 16)
+    previo = locale.setlocale(locale.LC_NUMERIC)
+    try:
+        locale.setlocale(locale.LC_NUMERIC, "es-AR")
+    except locale.Error:
+        return "no se probó: este sistema no tiene la configuración «es-AR»"
+    try:
+        with off.activo():
+            prog = off.ctx.program(vertex_shader="#version 330\nout float v;\nvoid main() { v = 0.5; }", varyings=["v"])
+            buf = off.ctx.buffer(reserve=4)
+            off.ctx.vertex_array(prog, []).transform(buf, mode=moderngl.POINTS, vertices=1)
+            crudo = float(np_leer(buf))
+        return f"sin protección 0.5 se lee {crudo} · con la app: {_vista_previa()}"
+    finally:
+        locale.setlocale(locale.LC_NUMERIC, previo)
+
+
+def np_leer(buf) -> float:
+    import numpy as np
+
+    return np.frombuffer(buf.read(), np.float32)[0]
+
+
 def main(argv) -> int:
     lineas, mal = [f"Action Figure Maker {__version__}", f"{platform.platform()} · Python {platform.python_version()}"], 0
     for nombre in MODULOS:
@@ -74,7 +104,8 @@ def main(argv) -> int:
             mal += 1
             lineas.append(f"FALLA al importar {nombre}: {e}")
     lineas.append(f"modo OpenGL: {os.environ.get('AFM_OPENGL_ACTIVO') or 'sin elegir'}")
-    for titulo, prueba in (("visor 3D", _visor), ("vista previa fuera de pantalla", _vista_previa)):
+    for titulo, prueba in (("visor 3D", _visor), ("vista previa fuera de pantalla", _vista_previa),
+                         ("con coma decimal", _con_coma_decimal)):
         try:
             r = prueba()
         except Exception:  # noqa: BLE001

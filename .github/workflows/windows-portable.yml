@@ -116,7 +116,7 @@ jobs:
           & "$dest\afm.exe" diagnostico "$dest\diagnostico.txt"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $informe = Get-Content "$dest\diagnostico.txt" -Raw -Encoding utf8
-          if ($informe -notmatch "modo OpenGL: software" -or $informe -notmatch "visor 3D: llvmpipe" -or $informe -notmatch "fuera de pantalla: llvmpipe") { Write-Host "el modo compatible no anduvo"; exit 1 }
+          if ($informe -notmatch "modo OpenGL: software" -or $informe -notmatch "visor 3D: llvmpipe" -or $informe -notmatch "fuera de pantalla: llvmpipe" -or $informe -notmatch "con la app: llvmpipe") { Write-Host "el modo compatible no anduvo"; exit 1 }
           & "$dest\afm.exe" demo --out "$dest\salida"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $p = Start-Process "$dest\ActionFigureMaker.exe" -ArgumentList "`"$dest\salida\muneco.stl`"" -PassThru
