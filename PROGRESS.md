@@ -1,3 +1,17 @@
+## Current Focus — «Corregir automáticamente tolerancias al generar articulaciones» (2026-12-06, sobre main ca216fe, rama `corregir_tolerancias_cadera`)
+**Hecho.** Casilla nueva en la pestaña Generar (`Params.auto_fix_tolerances`, apagada por defecto y fuera del `.proyecto` mientras esté apagada). Al generar, si `_validate_hip_pin` encuentra que las cabezas de los pasadores de las dos caderas quedan a menos de `2·holgura`, `pipeline.hip_pin_gap_fix` calcula las medidas de `hip_pin` más cercanas a las actuales que dejan la holgura: primero **acorta el largo del vástago** (sin bajar de `min_wall + 2·holgura`, la pared detrás de la cabeza) y, si no alcanza, **achica el ancho de la cabeza** (sin bajar de la relación cabeza/vástago 1,6). `Session.build` aplica los valores nuevos al proyecto, regenera una vez y deja el detalle en `BuildOutcome.auto_fix`; la barra de estado dice «Tolerancias corregidas: vástago a → b mm, cabeza c → d mm». Si no hay forma sin romper esos límites, o la pierna tiene medidas propias en el perfil de línea, no cambia nada y lo avisa. Textos es/en/pt. Pruebas: `tests/test_auto_fix_tolerances.py` (9, con un build real de punta a punta).
+
+### Todo List
+- [x] Done: solver, casilla, regeneración, mensajes y pruebas
+- [/] In Progress: aplicar el patch y probarlo con una figura real (Link / Mickey) con caderas angostas
+- [ ] Todo (opcional): extender la corrección a otros pasadores (hombro, cintura, cuello) y a la CLI (`afm build`)
+
+### Latest Blockers/Discoveries
+- En la figura de prueba (muñeco) el eje del pasador de cadera apunta a +X (hacia afuera) y la separación sobra (≈34 mm), así que el caso real se simula en las pruebas moviendo el centro del pasador a 7 mm del eje de simetría (`hip_pin_walls` parchado).
+- Con el eje del pasador a lo largo de X el ancho de la cabeza no cambia la separación (solo cuenta con un eje inclinado); por eso la corrección empieza por el vástago.
+- El pasador de cadera por defecto (6,6 / 5,0 = 1,32) ya está por debajo de la relación 1,6, así que la corrección no lo achica más: solo acorta el vástago. Con el pasador de referencia (9,25 / 4,8) sí puede achicar la cabeza.
+- Fallos que ya estaban en main (no son de este cambio): `test_gui_controller.py::test_grip_axis_choice_limits_and_stale`, `test_grip_preview_runs_without_drilling`, `test_grip_preview_with_catalog_hand_when_none_attached`.
+
 ## Current Focus — Versión nativa para Windows: probar el zip portable en una PC con Windows 10 (2026-12-05, rama windows_msys2, commit 5b9e6cb)
 **Objetivo inmediato.** Release beta publicado (2026-12-06, `windows-v0.2.3-beta.1`, pre-release, 3 archivos). Falta probarlo en una PC con placa de video real y la aceptación (Fase 5).
 **Verificado por el usuario (2026-12-05 23:38, VM Windows 10, modo compatible).** Güemes: planos, siluetas, generar y exportar (ensamblada + 5 piezas) en `C:\Users\as\Desktop\salida`: «hizo todo bien».

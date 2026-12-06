@@ -1152,6 +1152,89 @@ def _validate_hip_pin(res: BuildResult, p: Params, limbs: list[LimbSpec], out: d
     return info
 
 
+HIP_GAP_SAFETY_MM = 0.02        # margen sobre `2·holgura` que busca la corrección automática (la figura se regenera con medidas redondeadas)
+
+
+def _floor_mm(x: float, step: float = 0.01) -> float:
+    return float(np.floor(x / step + 1e-9) * step)
+
+
+def _ceil_mm(x: float, step: float = 0.01) -> float:
+    return float(np.ceil(x / step - 1e-9) * step)
+
+
+def hip_pin_gap_fix(res: BuildResult, p: Params, limbs: list[LimbSpec]) -> dict | None:
+    """Corrección automática de la separación entre los pasadores de las dos caderas («corregir automáticamente tolerancias»).
+
+    Mira, en la figura ya construida, la separación entre la cabeza del pasador de cadera y su espejo (la misma cuenta que
+    `_validate_hip_pin`). Si alguna pierna con pasador de hongo queda a menos de `2·holgura`, busca las medidas más cercanas a las actuales
+    que dejen la holgura: primero ACORTA el largo del vástago (sin bajar de `min_wall + 2·holgura`, que es la pared detrás de la cabeza) y, si
+    no alcanza, ACHICA el ancho de la cabeza (sin bajar de `MIN_HEAD_SHAFT_RATIO · vástago`). La cabeza solo gana separación si el eje del
+    pasador no es paralelo a X (inclinado); con el eje a lo largo de X lo que cuenta es el largo del vástago.
+
+    Devuelve None si no hace falta nada (o no hay pasadores de hongo en la cadera). Si hace falta: `{"resuelto": bool, "pin": PinSpec nuevo
+    (solo si hay una corrección posible), "antes": PinSpec, "piernas": {nombre: separación actual}, "motivo": "" | "propio" | "no_alcanza"}`.
+    No toca `p`: quien llama aplica `pin`. Una pierna con medidas propias en el perfil de línea (`mechanism_params`) no usa `p.hip_pin`:
+    no se corrige (`motivo == "propio"`).
+    """
+    clr = float(p.clearance)
+    need = 2.0 * clr + HIP_GAP_SAFETY_MM
+    base = p.hip_pin
+    legs: dict = {}
+    for side_res, side_limbs, prefix in ((res, limbs, ""), (res.right, res.right_limbs, "derecha: ")):
+        if side_res is None:
+            continue
+        for spec in side_limbs:
+            r = side_res.report.get("limbs", {}).get(spec.name)
+            if spec.kind != "leg" or r is None or r.get("rotula") is not None or r.get("pin_dir") is None or r.get("pin_center") is None:
+                continue
+            pin = _pin_spec(spec, p)
+            d = np.asarray(r["pin_dir"], float)
+            c = np.asarray(r["pin_center"], float) + d / np.linalg.norm(d) * float(r.get("pin_shift_mm", 0.0))     # con clic el hongo queda más adentro
+            sep = float(hip_pin_walls(pin, c, d, clr)["separacion_cabezas_mm"])
+            legs[prefix + spec.name] = {"pin": pin, "c": c, "d": d, "sep": sep, "propio": pin != base}
+    low = {k: v for k, v in legs.items() if v["sep"] < 2.0 * clr - 1e-9}
+    if not low:
+        return None
+    out: dict = {"antes": base, "piernas": {k: round(v["sep"], 3) for k, v in legs.items()}, "resuelto": False, "motivo": ""}
+    if any(v["propio"] for v in low.values()):
+        out["motivo"] = "propio"
+        return out
+    L0, D0 = float(base.shaft_len), float(base.head_d)
+    L_min = _ceil_mm(float(p.min_wall) + 2.0 * clr)
+    D_min = _ceil_mm(MIN_HEAD_SHAFT_RATIO * float(base.shaft_d))
+
+    def sep_of(L: float, D: float) -> float:
+        q = dataclasses.replace(base, shaft_len=L, head_d=D)
+        return min(float(hip_pin_walls(q, v["c"], v["d"], clr)["separacion_cabezas_mm"]) for v in legs.values() if not v["propio"])
+
+    L, D = L0, D0
+    if sep_of(L, D) < need:
+        lo = min(L_min, L0)                      # el vástago ya puede estar más corto que el mínimo: no se alarga
+        if sep_of(lo, D) >= need:                # alcanza con acortar el vástago: el menor acortamiento posible
+            a, b = lo, L0                        # sep(a) ok, sep(b) no
+            for _ in range(40):
+                m = (a + b) / 2
+                a, b = (m, b) if sep_of(m, D) >= need else (a, m)
+            L = max(_floor_mm(a), lo)
+        else:                                    # vástago al mínimo y además se achica la cabeza
+            L = lo
+            d_lo = min(D_min, D0)
+            if sep_of(L, d_lo) >= need:
+                a, b = d_lo, D0
+                for _ in range(40):
+                    m = (a + b) / 2
+                    a, b = (m, b) if sep_of(L, m) >= need else (a, m)
+                D = max(_floor_mm(a), d_lo)
+            else:
+                out["motivo"] = "no_alcanza"
+                return out
+    new = dataclasses.replace(base, shaft_len=L, head_d=D)
+    out.update(resuelto=sep_of(L, D) >= 2.0 * clr - 1e-9, pin=new, motivo="" if sep_of(L, D) >= 2.0 * clr - 1e-9 else "no_alcanza",
+               separacion_despues=round(sep_of(L, D), 3))
+    return out
+
+
 RETENTION_MM = 1.0
 JOINT_TOL_MM3 = 1e-4
 

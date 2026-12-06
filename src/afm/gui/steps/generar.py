@@ -23,6 +23,10 @@ def build(win) -> None:
     win.chk_pose_color.set_tooltip_text(tr("generar.pose_con_color_tip"))
     win.chk_pose_color.connect("toggled", lambda b: None if win._updating else win.ctrl.set_pose_color(b.get_active()))
     sec.append(win.chk_pose_color)
+    win.chk_auto_tol = Gtk.CheckButton(label=tr("generar.corregir_automaticamente_tolerancias"))
+    win.chk_auto_tol.set_tooltip_text(tr("generar.corregir_automaticamente_tolerancias_tip"))
+    win.chk_auto_tol.connect("toggled", lambda b: None if win._updating else win.ctrl.set_auto_fix_tolerances(b.get_active()))
+    sec.append(win.chk_auto_tol)
     _help(sec, tr("generar.generar_puede_tardar_varios_minutos_si"))
 
     sec = _collapsible(box, tr("generar.opciones_de_exportacion"))

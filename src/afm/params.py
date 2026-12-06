@@ -132,6 +132,9 @@ class Params:
     # Piezas sueltas (plan de plugins §4.5, P3 decidida): un tipo de articulación que necesita una pieza que se arma a mano después de imprimir
     # (`pin_hinge`: el eje de la bisagra) deja de ser print-in-place. Apagado por defecto: el motor rechaza esos tipos si no se enciende.
     allow_loose_pieces: bool = False
+    # «Corregir automáticamente tolerancias al generar articulaciones» (pestaña Generar): si al generar los pasadores de las dos caderas no
+    # dejan la holgura entre sí, se acorta el vástago / se achica la cabeza de `hip_pin` lo justo y se vuelve a generar.
+    auto_fix_tolerances: bool = False
 
     def with_hip_reference(self) -> "Params":
         """Copia con el pasador de cadera de la figura de referencia (cabeza/vástago ≈ 1,9, mm absolutos)."""
@@ -152,6 +155,8 @@ class Params:
             d.pop("joints", None)
         if not d.get("allow_loose_pieces"):          # solo si se enciende: las líneas anteriores (y su `recipe_key`) no cambian
             d.pop("allow_loose_pieces", None)
+        if not d.get("auto_fix_tolerances"):         # ídem
+            d.pop("auto_fix_tolerances", None)
         return d
 
     @classmethod

@@ -1178,7 +1178,12 @@
   "coloreando_la_pose": "Colorindo a pose",
   "coloreo_de_la_pose_cancelado": "Coloração da pose cancelada: as peças aparecem em cor lisa. Marque «Colorir a figura na pose» de novo para repetir.",
   "pose_con_color_encendida": "Pose com cor: pintada com a textura.",
-  "pose_con_color_apagada": "Pose com cor desligada: as peças aparecem em cor lisa."
+  "pose_con_color_apagada": "Pose com cor desligada: as peças aparecem em cor lisa.",
+  "correccion_automatica_de_tolerancias_activada": "Correção automática de tolerâncias ativada: ao gerar, os pinos do quadril são ajustados se não deixarem a folga.",
+  "correccion_automatica_de_tolerancias_apagada": "Correção automática de tolerâncias desativada.",
+  "tolerancias_corregidas": "Tolerâncias dos pinos do quadril corrigidas: haste %{sl0} → %{sl1} mm, cabeça %{hd0} → %{hd1} mm (distância entre cabeças %{sep} mm).",
+  "tolerancias_no_corregidas": "Não foi possível corrigir as tolerâncias do quadril sem ficar abaixo da parede mínima atrás da cabeça ou da relação cabeça/haste: as medidas foram mantidas.",
+  "tolerancias_no_corregidas_propio": "As tolerâncias do quadril não foram corrigidas: a perna tem medidas próprias de pino no perfil de linha; altere-as lá."
  },
  "figure_builder": {
   "sin_soportes_resumen": "Sem suportes: corte a %{corte} mm sobre a cauda; braços girados para frente: %{giro}",
@@ -1724,7 +1729,8 @@
   "color_roles_no_existe": "O pacote de papéis de cor «%{ruta}» não foi encontrado: relocalize-o em Parâmetros › Cor.",
   "color_roles_sin_vista_previa": "A pré-visualização da textura ainda não mostra a cor por papéis (chega com a aba de paleta); ao exportar ela é usada.",
   "el_pie_estandar_path_ya_no": "o pé padrão “%{path}” já não existe: escolha outro ou remova o pé de substituição",
-  "el_pie_estandar_todavia_no_se_puede": "O pé padrão ainda não pode ser combinado com peças de catálogo: remova o pé de substituição ou as peças."
+  "el_pie_estandar_todavia_no_se_puede": "O pé padrão ainda não pode ser combinado com peças de catálogo: remova o pé de substituição ou as peças.",
+  "corrigiendo_tolerancias_de_cadera": "Corrigindo as tolerâncias dos pinos do quadril"
  },
  "step_state": {
   "y_v_mas": "e mais %{v}",
@@ -1839,7 +1845,9 @@
   "bambu_exportar_ahora_tip": "Reescreve só <nome>_bambu.3mf / .obj / .mtl com estas cores na pasta do último «Exportar», sem exportar o resto de novo.",
   "bambu_exportado_listo": "Arquivos para o Bambu Studio escritos",
   "pose_con_color": "Colorir a figura na pose (sentada, sem suportes)",
-  "pose_con_color_tip": "Com a textura ligada (aba Cor), a figura gerada na vista da pose é pintada com a textura. Colorir demora um pouco e roda em segundo plano, com barra de progresso; desligado, cada peça aparece em cor lisa e nada é calculado. Não muda o que é exportado."
+  "pose_con_color_tip": "Com a textura ligada (aba Cor), a figura gerada na vista da pose é pintada com a textura. Colorir demora um pouco e roda em segundo plano, com barra de progresso; desligado, cada peça aparece em cor lisa e nada é calculado. Não muda o que é exportado.",
+  "corregir_automaticamente_tolerancias": "Corrigir automaticamente tolerâncias ao gerar articulações",
+  "corregir_automaticamente_tolerancias_tip": "Ao gerar, se os pinos dos dois quadris não deixam a folga entre si (as cabeças ficam a menos de 2·folga), encurta o comprimento da haste e, se não bastar, estreita a largura da cabeça de «Quadril» o justo, e gera de novo. Os valores novos ficam nos parâmetros. Nunca baixa a parede atrás da cabeça do mínimo nem a relação cabeça/haste de 1,6."
  },
  "miembros": {
   "silueta_del_miembro": "Silhueta do membro",

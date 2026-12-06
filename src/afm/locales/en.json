@@ -1178,7 +1178,12 @@
   "coloreando_la_pose": "Colouring the pose",
   "coloreo_de_la_pose_cancelado": "Pose colouring cancelled: the pieces are shown in a flat colour. Tick «Colour the figure in the pose» again to repeat it.",
   "pose_con_color_encendida": "Coloured pose: painted with the texture.",
-  "pose_con_color_apagada": "Coloured pose off: the pieces are shown in a flat colour."
+  "pose_con_color_apagada": "Coloured pose off: the pieces are shown in a flat colour.",
+  "correccion_automatica_de_tolerancias_activada": "Automatic tolerance fix on: when generating, the hip pins are adjusted if they don't leave the clearance.",
+  "correccion_automatica_de_tolerancias_apagada": "Automatic tolerance fix off.",
+  "tolerancias_corregidas": "Hip pin tolerances fixed: shaft %{sl0} → %{sl1} mm, head %{hd0} → %{hd1} mm (gap between heads %{sep} mm).",
+  "tolerancias_no_corregidas": "The hip tolerances could not be fixed without going under the minimum wall behind the head or the head/shaft ratio: the sizes were left as they were.",
+  "tolerancias_no_corregidas_propio": "The hip tolerances were not fixed: the leg has its own pin sizes in the line profile; change them there."
  },
  "figure_builder": {
   "sin_soportes_resumen": "No supports: cut %{corte} mm above the tail; arms rotated forward: %{giro}",
@@ -1724,7 +1729,8 @@
   "color_roles_no_existe": "The color roles package «%{ruta}» was not found: relocate it in Parameters › Color.",
   "color_roles_sin_vista_previa": "The texture preview does not show role-based color yet (it comes with the palette tab); it is used when exporting.",
   "el_pie_estandar_path_ya_no": "the standard foot “%{path}” no longer exists: choose another or remove the replacement foot",
-  "el_pie_estandar_todavia_no_se_puede": "The standard foot cannot be combined with catalog parts yet: remove the replacement foot or the parts."
+  "el_pie_estandar_todavia_no_se_puede": "The standard foot cannot be combined with catalog parts yet: remove the replacement foot or the parts.",
+  "corrigiendo_tolerancias_de_cadera": "Fixing the hip pin tolerances"
  },
  "step_state": {
   "y_v_mas": "and %{v} more",
@@ -1839,7 +1845,9 @@
   "bambu_exportar_ahora_tip": "Rewrites only <name>_bambu.3mf / .obj / .mtl with these colours in the folder of the last «Export», without exporting everything else again.",
   "bambu_exportado_listo": "Files for Bambu Studio written",
   "pose_con_color": "Colour the figure in the pose (seated, without supports)",
-  "pose_con_color_tip": "With the texture on (Colour tab), the generated figure in the pose view is painted with the texture. Colouring takes a while and runs in the background with a progress bar; when off, each piece is shown in a flat colour and nothing is computed. It does not change what is exported."
+  "pose_con_color_tip": "With the texture on (Colour tab), the generated figure in the pose view is painted with the texture. Colouring takes a while and runs in the background with a progress bar; when off, each piece is shown in a flat colour and nothing is computed. It does not change what is exported.",
+  "corregir_automaticamente_tolerancias": "Automatically fix tolerances when generating joints",
+  "corregir_automaticamente_tolerancias_tip": "When generating, if the two hip pins don't leave the clearance between them (the heads end up closer than 2·clearance), it shortens the shaft length and, if that is not enough, narrows the head width of «Hip» just enough, and generates again. The new values stay in the parameters. It never lowers the wall behind the head below the minimum or the head/shaft ratio below 1.6."
  },
  "miembros": {
   "silueta_del_miembro": "Limb outline",

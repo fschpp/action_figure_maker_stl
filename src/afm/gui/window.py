@@ -820,6 +820,7 @@ class MainWindow(Gtk.ApplicationWindow):
             self.chk_fill_hip.set_active(ctrl.session.project.params.flat_fill_hip)
             self.chk_fill_hip.set_sensitive(self.chk_flat.get_active())
             self.chk_pose_color.set_active(ctrl.pose_color)
+            self.chk_auto_tol.set_active(ctrl.session.project.params.auto_fix_tolerances)
             self.dd_front.set_selected(0 if ctrl.session.project.front == "+Y" else 1)
             self._sync_side_widgets()
             self._rebuild_plane_list()

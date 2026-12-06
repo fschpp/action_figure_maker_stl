@@ -159,6 +159,17 @@ def circle_world(plane: Plane, center, radius: float, n: int = 48) -> np.ndarray
     return c + radius * (np.cos(a)[:, None] * plane.u + np.sin(a)[:, None] * plane.v)
 
 
+def auto_fix_text(fix: dict | None) -> str:
+    """Qué hizo (o por qué no pudo hacer) la corrección automática de tolerancias de cadera, para la barra de estado (vacío sin corrección)."""
+    if not fix:
+        return ""
+    if fix.get("resuelto"):
+        a, b = fix["antes"], fix.get("despues") or fix["pin"]
+        return tr("controller.tolerancias_corregidas", sl0=f"{a.shaft_len:.2f}", sl1=f"{b.shaft_len:.2f}", hd0=f"{a.head_d:.2f}", hd1=f"{b.head_d:.2f}",
+                  sep=f"{fix.get('separacion_despues', 0.0):.2f}") + " "
+    return tr("controller.tolerancias_no_corregidas_propio" if fix.get("motivo") == "propio" else "controller.tolerancias_no_corregidas") + " "
+
+
 def validation_summary(val: dict, clearance: float) -> str:
     """Texto corto del resultado de `pipeline.validate` para la barra de estado."""
     if val["problems"]:
@@ -2767,6 +2778,12 @@ class Controller:
         if a["angulo_apoyo"] is None:
             return (' ' + tr("controller.el_brazo_con_clic_cuelga_cuelga_2", cuelga_mm=f"{a['cuelga_mm']:.1f}"))
         return ((' ' + tr("controller.el_brazo_con_clic_cuelga_cuelga", cuelga_mm=f"{a['cuelga_mm']:.1f}", angulo_apoyo=f"{a['angulo_apoyo']:.0f}", angulo_actual=f"{a['angulo_actual']:.0f}")))
+
+    def set_auto_fix_tolerances(self, on: bool) -> None:
+        """Casilla «Corregir automáticamente tolerancias al generar articulaciones»: se usa al generar (no invalida la figura ya generada)."""
+        self.session.project.params.auto_fix_tolerances = bool(on)
+        self._changed(tr("controller.correccion_automatica_de_tolerancias_activada") if on
+                      else tr("controller.correccion_automatica_de_tolerancias_apagada"), scene=False)
 
     def set_flat_fill_hip(self, on: bool) -> None:
         """Casilla «Rellenar los muslos hasta la pelvis recortada»: solo cambia la exportación sin soportes (no invalida la figura)."""
@@ -5903,7 +5920,7 @@ class Controller:
         else:
             self.plane_faults = {}
             self.generated_once = True
-            self._changed(validation_summary(outcome.validation, self.session.project.params.clearance),
+            self._changed(auto_fix_text(outcome.auto_fix) + validation_summary(outcome.validation, self.session.project.params.clearance),
                           scene=False)
 
     def generate(self, progress=None):

@@ -1178,7 +1178,12 @@
   "coloreando_la_pose": "Coloreando la pose",
   "coloreo_de_la_pose_cancelado": "Coloreo de la pose cancelado: las piezas se ven de color liso. Volvé a tildar «Colorear la figura en la pose» para repetirlo.",
   "pose_con_color_encendida": "Pose con color: se pinta con la textura.",
-  "pose_con_color_apagada": "Pose con color apagada: las piezas se ven de color liso."
+  "pose_con_color_apagada": "Pose con color apagada: las piezas se ven de color liso.",
+  "correccion_automatica_de_tolerancias_activada": "Corrección automática de tolerancias activada: al generar se ajustan los pasadores de cadera si no dejan la holgura.",
+  "correccion_automatica_de_tolerancias_apagada": "Corrección automática de tolerancias apagada.",
+  "tolerancias_corregidas": "Tolerancias corregidas en los pasadores de cadera: vástago %{sl0} → %{sl1} mm, cabeza %{hd0} → %{hd1} mm (separación entre cabezas %{sep} mm).",
+  "tolerancias_no_corregidas": "No se pudieron corregir las tolerancias de cadera sin bajar la pared mínima detrás de la cabeza o la relación cabeza/vástago: se dejaron las medidas como estaban.",
+  "tolerancias_no_corregidas_propio": "No se corrigieron las tolerancias de cadera: la pierna tiene medidas propias de pasador en el perfil de línea; cambialas ahí."
  },
  "figure_builder": {
   "sin_soportes_resumen": "Sin soportes: corte a %{corte} mm sobre la cola; brazos girados hacia adelante: %{giro}",
@@ -1724,7 +1729,8 @@
   "color_roles_no_existe": "No se encuentra el paquete de roles de color «%{ruta}»: relocalizalo en Parámetros › Color.",
   "color_roles_sin_vista_previa": "La vista previa de la textura todavía no muestra el color por roles (llega con la pestaña de paleta); al exportar sí se usa.",
   "el_pie_estandar_path_ya_no": "el pie estándar «%{path}» ya no existe: elegí otro o quitá el pie de reemplazo",
-  "el_pie_estandar_todavia_no_se_puede": "El pie estándar todavía no se puede combinar con piezas de catálogo: quitá el pie de reemplazo o las piezas."
+  "el_pie_estandar_todavia_no_se_puede": "El pie estándar todavía no se puede combinar con piezas de catálogo: quitá el pie de reemplazo o las piezas.",
+  "corrigiendo_tolerancias_de_cadera": "Corrigiendo las tolerancias de los pasadores de cadera"
  },
  "step_state": {
   "y_v_mas": "y %{v} más",
@@ -1839,7 +1845,9 @@
   "bambu_exportar_ahora_tip": "Reescribe solo <nombre>_bambu.3mf / .obj / .mtl con estos colores en la carpeta del último «Exportar», sin volver a exportar lo demás.",
   "bambu_exportado_listo": "Archivos para Bambu Studio escritos",
   "pose_con_color": "Colorear la figura en la pose (sentada, sin soportes)",
-  "pose_con_color_tip": "Con la textura encendida (pestaña Color), la vista de la figura generada en pose se pinta con la textura. Colorear lleva un rato y se hace en segundo plano, con barra de avance; apagado, cada pieza se ve de un color liso y no se calcula nada. No cambia lo que se exporta."
+  "pose_con_color_tip": "Con la textura encendida (pestaña Color), la vista de la figura generada en pose se pinta con la textura. Colorear lleva un rato y se hace en segundo plano, con barra de avance; apagado, cada pieza se ve de un color liso y no se calcula nada. No cambia lo que se exporta.",
+  "corregir_automaticamente_tolerancias": "Corregir automáticamente tolerancias al generar articulaciones",
+  "corregir_automaticamente_tolerancias_tip": "Al generar, si los pasadores de las dos caderas no dejan la holgura entre sí (las cabezas quedan a menos de 2·holgura), acorta el largo del vástago y, si no alcanza, achica el ancho de la cabeza de «Cadera» lo justo, y vuelve a generar. Los valores nuevos quedan en los parámetros. No baja la pared detrás de la cabeza del mínimo ni la relación cabeza/vástago de 1,6."
  },
  "miembros": {
   "silueta_del_miembro": "Silueta del miembro",

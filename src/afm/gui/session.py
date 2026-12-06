@@ -15,7 +15,7 @@ import copy
 import dataclasses
 import json
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 import trimesh
@@ -66,6 +66,8 @@ class CatalogNeeded(FileNotFoundError):
 class BuildOutcome:
     result: P.BuildResult
     validation: dict
+    auto_fix: dict | None = None      # corrección automática de tolerancias que se aplicó al generar (ver `Session.build`), o None
+    limbs: list = field(default_factory=list)      # miembros con los que se construyó y validó (los del proyecto, o los del cuerpo base de catálogo)
 
 
 def _cut_sig(c) -> tuple | None:
@@ -2836,6 +2838,26 @@ class Session:
                              joints=prj.joints, prologue=[PR.BASE_BODY] if needed(prj) else None, epilogue=[PR.VALIDATE])
 
     def build(self, progress=None) -> BuildOutcome:
+        """Genera la figura. Con `params.auto_fix_tolerances`, si los pasadores de las dos caderas no dejan la holgura entre sí
+        (`P.hip_pin_gap_fix`) se ajusta `hip_pin` (vástago más corto, cabeza más angosta) y se genera de nuevo; el resultado trae en
+        `auto_fix` qué se cambió. Los valores nuevos quedan en el proyecto."""
+        outcome = self._build_once(progress)
+        p = self.project.params
+        if not p.auto_fix_tolerances:
+            return outcome
+        fix = P.hip_pin_gap_fix(outcome.result, p, outcome.limbs)
+        if fix is None:
+            return outcome
+        if fix["resuelto"]:
+            if progress:
+                progress(tr("session.corrigiendo_tolerancias_de_cadera"))
+            p.hip_pin = fix["pin"]
+            outcome = self._build_once(progress)
+            fix = {**fix, "despues": p.hip_pin, "validacion_ok": not any("cabezas de las dos caderas" in x for x in outcome.validation["problems"])}
+        outcome.auto_fix = fix
+        return outcome
+
+    def _build_once(self, progress=None) -> BuildOutcome:
         probs = self.problems()
         if probs:
             raise ValueError("; ".join(probs))
@@ -2847,7 +2869,7 @@ class Session:
             if progress:
                 progress(tr("session.validando_la_figura"))
             val = P.validate(res, self.project.params, limbs, joints=res.joint_specs)
-            self.outcome = BuildOutcome(res, val)
+            self.outcome = BuildOutcome(res, val, limbs=list(limbs))
             return self.outcome
         if self.catalog_only():
             return self._build_catalog_only(progress)
@@ -2860,7 +2882,7 @@ class Session:
         if progress:
             progress(tr("session.validando_la_figura"))
         val = P.validate(res, self.project.params, self.project.limbs, joints=self.project.joints)
-        self.outcome = BuildOutcome(res, val)
+        self.outcome = BuildOutcome(res, val, limbs=list(self.project.limbs))
         return self.outcome
 
     def _build_catalog_only(self, progress=None) -> BuildOutcome:
@@ -2880,7 +2902,7 @@ class Session:
         if progress:
             progress(tr("session.validando_la_figura"))
         val = P.validate(res, p, host.limbs, joints=res.joint_specs)
-        self.outcome = BuildOutcome(res, val)
+        self.outcome = BuildOutcome(res, val, limbs=list(host.limbs))
         return self.outcome
 
     def export(self, outdir: str, name: str | None = None, orient: bool = False, max_angle: float = 45.0,
