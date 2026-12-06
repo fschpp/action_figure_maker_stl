@@ -1,5 +1,6 @@
 ## Current Focus — Versión nativa para Windows: probar el zip portable en una PC con Windows 10 (2026-12-05, rama windows_msys2, commit 5b9e6cb)
-**Objetivo inmediato.** El usuario confirma en su VM (instalador de la corrida 47596066451) que el STL se ve y que los clics funcionan.
+**Objetivo inmediato.** Decidir con el usuario el paso siguiente: corregir el ancho de la ventana y preparar la publicación (Fase 4).
+**Verificado por el usuario (2026-12-05 23:38, VM Windows 10, modo compatible).** Güemes: planos, siluetas, generar y exportar (ensamblada + 5 piezas) en `C:\Users\as\Desktop\salida`: «hizo todo bien».
 **Verificado: coma decimal con Mesa (corrida 47596066451, commit `8b397de`).** «sin protección 0.5 se lee 0.0 · con la app: dibuja»; instalar y desinstalar bien.
 **Verificado: modo compatible (corrida 47590461442, 2026-12-05).** En el runner sin OpenGL 3.3 entra solo Mesa: visor y vista previa dibujan; instalar, usar y desinstalar bien. Instalador 142 MB.
 **Verificado: instalador de prueba (corrida 47586374284, 2026-12-05).** `ActionFigureMaker-Setup-x86_64.exe` (101 MB): instalar, usar y desinstalar bien en el CI; los datos del usuario quedan.
@@ -30,7 +31,9 @@
 - [x] Done: Fase 1 — suite completa repetida con el último `main` (2026-12-05, 0 fallas solo de Windows)
 - [x] Done: Fase 1 — motivos de los salteos en Windows (2026-12-05)
 - [x] Done: H1 y H2 en el código; zip portable de prueba (`windows-portable.yml`, 2026-12-05)
-- [/] In Progress: Fase 2 — prueba del portable en una PC con Windows 10 (la hace el usuario)
+- [x] Done: Fase 2 — flujo STL → exportación confirmado por el usuario en una VM con Windows 10 (2026-12-05)
+- [ ] Todo: probar en una PC con placa gráfica real (OpenGL del equipo)
+- [ ] Todo: la ventana no entra en pantallas angostas
 - [x] Done: ícono (Fase 3) e instalador de prueba (Fase 4, `instalador.iss`) (2026-12-05)
 - [ ] Todo: publicación (`windows-release.yml`, README, Fase 4) y aceptación (Fase 5), después de la prueba en la PC
 - [ ] Todo (opcional): revisar que la app no cree nombres reservados de Windows («con») a partir de texto del usuario
