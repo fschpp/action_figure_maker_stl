@@ -35,6 +35,7 @@
 - [ ] Todo (fuera del plan, `main`): Belgrano no valida con manifold3d 3.5.x; resto de las fallas comunes de la suite
 
 ### Latest Blockers/Discoveries
+- Prueba del usuario con el instalador en una VM QEMU/KVM con Windows 10 (2026-12-05 21:42): instala y abre; el visor 3D no dibuja: «Intentando usar EGL pero está desactivado mediante GDK_DISABLE» (mismo síntoma que el runner sin OpenGL 3.3). Falta `diagnostico.txt`.
 - Primer build del portable falló: `git: command not found` en la consola MSYS2 (corrida 47569400582); se usa `github.sha`.
 - En el runner sin OpenGL 3.3: `Trying to use EGL, but it is disabled via GDK_DISABLE` y `wglCreateContextAttribsARB not found`.
 - Los bytes de `muneco_torso.stl` en Windows no son estables entre corridas (dentro de un proceso, sí); la forma coincide con Linux.
