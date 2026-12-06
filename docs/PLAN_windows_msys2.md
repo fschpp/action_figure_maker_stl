@@ -291,7 +291,7 @@ El runner de GitHub no sirve como prueba del visor: hace falta una máquina con 
 
 ### Fase 3: congelado con PyInstaller (M)
 
-- [ ] `arranque.py`, `afm.spec` y entradas: hechos; **falta el ícono**.
+- [x] `arranque.py`, `afm.spec`, entradas e ícono (`afm.ico`, generado desde el SVG del proyecto).
 - [x] En el CI, ejecutar `afm.exe` y una generación de la figura de prueba **sin** `/ucrt64/bin` en el `PATH`.
 
 **Paquete de prueba** ([`windows-portable.yml`](../.github/workflows/windows-portable.yml), [corrida 47570092869](https://github.com/fschpp/action_figure_maker_stl/actions/runs/47570092869), commit `5b9e6cb`): 308 MB descomprimido, 149 MB el artefacto. En una carpeta con espacios y acentos y sin MSYS2 en el `PATH`: importan todas las dependencias, `afm demo` valida con las mismas holguras que Linux y la ventana abre. El runner no tiene OpenGL 3.3, así que ahí visor y vista previa fallan; con Mesa por software (`llvmpipe`, OpenGL 4.6) **los dos dibujan**. `afm diagnostico` (`diagnostico.cmd`) deja ese informe en la PC de prueba.
@@ -302,7 +302,7 @@ El runner de GitHub no sirve como prueba del visor: hace falta una máquina con 
 
 ### Fase 4: instalador y publicación (S)
 
-- [ ] `instalador.iss`.
+- [x] `instalador.iss` (por usuario; asociación `.proyecto` opcional). Probado en el CI ([corrida 47586374284](https://github.com/fschpp/action_figure_maker_stl/actions/runs/47586374284)): instala en silencio, crea el acceso del menú Inicio, `afm demo` y la ventana andan desde lo instalado, y al desinstalar quedan los datos del usuario y se borra la caché. 101 MB. No se probó actualizar sobre una versión anterior ni un usuario sin permisos de administrador.
 - [ ] `windows-release.yml`, disparado con las mismas etiquetas `v*`, que adjunte `.exe`, `.zip` y `SHA256SUMS` al Release. Separado de `flatpak-release.yml` para que una falla de Windows no frene el Flatpak; resolver quién crea el Release para evitar carreras.
 - [ ] Guardar la lista de versiones de paquetes (`pacman -Q`) de cada build. MSYS2 es de actualización continua: sin ese registro no se puede reconstruir ni diagnosticar.
 - [ ] README: sección Windows, incluido el aviso de SmartScreen.
