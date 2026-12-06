@@ -1,5 +1,5 @@
 name: windows-portable
-# Fases 3 y 4 de docs/PLAN_windows_msys2.md: portable + instalador. Solo se publica en Releases con «publicar» (a mano).
+# Fases 3 y 4 de docs/PLAN_windows_msys2.md: portable + instalador. Se publica en Releases al subir una etiqueta vX.Y.Z (junto con el Flatpak de flatpak-release.yml) o a mano con «publicar».
 on:
   workflow_dispatch:
     inputs:
@@ -11,7 +11,8 @@ on:
         description: "Etiqueta del Release (no debe empezar con «v»: esa dispara flatpak-release.yml)"
         default: "windows-v0.2.3-beta.1"
   push:
-    branches: [windows_msys2]
+    tags: ["v*"]
+    branches: [main, windows_msys2]
     paths: [".github/workflows/windows-portable.yml", "packaging/windows/**", "src/**", "pyproject.toml"]
 permissions: { contents: read }
 concurrency: { group: "windows-portable-${{ github.ref }}", cancel-in-progress: true }
@@ -160,6 +161,7 @@ jobs:
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; if ($LASTEXITCODE) { exit $LASTEXITCODE } }
           $v = (Select-String -Path pyproject.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          if ("${{ github.ref_type }}" -eq "tag") { $v = "${{ github.ref_name }}".TrimStart("v") }
           & $iscc "/DVersion=$v" packaging\windows\instalador.iss
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Get-FileHash salida-instalador\*.exe -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } | Set-Content salida-instalador\SHA256SUMS
@@ -197,15 +199,19 @@ jobs:
           Write-Host "instalar, usar y desinstalar: bien"
       - uses: actions/upload-artifact@v4
         with: { name: ActionFigureMaker-instalador-prueba, path: salida-instalador, if-no-files-found: error }
-      - name: Publicar el Release (solo a mano, con todas las pruebas anteriores aprobadas)
-        if: ${{ inputs.publicar }}
+      - name: Publicar en el Release (etiqueta vX.Y.Z, o a mano con «publicar»; solo con todas las pruebas anteriores aprobadas)
+        if: ${{ inputs.publicar || github.ref_type == 'tag' }}
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-          ETIQUETA: ${{ inputs.etiqueta }}
+          ETIQUETA: ${{ github.ref_type == 'tag' && github.ref_name || inputs.etiqueta }}
+          ES_ETIQUETA_V: ${{ github.ref_type == 'tag' }}
         run: |
-          if ($env:ETIQUETA -match '^[vV]') { Write-Host "la etiqueta no puede empezar con v (dispararía flatpak-release.yml)"; exit 1 }
-          $v = (Select-String -Path pyproject.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          $esV = $env:ES_ETIQUETA_V -eq "true"
+          if (-not $esV -and $env:ETIQUETA -match '^[vV]') { Write-Host "a mano, la etiqueta no puede empezar con v (dispararía flatpak-release.yml)"; exit 1 }
+          $v = $env:ETIQUETA.TrimStart("v")
+          if (-not $esV) { $v = (Select-String -Path pyproject.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value }
+          $repo = "${{ github.repository }}"
           $zip = "salida-instalador\ActionFigureMaker-portable-x86_64.zip"
           Compress-Archive -Path dist\ActionFigureMaker -DestinationPath $zip -CompressionLevel Optimal
           Get-FileHash $zip -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } | Add-Content salida-instalador\SHA256SUMS
@@ -213,7 +219,17 @@ jobs:
           $notas = Get-Content packaging\windows\NOTAS_RELEASE.md -Raw -Encoding utf8
           $notas = $notas.Replace("{{VERSION}}", $v).Replace("{{COMMIT}}", "${{ github.sha }}")
           Set-Content "$env:RUNNER_TEMP\notas.md" $notas -Encoding utf8
-          gh release create $env:ETIQUETA --repo ${{ github.repository }} --target ${{ github.sha }} --prerelease `
-            --title "Action Figure Maker $v para Windows (prueba beta)" --notes-file "$env:RUNNER_TEMP\notas.md" `
-            salida-instalador\ActionFigureMaker-Setup-x86_64.exe $zip salida-instalador\SHA256SUMS
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $archivos = @("salida-instalador\ActionFigureMaker-Setup-x86_64.exe", $zip, "salida-instalador\SHA256SUMS")
+          # flatpak-release.yml crea el mismo Release con la misma etiqueta: el que llega primero lo crea, el otro solo sube sus archivos
+          $ok = $false
+          for ($i = 0; $i -lt 6 -and -not $ok; $i++) {
+            gh release view $env:ETIQUETA --repo $repo *> $null
+            if ($LASTEXITCODE -ne 0) {
+              $extra = if ($esV) { @() } else { @("--prerelease") }
+              gh release create $env:ETIQUETA --repo $repo --target ${{ github.sha }} @extra `
+                --title "Action Figure Maker $v" --notes-file "$env:RUNNER_TEMP\notas.md"
+            }
+            gh release upload $env:ETIQUETA @archivos --repo $repo --clobber
+            if ($LASTEXITCODE -eq 0) { $ok = $true } else { Start-Sleep 10 }
+          }
+          if (-not $ok) { exit 1 }

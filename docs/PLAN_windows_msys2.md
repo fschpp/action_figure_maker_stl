@@ -380,3 +380,10 @@ Esto no es asesoramiento legal.
 - Release beta `windows-v0.2.3-beta.1` (pre-release) publicado desde `windows-portable.yml` con `publicar=true`: instalador, zip portable y `SHA256SUMS`. La etiqueta no empieza con «v» para no disparar `flatpak-release.yml`; no se creó `windows-release.yml` aparte (el release sale del mismo flujo que ya pasó todas las pruebas con ese commit).
 - Sin firmar: SmartScreen avisa (documentado en README y notas del release).
 - Pendiente: probar en PC con placa real, usuario sin administrador y actualización; aclarar la licencia de pymeshfix; fusionar `windows_msys2` en `main`.
+
+## Cómo publicar una versión (2026-12-06)
+`git tag v0.2.5 && git push origin v0.2.5` dispara dos flujos a la vez sobre la misma etiqueta:
+- `flatpak-release.yml`: crea o actualiza el Release con los `.flatpak` y el texto del Release.
+- `windows-portable.yml`: construye, corre todas las pruebas (incluido instalar/usar/desinstalar) y, si pasan, sube `ActionFigureMaker-Setup-x86_64.exe`, el `.zip` portable y `SHA256SUMS` al mismo Release (lo crea si todavía no existe y reintenta si el otro lo crea al mismo tiempo). La versión del instalador sale de la etiqueta.
+- Tarda ~25 min en Windows: los archivos aparecen más tarde que los del Flatpak. Si Windows falla, el Flatpak igual se publica; se reintenta con «Re-run» o a mano con `publicar=true` y una etiqueta sin «v».
+- Una etiqueta que no empiece con «v» (por ejemplo `windows-v0.2.3-beta.2`) publica solo Windows, como pre-release, solo a mano desde Actions.
