@@ -718,7 +718,7 @@ class MainWindow(Gtk.ApplicationWindow):
                 self._grip_preview_soon()                          # cambió el canal, la inclinación, el Ø o la mano
             gate(self.btn_open, ctrl.blocked("open"))      # no se cambia de archivo en medio de una tarea
             has_sym = ctrl.session.project.symmetry is not None
-            gate((self.btn_arm, self.btn_leg, self.btn_neck, self.btn_waist, self.btn_hand, self.btn_hand_stl,
+            gate((self.btn_arm, self.btn_leg, self.btn_arm_sym, self.btn_leg_sym, self.btn_neck, self.btn_waist, self.btn_hand, self.btn_hand_stl,
                   self.btn_foot, self.btn_foot_stl), ctrl.blocked("sym"))
             gate((self.btn_neck_floor, self.btn_waist_floor), ctrl.blocked("sym"))
             for place, spin in self.spin_floor.items():            # «Altura sobre el piso»: solo con el plano paralelo al piso puesto

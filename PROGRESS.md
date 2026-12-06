@@ -1,3 +1,16 @@
+## Current Focus — Plano de brazo / pierna tomado del plano de simetría + desplazamiento (2026-12-06, sobre main cf75ee8, rama `plano_desde_simetria`)
+**Hecho.** En Planos → «Brazos y piernas» hay dos botones nuevos, **opcionales** y aparte de los de 3 puntos: «Agregar plano de brazo / pierna desde la simetría (+ corte)». Toman el plano de simetría (x = 0, normal +X en el marco de trabajo) como plano del miembro y dejan el corte a un desplazamiento de él (`LimbSpec.cut_offset`): **brazo 12 mm** (`limbs.DEFAULT_ARM_CUT_X`, nuevo) y **pierna 7 mm** (`DEFAULT_LEG_CUT_X`, el de siempre); se afina con el «Corte a» que ya existía, que queda trabajando sobre el plano recién agregado. Después se dibuja la silueta de costado igual que con 3 puntos. Código: `Session.add_limb_on_symmetry`, `Controller.add_limb_from_symmetry`, botones en `steps/planos.py` (habilitados como los de 3 puntos), textos es/en/pt. Pruebas: `tests/test_limb_plane_from_symmetry.py` (5; una verifica que el prisma de corte es idéntico al de 3 puntos sobre x = 0 con el mismo desplazamiento).
+
+### Todo List
+- [x] Done: sesión, controlador, botones, textos y pruebas
+- [/] In Progress: aplicar el patch y probarlo en la GUI con una figura real (¿12 mm sirve de partida para el brazo?)
+- [ ] Todo (opcional): proponer el desplazamiento del brazo desde la malla (borde del tronco a la altura del hombro) en vez de 12 mm fijos; caja para elegir el desplazamiento antes de crear el plano
+
+### Latest Blockers/Discoveries
+- El soporte ya existía en el motor (`plane_on_symmetry`, `cut_offset`, «Corte a»): lo que faltaba era crear ese plano sin 3 puntos. Con 3 puntos había que acertar un plano con |x| ≤ 0,5 mm y casi lateral.
+- Al brazo sobre la simetría no se le puede dar un desplazamiento «por defecto» desde el motor (`effective_cut_offset` lo rechaza sin `cut_offset`): por eso el botón lo fija explícito.
+- Fallos que ya estaban en main (no son de este cambio): `test_gui_controller.py::test_grip_axis_choice_limits_and_stale`, `test_grip_preview_runs_without_drilling`, `test_grip_preview_with_catalog_hand_when_none_attached`.
+
 ## Current Focus — «Corregir automáticamente tolerancias al generar articulaciones» (2026-12-06, sobre main ca216fe, rama `corregir_tolerancias_cadera`)
 **Hecho.** Casilla nueva en la pestaña Generar (`Params.auto_fix_tolerances`, apagada por defecto y fuera del `.proyecto` mientras esté apagada). Al generar, si `_validate_hip_pin` encuentra que las cabezas de los pasadores de las dos caderas quedan a menos de `2·holgura`, `pipeline.hip_pin_gap_fix` calcula las medidas de `hip_pin` más cercanas a las actuales que dejan la holgura: primero **acorta el largo del vástago** (sin bajar de `min_wall + 2·holgura`, la pared detrás de la cabeza) y, si no alcanza, **achica el ancho de la cabeza** (sin bajar de la relación cabeza/vástago 1,6). `Session.build` aplica los valores nuevos al proyecto, regenera una vez y deja el detalle en `BuildOutcome.auto_fix`; la barra de estado dice «Tolerancias corregidas: vástago a → b mm, cabeza c → d mm». Si no hay forma sin romper esos límites, o la pierna tiene medidas propias en el perfil de línea, no cambia nada y lo avisa. Textos es/en/pt. Pruebas: `tests/test_auto_fix_tolerances.py` (9, con un build real de punta a punta).
 

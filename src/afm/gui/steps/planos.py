@@ -48,6 +48,12 @@ def build(win) -> None:
     win.btn_leg = win._button(tr("planos.agregar_plano_de_pierna_3_puntos"), lambda *_: win.ctrl.start_limb_plane("leg"))
     for b in (win.btn_arm, win.btn_leg):
         sec.append(b)
+    # Opcional, en vez de los 3 puntos: el plano se toma del de simetría y el corte queda a un desplazamiento («Corte a», abajo)
+    win.btn_arm_sym = win._button(tr("planos.agregar_plano_de_brazo_desde_la_simetria"), lambda *_: win.ctrl.add_limb_from_symmetry("arm"))
+    win.btn_leg_sym = win._button(tr("planos.agregar_plano_de_pierna_desde_la_simetria"), lambda *_: win.ctrl.add_limb_from_symmetry("leg"))
+    for b in (win.btn_arm_sym, win.btn_leg_sym):
+        b.set_tooltip_text(tr("planos.desde_la_simetria_tip"))
+        sec.append(b)
     row = Gtk.Box(spacing=6)
     row.append(Gtk.Label(label=tr("planos.corte_a_mm_del_plano_de"), xalign=0, hexpand=True))
     win.spin_cut = Gtk.SpinButton.new_with_range(0.5, 200.0, 0.5)

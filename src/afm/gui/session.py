@@ -24,7 +24,7 @@ from .. import meshio, pipeline as P, solids as S
 from ..head import HEAD_NAME, HeadPinPreview, HeadSpec, head_pin_preview, neck_plane, split_head
 from ..waist import WAIST_NAME, WaistSpec, waist_plane
 from ..joints import JOINT_KIND_BY_LIMB, JointSpec, min_shoulder
-from ..limbs import CROSS_THICKNESS_MM, LimbCut, LimbSpec, PinPreview, check_limb_plane, contact_preview, effective_cut_offset, plane_is_lateral, plane_on_symmetry
+from ..limbs import CROSS_THICKNESS_MM, DEFAULT_ARM_CUT_X, DEFAULT_LEG_CUT_X, LimbCut, LimbSpec, PinPreview, check_limb_plane, contact_preview, effective_cut_offset, plane_is_lateral, plane_on_symmetry
 from ..params import PinSpec
 from ..profile import app_defaults
 
@@ -540,6 +540,21 @@ class Session:
         spec = LimbSpec(name, kind, plane, np.zeros((0, 3)), thickness, auto=auto, extrude=extrude)
         self.project.limbs.append(spec)
         self.outcome = None
+        return spec
+
+    def add_limb_on_symmetry(self, name: str, kind: str, offset: float | None = None) -> LimbSpec:
+        """Miembro cuyo plano se TOMA del plano de simetría (en el marco de trabajo es x = 0, normal +X) más un desplazamiento de corte,
+        en vez de elegir 3 puntos sobre la malla. La silueta se dibuja sobre ese plano (vista de costado) y el miembro se corta a `offset` mm
+        de él (`LimbSpec.cut_offset`; se edita con «Corte a»). Por defecto: `DEFAULT_LEG_CUT_X` en la pierna y `DEFAULT_ARM_CUT_X` en el brazo."""
+        if self.project.symmetry is None:
+            raise ValueError(tr("session.primero_defini_el_plano_de_simetria"))
+        if kind not in ("arm", "leg"):
+            raise ValueError(tr("session.kind_debe_ser_arm_o_leg"))
+        off = float(DEFAULT_LEG_CUT_X if kind == "leg" else DEFAULT_ARM_CUT_X) if offset is None else float(offset)
+        if not np.isfinite(off) or not (0.5 <= off <= 200.0):
+            raise ValueError(tr("session.el_desplazamiento_del_corte_tiene_que"))
+        spec = self.add_limb(name, kind, Plane.from_normal((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), name))
+        spec.cut_offset = off
         return spec
 
     def limb_offset(self, name: str) -> float | None:

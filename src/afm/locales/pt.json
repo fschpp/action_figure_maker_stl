@@ -1183,7 +1183,9 @@
   "correccion_automatica_de_tolerancias_apagada": "Correção automática de tolerâncias desativada.",
   "tolerancias_corregidas": "Tolerâncias dos pinos do quadril corrigidas: haste %{sl0} → %{sl1} mm, cabeça %{hd0} → %{hd1} mm (distância entre cabeças %{sep} mm).",
   "tolerancias_no_corregidas": "Não foi possível corrigir as tolerâncias do quadril sem ficar abaixo da parede mínima atrás da cabeça ou da relação cabeça/haste: as medidas foram mantidas.",
-  "tolerancias_no_corregidas_propio": "As tolerâncias do quadril não foram corrigidas: a perna tem medidas próprias de pino no perfil de linha; altere-as lá."
+  "tolerancias_no_corregidas_propio": "As tolerâncias do quadril não foram corrigidas: a perna tem medidas próprias de pino no perfil de linha; altere-as lá.",
+  "plano_name_desde_la_simetria": "Plano «%{name}» tomado do plano de simetria, com o corte a %{mm} mm (ajuste com «Corte em»). Falta desenhar a silhueta.",
+  "plano_desde_la_simetria_no_sirve": "Não serve: %{e}."
  },
  "figure_builder": {
   "sin_soportes_resumen": "Sem suportes: corte a %{corte} mm sobre a cauda; braços girados para frente: %{giro}",
@@ -2059,7 +2061,10 @@
   "pie_de_reemplazo_stl_3_puntos": "Pé de substituição (STL)… (3 pontos no tornozelo)",
   "invertir_lado_del_pie_del_modelo": "Inverter lado do pé do modelo",
   "volver_al_pie_original": "Voltar ao pé original",
-  "elegi_el_stl_del_pie": "Escolha o STL do pé padrão e marque 3 pontos no tornozelo deste modelo (qualquer uma das duas pernas). O ponto 1 vai no mesmo lugar que ao extrair o pé (p. ex. o lado do dedão): assim fica orientado sem mexer no giro. O pé original do modelo é descartado e o padrão é colado sem escalar (aparece em turquesa); a outra perna sai por espelho. “Pé articulado”: em vez de soldá-lo, o pé sai como peça separada com um pino que entra na perna e gira livre (diminui só se o tornozelo for fino; veja Parâmetros → Pé articulado). Ainda não é possível com peças de catálogo."
+  "elegi_el_stl_del_pie": "Escolha o STL do pé padrão e marque 3 pontos no tornozelo deste modelo (qualquer uma das duas pernas). O ponto 1 vai no mesmo lugar que ao extrair o pé (p. ex. o lado do dedão): assim fica orientado sem mexer no giro. O pé original do modelo é descartado e o padrão é colado sem escalar (aparece em turquesa); a outra perna sai por espelho. “Pé articulado”: em vez de soldá-lo, o pé sai como peça separada com um pino que entra na perna e gira livre (diminui só se o tornozelo for fino; veja Parâmetros → Pé articulado). Ainda não é possível com peças de catálogo.",
+  "agregar_plano_de_brazo_desde_la_simetria": "Adicionar plano do braço a partir da simetria (+ corte)",
+  "agregar_plano_de_pierna_desde_la_simetria": "Adicionar plano da perna a partir da simetria (+ corte)",
+  "desde_la_simetria_tip": "Opcional, em vez de escolher 3 pontos: usa o plano de simetria como plano do membro e deixa o corte a um deslocamento dele (braço 12 mm, perna 7 mm de partida; muda-se com «Corte em»). Depois desenha-se a silhueta de lado, como com 3 pontos."
  },
  "rail": {
   "salta_al_primer_paso_que_todavia": "Salta para o primeiro passo que ainda pede algo (○ falta · ⚠ revisar · ⟳ desatualizado · ▶ pronto para gerar).",

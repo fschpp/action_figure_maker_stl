@@ -1183,7 +1183,9 @@
   "correccion_automatica_de_tolerancias_apagada": "Automatic tolerance fix off.",
   "tolerancias_corregidas": "Hip pin tolerances fixed: shaft %{sl0} → %{sl1} mm, head %{hd0} → %{hd1} mm (gap between heads %{sep} mm).",
   "tolerancias_no_corregidas": "The hip tolerances could not be fixed without going under the minimum wall behind the head or the head/shaft ratio: the sizes were left as they were.",
-  "tolerancias_no_corregidas_propio": "The hip tolerances were not fixed: the leg has its own pin sizes in the line profile; change them there."
+  "tolerancias_no_corregidas_propio": "The hip tolerances were not fixed: the leg has its own pin sizes in the line profile; change them there.",
+  "plano_name_desde_la_simetria": "Plane «%{name}» taken from the symmetry plane, with the cut at %{mm} mm (adjust it with «Cut at»). Its silhouette is still to be drawn.",
+  "plano_desde_la_simetria_no_sirve": "That doesn't work: %{e}."
  },
  "figure_builder": {
   "sin_soportes_resumen": "No supports: cut %{corte} mm above the tail; arms rotated forward: %{giro}",
@@ -2059,7 +2061,10 @@
   "pie_de_reemplazo_stl_3_puntos": "Replacement foot (STL)… (3 points on the ankle)",
   "invertir_lado_del_pie_del_modelo": "Flip the model foot's side",
   "volver_al_pie_original": "Back to the original foot",
-  "elegi_el_stl_del_pie": "Choose the standard foot's STL and mark 3 points on this model's ankle (either leg). Point 1 goes in the same place as when extracting the foot (e.g. the big-toe side): this way it ends up oriented without touching the rotation. The model's original foot is discarded and the standard one is attached unscaled (shown in turquoise); the other leg comes out by mirroring. “Articulated foot”: instead of welding it, the foot comes out as a separate part with a pin that goes into the leg and turns freely (it shrinks only if the ankle is thin; see Parameters → Articulated foot). Not yet available with catalog parts."
+  "elegi_el_stl_del_pie": "Choose the standard foot's STL and mark 3 points on this model's ankle (either leg). Point 1 goes in the same place as when extracting the foot (e.g. the big-toe side): this way it ends up oriented without touching the rotation. The model's original foot is discarded and the standard one is attached unscaled (shown in turquoise); the other leg comes out by mirroring. “Articulated foot”: instead of welding it, the foot comes out as a separate part with a pin that goes into the leg and turns freely (it shrinks only if the ankle is thin; see Parameters → Articulated foot). Not yet available with catalog parts.",
+  "agregar_plano_de_brazo_desde_la_simetria": "Add arm plane from the symmetry plane (+ cut)",
+  "agregar_plano_de_pierna_desde_la_simetria": "Add leg plane from the symmetry plane (+ cut)",
+  "desde_la_simetria_tip": "Optional, instead of picking 3 points: uses the symmetry plane as the limb's plane and puts the cut at an offset from it (arm 12 mm, leg 7 mm to start; change it with «Cut at»). Then you draw the side silhouette, as with 3 points."
  },
  "rail": {
   "salta_al_primer_paso_que_todavia": "Jumps to the first step that still asks for something (○ missing · ⚠ review · ⟳ out of date · ▶ ready to generate).",

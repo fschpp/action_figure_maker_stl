@@ -1183,7 +1183,9 @@
   "correccion_automatica_de_tolerancias_apagada": "Corrección automática de tolerancias apagada.",
   "tolerancias_corregidas": "Tolerancias corregidas en los pasadores de cadera: vástago %{sl0} → %{sl1} mm, cabeza %{hd0} → %{hd1} mm (separación entre cabezas %{sep} mm).",
   "tolerancias_no_corregidas": "No se pudieron corregir las tolerancias de cadera sin bajar la pared mínima detrás de la cabeza o la relación cabeza/vástago: se dejaron las medidas como estaban.",
-  "tolerancias_no_corregidas_propio": "No se corrigieron las tolerancias de cadera: la pierna tiene medidas propias de pasador en el perfil de línea; cambialas ahí."
+  "tolerancias_no_corregidas_propio": "No se corrigieron las tolerancias de cadera: la pierna tiene medidas propias de pasador en el perfil de línea; cambialas ahí.",
+  "plano_name_desde_la_simetria": "Plano «%{name}» tomado del plano de simetría, con el corte a %{mm} mm (ajustalo con «Corte a»). Falta dibujar su silueta.",
+  "plano_desde_la_simetria_no_sirve": "No sirve: %{e}."
  },
  "figure_builder": {
   "sin_soportes_resumen": "Sin soportes: corte a %{corte} mm sobre la cola; brazos girados hacia adelante: %{giro}",
@@ -2059,7 +2061,10 @@
   "pie_de_reemplazo_stl_3_puntos": "Pie de reemplazo (STL)… (3 puntos en el tobillo)",
   "invertir_lado_del_pie_del_modelo": "Invertir lado del pie del modelo",
   "volver_al_pie_original": "Volver al pie original",
-  "elegi_el_stl_del_pie": "Elegí el STL del pie estándar y marcá 3 puntos en el tobillo de este modelo (cualquiera de las dos piernas). El punto 1 va en el mismo lugar que al extraer el pie (p. ej. el lado del dedo gordo): así queda orientado sin tocar el giro. El pie original del modelo se descarta y el estándar se pega sin escalarlo (se ve en turquesa); la otra pierna sale por espejo. «Pie articulado»: en vez de soldarlo, el pie sale como pieza aparte con un pasador que entra en la pierna y gira libre (se achica solo si el tobillo es fino; ver Parámetros → Pie articulado). Con piezas de catálogo todavía no se puede."
+  "elegi_el_stl_del_pie": "Elegí el STL del pie estándar y marcá 3 puntos en el tobillo de este modelo (cualquiera de las dos piernas). El punto 1 va en el mismo lugar que al extraer el pie (p. ej. el lado del dedo gordo): así queda orientado sin tocar el giro. El pie original del modelo se descarta y el estándar se pega sin escalarlo (se ve en turquesa); la otra pierna sale por espejo. «Pie articulado»: en vez de soldarlo, el pie sale como pieza aparte con un pasador que entra en la pierna y gira libre (se achica solo si el tobillo es fino; ver Parámetros → Pie articulado). Con piezas de catálogo todavía no se puede.",
+  "agregar_plano_de_brazo_desde_la_simetria": "Agregar plano de brazo desde la simetría (+ corte)",
+  "agregar_plano_de_pierna_desde_la_simetria": "Agregar plano de pierna desde la simetría (+ corte)",
+  "desde_la_simetria_tip": "Opcional, en vez de elegir 3 puntos: toma el plano de simetría como plano del miembro y deja el corte a un desplazamiento de él (brazo 12 mm, pierna 7 mm de partida; se cambia con «Corte a»). Después se dibuja la silueta de costado, igual que con 3 puntos."
  },
  "rail": {
   "salta_al_primer_paso_que_todavia": "Salta al primer paso que todavía pide algo (○ falta · ⚠ revisar · ⟳ desactualizado · ▶ listo para generar).",

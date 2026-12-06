@@ -32,6 +32,9 @@ def plane_is_lateral(plane: Plane, contact_axis=(1.0, 0.0, 0.0), min_dot: float 
 # Desplazamiento por defecto del corte de la pierna cuando su silueta se dibuja sobre el plano de simetría:
 # cara de contacto a x = 7 mm con la figura normalizada a 100 mm (calibrado con Güemes, Belgrano y Azurduy; ver autosil).
 DEFAULT_LEG_CUT_X = 7.0
+# Punto de partida del corte del brazo cuando su plano se toma del de simetría («Agregar plano de brazo desde la simetría»): el corte NO
+# está en x = 0, así que hay que darle un desplazamiento; con la figura a 100 mm cae cerca del hombro y se afina con «Corte a».
+DEFAULT_ARM_CUT_X = 12.0
 
 
 def plane_on_symmetry(plane: Plane, contact_axis=(1.0, 0.0, 0.0), tol: float = 0.5) -> bool:

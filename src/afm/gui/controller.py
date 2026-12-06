@@ -653,6 +653,26 @@ class Controller:
         self.mode, self.pending_kind = Mode.LIMB_PLANE, kind
         self._changed(tr("controller.plano_del_kind_base_elegi_3", kind_base=_KIND_BASE[kind]))
 
+    def add_limb_from_symmetry(self, kind: str) -> None:
+        """«Agregar plano de brazo / pierna desde la simetría»: el plano se toma del de simetría y el corte queda a un desplazamiento
+        (se afina con «Corte a»), sin elegir 3 puntos sobre la malla. Después hay que dibujar la silueta, igual que con 3 puntos."""
+        if not self._need_loaded():
+            return
+        if kind not in _KIND_BASE:
+            raise ValueError(kind)
+        if self.session.project.symmetry is None:
+            self._changed(tr("controller.primero_defini_el_plano_de_simetria_3"), scene=False)
+            return
+        self.cancel(quiet=True)
+        name = self.unique_name(kind)
+        try:
+            spec = self.session.add_limb_on_symmetry(name, kind)
+        except ValueError as e:
+            self._changed(tr("controller.plano_desde_la_simetria_no_sirve", e=e))
+            return
+        self._last_offset_limb = name                   # el plano nuevo es el que se está trabajando: «Corte a» lo mueve a él
+        self._changed(tr("controller.plano_name_desde_la_simetria", name=name, mm=f"{spec.cut_offset:g}"))
+
     def start_waist_plane(self) -> None:
         if not self._need_loaded():
             return
