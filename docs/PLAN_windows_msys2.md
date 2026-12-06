@@ -283,7 +283,8 @@ De las 38 fallas de Linux se repitieron las pruebas en el entorno de esta sesió
 - [ ] H1 y H2.
 - [ ] Abrir la ventana en una PC o máquina virtual con Windows 10 y revisar: visor, selección con clic, editor de siluetas, vistas previas del catálogo, retoque de color, diálogos de archivos, escalado al 125 % y 150 %.
 - [ ] Probar con GPU Intel y, si se puede, AMD o NVIDIA.
-- [ ] Equipos sin OpenGL 3.3 (máquina virtual, escritorio remoto): decidir entre un mensaje claro o un modo de compatibilidad con Mesa (`mingw-w64-ucrt-x86_64-mesa`, que compila `llvmpipe` y `d3d12`).
+- [x] Equipos sin OpenGL 3.3 (máquina virtual, escritorio remoto): **modo compatible con Mesa** (2026-12-05). `arranque.py` sondea en otro proceso (`afm sonda-gl`) y, si el OpenGL de Windows no alcanza, carga Mesa `llvmpipe` desde `_internal\mesa`; `AFM_OPENGL=software|sistema` lo fuerza. Probado en el CI ([corrida 47590461442](https://github.com/fschpp/action_figure_maker_stl/actions/runs/47590461442)): visor y vista previa dibujan y la app instalada lo usa. Mesa ocupa 177 MB; el instalador pasa de 106 a 142 MB. Mesa se instala después de congelar (si no, PyInstaller la mete suelta). Falta: probarlo en la VM del usuario, la rama «del sistema» con una placa real y los textos de licencia (revisar `mesa\licencias`).
+- Prueba del usuario sin el modo compatible (VM QEMU/KVM, Windows 10 19045): instala, abre e importa todo; visor y vista previa fallan con `wglCreateContextAttribsARB not found`.
 
 **Salida:** flujo completo STL → exportación en una PC real.
 
