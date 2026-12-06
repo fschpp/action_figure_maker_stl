@@ -685,7 +685,7 @@ def run_grip(hand_path: str, outdir: str, spec: GripSpec | None = None, barbs=DE
     plate_out = write_grip_plate(res, os.path.join(outdir, f"{stem}_espadas_prueba.stl"), spec, barbs)
     info = {"mano": hand_out, "placa": plate_out, "canal_natural_mm": round(res.channel.free_d, 3), **res.fit.to_dict(),
             "variantes": grip_variants(spec, barbs)}
-    with open(os.path.join(outdir, f"{stem}_agarre_informe.json"), "w") as f:
+    with open(os.path.join(outdir, f"{stem}_agarre_informe.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump(info, f, indent=2, ensure_ascii=False, default=float)
     return info
 
@@ -834,7 +834,7 @@ def drill_catalog_hand(cat, ref: str, spec: GripSpec | None = None, new_version:
         mesh.export(stl)
         hand_meta = {"formato": H.HAND_FORMAT, "lado_origen": {"izq": "izquierda", "der": "derecha"}.get(old.lado, "izquierda"),
                      "origen_figura": (old.origen or {}).get("figura", ""), "altura_figura_mm": old.altura_figura_mm}
-        with open(H.meta_path(stl), "w", encoding="utf-8") as f:
+        with open(H.meta_path(stl), "w", encoding="utf-8", newline="\n") as f:
             json.dump(hand_meta, f, ensure_ascii=False)
         res = compute_grip(stl, spec, progress)
     new_meta, warns = save_grip_to_catalog(cat, ref, res, new_version)

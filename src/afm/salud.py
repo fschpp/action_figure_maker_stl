@@ -81,7 +81,7 @@ def _write(path: str, d: dict) -> None:
     os.makedirs(folder, exist_ok=True)
     fd, tmp = tempfile.mkstemp(prefix=".salud-", suffix=".tmp", dir=folder)
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
             json.dump(d, fh, ensure_ascii=False, indent=2, sort_keys=True)
             fh.write("\n")
         os.replace(tmp, path)

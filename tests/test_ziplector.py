@@ -16,6 +16,7 @@ def make(tmp_path, entries, name="a.zip"):
         for item in entries:
             n, data, *rest = item
             zi = zipfile.ZipInfo(n, date_time=(1980, 1, 1, 0, 0, 0))
+            zi.filename = zi.orig_filename = n        # en Windows `ZipInfo` cambiaría «\\» por «/» y el caso no se probaría
             zi.compress_type = zipfile.ZIP_DEFLATED
             if rest:
                 zi.external_attr = rest[0]

@@ -28,3 +28,14 @@ El wheel de manifold3d para Pyodide lo compila `.github/workflows/manifold-wheel
 
 ## Modelos
 Las figuras de personajes de terceros usadas como casos de estudio no se distribuyen con el repo ni con el sitio.
+
+## Paquete para Windows (MSYS2 UCRT64)
+El paquete de Windows (`windows-portable.yml`) incluye además Python, GTK 4 y sus bibliotecas, Mesa (modo compatible), PyInstaller y los módulos compilados en la construcción. Las versiones exactas van en `paquetes-msys2.txt` dentro del paquete y los textos de licencia en `licencias\`.
+
+| Paquete | Versión | Licencia |
+|---|---|---|
+| fast-simplification | 0.2.0 | MIT |
+| mapbox_earcut | 1.0.3 | ISC |
+| pymeshfix | 0.18.1 | GPL-3.0 según el archivo `LICENSE` del código fuente; el metadato de PyPI dice AGPL-3.0 |
+
+Pendiente de aclarar: la discrepancia de licencia de pymeshfix (ver arriba) y la lista completa de licencias de las bibliotecas de MSYS2 (se copian tal cual desde `/ucrt64/share/licenses`; no se revisaron una por una). Esto no es asesoramiento legal.

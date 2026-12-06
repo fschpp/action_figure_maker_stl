@@ -645,7 +645,7 @@ class CatalogManagerWindow(Gtk.Window):
             except GLib.Error:
                 return
             try:
-                with open(f.get_path(), "w", encoding="utf-8") as fh:
+                with open(f.get_path(), "w", encoding="utf-8", newline="\n") as fh:
                     fh.write(self._report_text())
                 self.lbl_status.set_text(tr("catalog_window.informe_guardado_en_get_path", get_path=f.get_path()))
             except OSError as exc:

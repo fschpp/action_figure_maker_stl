@@ -89,7 +89,8 @@ def inspect(zf: zipfile.ZipFile, *, allow_fbx: bool = False, max_files: int = MA
         name = zi.filename
         is_dir = name.endswith("/")
         bare = name.rstrip("/")
-        if not bare or _BAD_PATH.search(bare) or bare.startswith("./"):
+        # en Windows `zipfile` convierte «\\» en «/» al leer: el nombre original queda en `orig_filename`
+        if not bare or _BAD_PATH.search(bare) or bare.startswith("./") or "\\" in zi.orig_filename:
             out.findings.append(ZipFinding("CK302", name or "(vacío)", "ruta no permitida (absoluta, con «..», «\\», letra de unidad o caracteres de control)",
                                            "volvé a exportar el paquete con `afm catalogo exportar`"))
             continue

@@ -1395,9 +1395,9 @@ def export_riding(ra: RidingAssembly, outdir: str, name: str = "figura", params=
             import json
 
             say("Escribiendo la lista de piezas…")
-            with open(os.path.join(outdir, f"{name}_lista_de_piezas.json"), "w", encoding="utf-8") as fh:
+            with open(os.path.join(outdir, f"{name}_lista_de_piezas.json"), "w", encoding="utf-8", newline="\n") as fh:
                 json.dump(lst, fh, ensure_ascii=False, indent=2)
-            with open(os.path.join(outdir, f"{name}_lista_de_piezas.md"), "w", encoding="utf-8") as fh:
+            with open(os.path.join(outdir, f"{name}_lista_de_piezas.md"), "w", encoding="utf-8", newline="\n") as fh:
                 fh.write(P.parts_list_markdown(lst))
             info["lista_de_piezas"] = f"{name}_lista_de_piezas.json"
     return info

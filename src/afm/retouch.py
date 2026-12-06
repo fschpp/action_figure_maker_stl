@@ -192,7 +192,7 @@ class Retouch:
         data = Retouch.from_dict(self.to_dict()).to_dict()          # re-valida: nadie dejó una pincelada rota
         path = os.fspath(path)
         tmp = path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
+        with open(tmp, "w", encoding="utf-8", newline="\n") as f:
             json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
             f.write("\n")
         os.replace(tmp, path)

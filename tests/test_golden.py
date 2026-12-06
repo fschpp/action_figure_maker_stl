@@ -49,7 +49,15 @@ def test_real_figure_matches_golden(name, tmp_path):
     if not os.path.exists(golden.golden_path(name)):
         pytest.skip(f"falta tests/golden/{name}.json (python tools/golden.py guardar {name})")
     info = golden.build_figure(name, str(tmp_path))
-    assert golden.compare(golden.snapshot(info), _gold(name)) == []
+    assert golden.compare(golden.snapshot(info), _gold(name), gap_tol=_tolerancia_holgura(name)) == []
+
+
+def _tolerancia_holgura(name):
+    """En Windows dos holguras de pierna difieren hasta 0,012 mm de la dorada (capturada en Linux), igual con MSYS2 que con
+    las ruedas de PyPI. Aceptado el 2026-12-03: docs/PLAN_windows_msys2.md §5, Fase 1."""
+    if sys.platform == "win32" and name in ("guemes", "mickey"):
+        return 0.015
+    return golden.GAP_TOL_MM
 
 
 # --- Güemes por modo A (plan de color, T27): `AFM_SLOW=1`, ≈ 30 s de motor una sola vez -----------------------------------------

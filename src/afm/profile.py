@@ -261,7 +261,7 @@ def save_app_defaults(changes: dict) -> str:
     path = app_defaults_path()
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path) or ".", suffix=".tmp")
-    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+    with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
         json.dump({"formato": DEFAULTS_FORMAT, "cambios": merged}, fh, ensure_ascii=False, indent=2)
     os.replace(tmp, path)
     return path

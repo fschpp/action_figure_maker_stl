@@ -1,0 +1,219 @@
+name: windows-portable
+# Fases 3 y 4 de docs/PLAN_windows_msys2.md: portable + instalador. Solo se publica en Releases con «publicar» (a mano).
+on:
+  workflow_dispatch:
+    inputs:
+      publicar:
+        description: "Publicar el resultado como Release (solo si todas las pruebas de este flujo pasan)"
+        type: boolean
+        default: false
+      etiqueta:
+        description: "Etiqueta del Release (no debe empezar con «v»: esa dispara flatpak-release.yml)"
+        default: "windows-v0.2.3-beta.1"
+  push:
+    branches: [windows_msys2]
+    paths: [".github/workflows/windows-portable.yml", "packaging/windows/**", "src/**", "pyproject.toml"]
+permissions: { contents: read }
+concurrency: { group: "windows-portable-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  portable:
+    runs-on: windows-2022
+    permissions: { contents: write }          # solo lo usa el paso «Publicar», que corre a mano y al final
+    timeout-minutes: 60
+    defaults:
+      run: { shell: "msys2 {0}" }
+    steps:
+      - name: Sin conversión de finales de línea
+        shell: pwsh
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        id: msys2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-python
+            mingw-w64-ucrt-x86_64-python-pip
+            mingw-w64-ucrt-x86_64-python-setuptools
+            mingw-w64-ucrt-x86_64-python-wheel
+            mingw-w64-ucrt-x86_64-gtk4
+            mingw-w64-ucrt-x86_64-adwaita-icon-theme
+            mingw-w64-ucrt-x86_64-python-gobject
+            mingw-w64-ucrt-x86_64-python-cairo
+            mingw-w64-ucrt-x86_64-python-numpy
+            mingw-w64-ucrt-x86_64-python-scipy
+            mingw-w64-ucrt-x86_64-python-pillow
+            mingw-w64-ucrt-x86_64-python-trimesh
+            mingw-w64-ucrt-x86_64-python-shapely
+            mingw-w64-ucrt-x86_64-python-networkx
+            mingw-w64-ucrt-x86_64-python-scikit-image
+            mingw-w64-ucrt-x86_64-python-moderngl
+            mingw-w64-ucrt-x86_64-python-glcontext
+            mingw-w64-ucrt-x86_64-clipper2
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-tbb
+            mingw-w64-ucrt-x86_64-mapbox-earcut
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-nanobind
+            mingw-w64-ucrt-x86_64-python-build
+            mingw-w64-ucrt-x86_64-python-scikit-build-core
+            mingw-w64-ucrt-x86_64-python-setuptools-scm
+            mingw-w64-ucrt-x86_64-python-pytest
+            mingw-w64-ucrt-x86_64-pyinstaller
+            mingw-w64-ucrt-x86_64-ca-certificates
+      - name: Versiones de los paquetes
+        run: pacman -Q | grep '^mingw-w64-ucrt' | tee paquetes-msys2.txt
+      - name: Entorno virtual sobre los paquetes de pacman
+        run: python -m venv --system-site-packages .venv
+      - name: Compilar manifold3d (la versión de pacman cambia la geometría)
+        env: { CMAKE_GENERATOR: Ninja, CC: gcc, CXX: g++ }
+        run: |
+          source .venv/bin/activate
+          bash packaging/windows/compilar_manifold.sh
+      - name: Compilar fast-simplification (obligatoria)
+        env: { CMAKE_GENERATOR: Ninja, CC: gcc, CXX: g++, CXXFLAGS: "-include cstdio" }
+        run: |
+          source .venv/bin/activate
+          python -m pip install --no-deps --no-build-isolation fast-simplification==0.2.0
+      - name: Compilar pymeshfix (con parche para Windows)
+        env: { CMAKE_GENERATOR: Ninja, CC: gcc, CXX: g++ }
+        run: |
+          source .venv/bin/activate
+          bash packaging/windows/compilar_pymeshfix.sh
+      - name: Instalar python-i18n y la app
+        id: app
+        run: |
+          source .venv/bin/activate
+          python -m pip install --no-deps python-i18n==0.3.9
+          python -m pip install --no-deps --no-build-isolation .
+      - name: Congelar con PyInstaller
+        run: |
+          source .venv/bin/activate
+          python -m PyInstaller --noconfirm packaging/windows/afm.spec
+          d=dist/ActionFigureMaker
+          mkdir -p $d/_internal/certs
+          cp /ucrt64/etc/ssl/certs/ca-bundle.crt $d/_internal/certs/
+          # modo compatible: Mesa y todas las DLL de ucrt64 que necesita, en su propia carpeta
+          # Mesa se instala recién ahora: si ya está al congelar, PyInstaller la mete suelta y pisa al OpenGL del equipo
+          if ls $d/_internal/opengl32.dll $d/_internal/libgallium_wgl.dll 2>/dev/null; then echo "OpenGL suelto en el paquete"; exit 1; fi
+          pacman -S --noconfirm --needed mingw-w64-ucrt-x86_64-mesa mingw-w64-ucrt-x86_64-ntldd
+          m=$d/_internal/mesa
+          mkdir -p $m/licencias
+          cp /ucrt64/bin/opengl32.dll $m/
+          [ -f /ucrt64/bin/libgallium_wgl.dll ] && cp /ucrt64/bin/libgallium_wgl.dll $m/
+          for f in $m/*.dll; do ntldd -R "$(cygpath -w "$f")"; done | grep -io '[A-Z]:\\[^(]*ucrt64\\bin\\[^( ]*\.dll' | sort -u | while read -r dll; do cp -n "$(cygpath -u "$dll")" $m/ || true; done
+          for p in mesa llvm-libs zlib zstd libxml2 libffi libiconv xz; do [ -d /ucrt64/share/licenses/$p ] && cp -r /ucrt64/share/licenses/$p $m/licencias/; done
+          ls $m; du -sh $m
+          # licencias de todo lo que va dentro: paquetes de MSYS2 (según paquetes-msys2.txt), módulos de Python compilados aquí y la app
+          l=$d/licencias
+          mkdir -p $l/msys2 $l/python
+          for p in $(pacman -Q | grep '^mingw-w64-ucrt' | cut -d' ' -f1); do
+            n=${p#mingw-w64-ucrt-x86_64-}
+            for c in $n $p; do [ -d /ucrt64/share/licenses/$c ] && cp -r /ucrt64/share/licenses/$c $l/msys2/ && break; done
+          done
+          for di in .venv/lib/python*/site-packages/*.dist-info; do
+            n=$(basename $di .dist-info)
+            mkdir -p $l/python/$n
+            find $di -maxdepth 2 -type f \( -iname 'LICEN*' -o -iname 'COPYING*' -o -iname 'NOTICE*' \) -exec cp {} $l/python/$n/ \;
+          done
+          cp LICENSE THIRD_PARTY.md $l/
+          cp packaging/windows/FUENTE.txt $d/
+          sed -i 's/$/\r/' $d/FUENTE.txt
+          find $l -type f | wc -l
+          cp packaging/windows/LEEME.txt packaging/windows/diagnostico.cmd $d/
+          sed -i 's/$/\r/' $d/LEEME.txt $d/diagnostico.cmd
+          pacman -Q | grep '^mingw-w64-ucrt' > $d/paquetes-msys2.txt
+          echo "${{ github.sha }}" > $d/commit.txt
+          du -sh $d
+      - name: Probar el paquete SIN MSYS2 en el PATH, en una carpeta con espacios y acentos
+        shell: pwsh
+        run: |
+          $dest = "$env:RUNNER_TEMP\Prueba de José"
+          Copy-Item -Recurse dist\ActionFigureMaker $dest
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          Remove-Item Env:MSYSTEM -ErrorAction SilentlyContinue
+          & "$dest\afm.exe" --version
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          # el runner no tiene OpenGL 3.3, como una máquina virtual: tiene que entrar solo el modo compatible
+          & "$dest\afm.exe" diagnostico "$dest\diagnostico.txt"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $informe = Get-Content "$dest\diagnostico.txt" -Raw -Encoding utf8
+          if ($informe -notmatch "modo OpenGL: software" -or $informe -notmatch "visor 3D: llvmpipe" -or $informe -notmatch "fuera de pantalla: llvmpipe" -or $informe -notmatch "con la app: llvmpipe") { Write-Host "el modo compatible no anduvo"; exit 1 }
+          & "$dest\afm.exe" demo --out "$dest\salida"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $p = Start-Process "$dest\ActionFigureMaker.exe" -ArgumentList "`"$dest\salida\muneco.stl`"" -PassThru
+          Start-Sleep 40
+          $log = "$env:LOCALAPPDATA\ActionFigureMaker\afm.log"
+          if (Test-Path $log) { Write-Host "--- afm.log"; Get-Content $log -Encoding utf8 }
+          if ($p.HasExited) { Write-Host "la ventana se cerró sola, código $($p.ExitCode)"; exit 1 }
+          $p.Refresh(); Write-Host "ventana: '$($p.MainWindowTitle)'"
+          if (-not $p.MainWindowTitle) { Write-Host "no hay ventana principal"; Stop-Process $p; exit 1 }
+          Stop-Process $p
+      - uses: actions/upload-artifact@v4
+        with: { name: ActionFigureMaker-portable-prueba, path: dist/ActionFigureMaker, if-no-files-found: error }
+      - name: Armar el instalador (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; if ($LASTEXITCODE) { exit $LASTEXITCODE } }
+          $v = (Select-String -Path pyproject.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          & $iscc "/DVersion=$v" packaging\windows\instalador.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-FileHash salida-instalador\*.exe -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } | Set-Content salida-instalador\SHA256SUMS
+          Get-ChildItem salida-instalador | ForEach-Object { "$($_.Name) $($_.Length)" }
+      - name: Instalar, usar y desinstalar (los datos del usuario quedan)
+        shell: pwsh
+        run: |
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          Remove-Item Env:MSYSTEM -ErrorAction SilentlyContinue
+          $app = "$env:LOCALAPPDATA\Programs\ActionFigureMaker"
+          $datos = "$env:LOCALAPPDATA\ActionFigureMaker"
+          $silencio = "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"
+          $p = Start-Process salida-instalador\ActionFigureMaker-Setup-x86_64.exe -ArgumentList ($silencio + "/CURRENTUSER" + "/TASKS=proyecto") -Wait -PassThru
+          if ($p.ExitCode) { Write-Host "el instalador devolvió $($p.ExitCode)"; exit 1 }
+          $menu = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Action Figure Maker\Action Figure Maker.lnk"
+          if (-not (Test-Path $menu)) { Write-Host "falta el acceso del menú Inicio"; exit 1 }
+          & "$app\afm.exe" demo --out "$env:RUNNER_TEMP\demo instalado"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force "$datos\datos", "$datos\cache" | Out-Null
+          Set-Content "$datos\datos\mio.txt" "catálogo del usuario"
+          Set-Content "$datos\cache\tmp.txt" "caché"
+          $g = Start-Process "$app\ActionFigureMaker.exe" -PassThru
+          Start-Sleep 30
+          if ($g.HasExited) { Write-Host "la app instalada se cerró sola"; exit 1 }
+          Get-Content "$datos\afm.log" -Encoding utf8
+          if ((Get-Content "$datos\afm.log" -Raw -Encoding utf8) -notmatch "modo compatible") { Write-Host "la app instalada no usó el modo compatible"; exit 1 }
+          Stop-Process $g; Start-Sleep 3
+          $u = Start-Process "$app\unins000.exe" -ArgumentList $silencio -Wait -PassThru
+          if ($u.ExitCode) { Write-Host "el desinstalador devolvió $($u.ExitCode)"; exit 1 }
+          Start-Sleep 5
+          if (Test-Path "$app\ActionFigureMaker.exe") { Write-Host "quedó el programa"; exit 1 }
+          if (Test-Path $menu) { Write-Host "quedó el acceso del menú"; exit 1 }
+          if (-not (Test-Path "$datos\datos\mio.txt")) { Write-Host "se borraron datos del usuario"; exit 1 }
+          if (Test-Path "$datos\cache\tmp.txt") { Write-Host "quedó la caché"; exit 1 }
+          Write-Host "instalar, usar y desinstalar: bien"
+      - uses: actions/upload-artifact@v4
+        with: { name: ActionFigureMaker-instalador-prueba, path: salida-instalador, if-no-files-found: error }
+      - name: Publicar el Release (solo a mano, con todas las pruebas anteriores aprobadas)
+        if: ${{ inputs.publicar }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ETIQUETA: ${{ inputs.etiqueta }}
+        run: |
+          if ($env:ETIQUETA -match '^[vV]') { Write-Host "la etiqueta no puede empezar con v (dispararía flatpak-release.yml)"; exit 1 }
+          $v = (Select-String -Path pyproject.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          $zip = "salida-instalador\ActionFigureMaker-portable-x86_64.zip"
+          Compress-Archive -Path dist\ActionFigureMaker -DestinationPath $zip -CompressionLevel Optimal
+          Get-FileHash $zip -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } | Add-Content salida-instalador\SHA256SUMS
+          Get-Content salida-instalador\SHA256SUMS
+          $notas = Get-Content packaging\windows\NOTAS_RELEASE.md -Raw -Encoding utf8
+          $notas = $notas.Replace("{{VERSION}}", $v).Replace("{{COMMIT}}", "${{ github.sha }}")
+          Set-Content "$env:RUNNER_TEMP\notas.md" $notas -Encoding utf8
+          gh release create $env:ETIQUETA --repo ${{ github.repository }} --target ${{ github.sha }} --prerelease `
+            --title "Action Figure Maker $v para Windows (prueba beta)" --notes-file "$env:RUNNER_TEMP\notas.md" `
+            salida-instalador\ActionFigureMaker-Setup-x86_64.exe $zip salida-instalador\SHA256SUMS
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }

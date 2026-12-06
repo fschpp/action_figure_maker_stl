@@ -154,7 +154,7 @@ def test_fbx_de_color_solo_viaja_con_permitir_fbx(cat, tmp_path):
         assert not any(n.endswith(".fbx") for n in pz.namelist())
         ficha = json.loads(pz.read("piezas/brazo/brazo-test-01@1.pieza.json"))
     assert not ficha.get("color")                                         # la pieza sale sin color, como en `exportar`
-    con = I.prepare_legacy(z, str(tmp_path / "con.zip"), allow_fbx=True, **INFO)
+    con = I.prepare_legacy(z, str(tmp_path / "con_fbx.zip"), allow_fbx=True, **INFO)
     assert not any(d.endswith(".fbx") for d in con.descartados)
     with zipfile.ZipFile(con.path) as pz:
         assert "piezas/brazo/brazo-test-01@1.fbx" in pz.namelist()

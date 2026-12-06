@@ -2921,7 +2921,7 @@ class Session:
             self._export_cz = (self.outcome, colorize)                          # el selector y la vista del 3MF salen de estas piezas
         if bambu_opt is not None and colorize is None:
             info["bambu_omitido"] = "sin_color"                                 # pidió el 3MF pero la figura no tiene color: no hay qué escribir
-        with open(os.path.join(outdir, f"{name}_informe.json"), "w") as f:
+        with open(os.path.join(outdir, f"{name}_informe.json"), "w", encoding="utf-8", newline="\n") as f:
             json.dump(info, f, indent=2, default=float)
         self.save_project(os.path.join(outdir, f"{name}.proyecto"))
         return info
@@ -2933,7 +2933,7 @@ class Session:
         d["source"] = os.path.abspath(self.stl_path) if self.stl_path else None
         if self.catalog_origin is not None and not self.stl_path:      # sin esto el proyecto no se podría reabrir sin STL
             d["catalogo_solo"] = {**self.catalog_origin, **({"ruta": os.path.abspath(self.catalog_root)} if self.catalog_root else {})}
-        with open(path, "w") as f:
+        with open(path, "w", encoding="utf-8", newline="\n") as f:
             json.dump(d, f, indent=2)
 
     @classmethod
@@ -2943,7 +2943,7 @@ class Session:
         `catalog_root`, o en la carpeta donde se armó."""
         from ..catalog_project import origin
 
-        with open(path) as f:
+        with open(path, encoding="utf-8") as f:
             d = json.load(f)
         src = stl_path or d.get("source")
         if src and os.path.exists(src):

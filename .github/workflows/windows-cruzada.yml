@@ -1,0 +1,130 @@
+name: windows-cruzada
+# Prueba cruzada de catálogos (docs/PLAN_windows_msys2.md): la geometría de Windows difiere un poco de la de Linux
+# (aceptado), así que hay que comprobar que un catálogo creado en un sistema se instala, se verifica y arma la misma
+# figura en el otro. Linux crea → Windows usa y crea → Linux usa lo de Windows.
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [windows_msys2]
+    paths: [".github/workflows/windows-cruzada.yml", ".github/cruzada/**", "packaging/windows/**", "src/**", "pyproject.toml"]
+permissions: { contents: read }
+concurrency: { group: "windows-cruzada-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  linux-crea:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Entorno con las mismas versiones que Windows
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install -q . manifold3d==3.5.5 mapbox_earcut==1.0.3
+      - name: Crear un catálogo en Linux
+        run: .venv/bin/python .github/cruzada/cruzada.py crear crea-linux
+      - uses: actions/upload-artifact@v4
+        with:
+          name: catalogo-linux
+          path: |
+            crea-linux/paquete.zip
+            crea-linux/resumen.json
+          if-no-files-found: error
+
+  windows:
+    needs: linux-crea
+    runs-on: windows-2022
+    timeout-minutes: 60
+    defaults:
+      run: { shell: "msys2 {0}" }
+    steps:
+      - name: Sin conversión de finales de línea
+        shell: pwsh
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        id: msys2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-python
+            mingw-w64-ucrt-x86_64-python-pip
+            mingw-w64-ucrt-x86_64-python-setuptools
+            mingw-w64-ucrt-x86_64-python-wheel
+            mingw-w64-ucrt-x86_64-python-numpy
+            mingw-w64-ucrt-x86_64-python-scipy
+            mingw-w64-ucrt-x86_64-python-pillow
+            mingw-w64-ucrt-x86_64-python-trimesh
+            mingw-w64-ucrt-x86_64-python-shapely
+            mingw-w64-ucrt-x86_64-python-networkx
+            mingw-w64-ucrt-x86_64-python-scikit-image
+            mingw-w64-ucrt-x86_64-clipper2
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-tbb
+            mingw-w64-ucrt-x86_64-mapbox-earcut
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-nanobind
+            mingw-w64-ucrt-x86_64-python-build
+            mingw-w64-ucrt-x86_64-python-scikit-build-core
+            mingw-w64-ucrt-x86_64-python-setuptools-scm
+      - name: Entorno e instalación
+        env: { CMAKE_GENERATOR: Ninja, CC: gcc, CXX: g++ }
+        run: |
+          python -m venv --system-site-packages .venv
+          source .venv/bin/activate
+          bash packaging/windows/compilar_manifold.sh
+          CXXFLAGS="-include cstdio" python -m pip install --no-deps --no-build-isolation fast-simplification==0.2.0
+          bash packaging/windows/compilar_pymeshfix.sh
+          python -m pip install --no-deps python-i18n==0.3.9
+          python -m pip install --no-deps --no-build-isolation .
+      - uses: actions/download-artifact@v4
+        with: { name: catalogo-linux, path: de-linux }
+      # Consola de Windows sin MSYSTEM ni PYTHONUTF8: lo más parecido a la app instalada.
+      - name: Usar en Windows el catálogo creado en Linux
+        shell: pwsh
+        run: |
+          Remove-Item Env:MSYSTEM -ErrorAction SilentlyContinue
+          $env:PATH = "${{ steps.msys2.outputs.msys2-location }}\ucrt64\bin;$env:PATH"
+          & .\.venv\bin\python.exe .github\cruzada\cruzada.py usar de-linux\paquete.zip uso-en-windows
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & .\.venv\bin\python.exe .github\cruzada\cruzada.py comparar de-linux\resumen.json uso-en-windows\resumen.json
+          exit $LASTEXITCODE
+      - name: Crear un catálogo en Windows
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          Remove-Item Env:MSYSTEM -ErrorAction SilentlyContinue
+          $env:PATH = "${{ steps.msys2.outputs.msys2-location }}\ucrt64\bin;$env:PATH"
+          & .\.venv\bin\python.exe .github\cruzada\cruzada.py crear crea-windows
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: catalogo-windows
+          path: |
+            crea-windows/paquete.zip
+            crea-windows/resumen.json
+          if-no-files-found: error
+
+  linux-verifica:
+    needs: [linux-crea, windows]
+    if: ${{ !cancelled() && needs.linux-crea.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Entorno con las mismas versiones que Windows
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install -q . manifold3d==3.5.5 mapbox_earcut==1.0.3
+      - uses: actions/download-artifact@v4
+        with: { name: catalogo-windows, path: de-windows }
+      - name: Usar en Linux el catálogo creado en Windows
+        run: |
+          .venv/bin/python .github/cruzada/cruzada.py usar de-windows/paquete.zip uso-en-linux
+          .venv/bin/python .github/cruzada/cruzada.py comparar de-windows/resumen.json uso-en-linux/resumen.json
+      - uses: actions/download-artifact@v4
+        with: { name: catalogo-linux, path: de-linux }
+      - name: Informativo, creado en Linux contra creado en Windows (los hashes difieren)
+        run: .venv/bin/python .github/cruzada/cruzada.py comparar de-linux/resumen.json de-windows/resumen.json || true

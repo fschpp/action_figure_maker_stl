@@ -196,11 +196,11 @@ class Colorizer:
         """`<fig>_ensamblada.obj` + `.mtl` en la carpeta de color: todas las piezas en un solo archivo (un `o` y un material por pieza, cada
         material con el PNG de su pieza), para importar la figura entera en Bambu Studio. Los índices `v`/`vt` son globales."""
         base = f"{fig_name}_ensamblada"
-        with open(os.path.join(cdir, f"{base}.mtl"), "w", encoding="utf-8") as fh:
+        with open(os.path.join(cdir, f"{base}.mtl"), "w", encoding="utf-8", newline="\n") as fh:
             for b, *_rest, png in parts:
                 fh.write(f"newmtl {b}\nKa 1 1 1\nKd 1 1 1\nKs 0 0 0\nd 1\nillum 1\nmap_Kd {png}\n\n")
         off = 0
-        with open(os.path.join(cdir, f"{base}.obj"), "w", encoding="utf-8") as fh:
+        with open(os.path.join(cdir, f"{base}.obj"), "w", encoding="utf-8", newline="\n") as fh:
             fh.write(f"mtllib {base}.mtl\n")
             for b, V, uv, F, _png in parts:
                 fh.write(f"o {b}\n")
@@ -284,9 +284,9 @@ class Colorizer:
             img = Image.fromarray(np.ascontiguousarray(bk.atlas), "RGB")
             img.save(os.path.join(cdir, png))
             if not textures_only:
-                with open(os.path.join(cdir, f"{base}.mtl"), "w", encoding="utf-8") as fh:
+                with open(os.path.join(cdir, f"{base}.mtl"), "w", encoding="utf-8", newline="\n") as fh:
                     fh.write(f"newmtl {base}\nKa 1 1 1\nKd 1 1 1\nKs 0 0 0\nd 1\nillum 1\nmap_Kd {png}\n")
-                with open(os.path.join(cdir, f"{base}.obj"), "w", encoding="utf-8") as fh:
+                with open(os.path.join(cdir, f"{base}.obj"), "w", encoding="utf-8", newline="\n") as fh:
                     fh.write(f"mtllib {base}.mtl\no {base}\n")
                     fh.write("".join(f"v {x:.6f} {y:.6f} {z:.6f}\n" for x, y, z in V))
                     fh.write("".join(f"vt {u:.6f} {v:.6f}\n" for u, v in uv))
@@ -318,6 +318,6 @@ class Colorizer:
                                        (self.palette_report or {}).get("roles"), orientation, self.bambu, col=self.bambu_collected(),
                                        extras=self._bambu_extras())
         out["segundos"] = round(float(sum(i["segundos"] for *_x, i in self.pieces.values())), 2)
-        with open(os.path.join(outdir, out["informe"]), "w", encoding="utf-8") as fh:
+        with open(os.path.join(outdir, out["informe"]), "w", encoding="utf-8", newline="\n") as fh:
             json.dump(out, fh, ensure_ascii=False, indent=2, default=float)
         return out

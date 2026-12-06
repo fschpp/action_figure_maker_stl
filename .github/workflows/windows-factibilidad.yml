@@ -1,0 +1,127 @@
+name: windows-factibilidad
+# Fase 0 de docs/PLAN_windows_msys2.md: ¿compila y pasa las pruebas doradas en Windows con MSYS2 (UCRT64)?
+# No empaqueta nada ni prueba la interfaz.
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [windows_msys2]
+    paths-ignore: ["**.md"]
+permissions: { contents: read }
+concurrency: { group: "windows-factibilidad-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  msys2:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    defaults:
+      run: { shell: "msys2 {0}" }
+    steps:
+      - name: Sin conversión de finales de línea
+        shell: pwsh
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        id: msys2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-python
+            mingw-w64-ucrt-x86_64-python-pip
+            mingw-w64-ucrt-x86_64-python-setuptools
+            mingw-w64-ucrt-x86_64-python-wheel
+            mingw-w64-ucrt-x86_64-gtk4
+            mingw-w64-ucrt-x86_64-adwaita-icon-theme
+            mingw-w64-ucrt-x86_64-python-gobject
+            mingw-w64-ucrt-x86_64-python-cairo
+            mingw-w64-ucrt-x86_64-python-numpy
+            mingw-w64-ucrt-x86_64-python-scipy
+            mingw-w64-ucrt-x86_64-python-pillow
+            mingw-w64-ucrt-x86_64-python-trimesh
+            mingw-w64-ucrt-x86_64-python-shapely
+            mingw-w64-ucrt-x86_64-python-networkx
+            mingw-w64-ucrt-x86_64-python-scikit-image
+            mingw-w64-ucrt-x86_64-python-moderngl
+            mingw-w64-ucrt-x86_64-python-glcontext
+            mingw-w64-ucrt-x86_64-clipper2
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-tbb
+            mingw-w64-ucrt-x86_64-mapbox-earcut
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-nanobind
+            mingw-w64-ucrt-x86_64-python-build
+            mingw-w64-ucrt-x86_64-python-scikit-build-core
+            mingw-w64-ucrt-x86_64-python-setuptools-scm
+            mingw-w64-ucrt-x86_64-python-pytest
+      - name: Versiones de los paquetes
+        run: pacman -Q | grep '^mingw-w64-ucrt' | tee paquetes-msys2.txt
+      - name: Entorno virtual sobre los paquetes de pacman
+        run: python -m venv --system-site-packages .venv
+      - name: Compilar manifold3d (la versión de pacman cambia la geometría)
+        env: { CMAKE_GENERATOR: Ninja, CC: gcc, CXX: g++ }
+        run: |
+          source .venv/bin/activate
+          bash packaging/windows/compilar_manifold.sh
+      - name: Compilar fast-simplification (obligatoria)
+        env: { CMAKE_GENERATOR: Ninja, CC: gcc, CXX: g++, CXXFLAGS: "-include cstdio" }
+        run: |
+          source .venv/bin/activate
+          python -m pip install --no-deps --no-build-isolation fast-simplification==0.2.0
+      - name: Compilar pymeshfix (con parche para Windows)
+        env: { CMAKE_GENERATOR: Ninja, CC: gcc, CXX: g++ }
+        run: |
+          source .venv/bin/activate
+          bash packaging/windows/compilar_pymeshfix.sh
+      - name: Instalar python-i18n y la app
+        id: app
+        run: |
+          source .venv/bin/activate
+          python -m pip install --no-deps python-i18n==0.3.9
+          python -m pip install --no-deps --no-build-isolation .
+      - name: Importar todo
+        run: |
+          source .venv/bin/activate
+          python -c "import gi; gi.require_version('Gtk','4.0'); from gi.repository import Gtk; import cairo, numpy, scipy, PIL, trimesh, shapely, networkx, skimage, moderngl, manifold3d, mapbox_earcut, fast_simplification, pymeshfix, i18n, afm; print('OK: GTK', Gtk.get_major_version(), Gtk.get_minor_version(), Gtk.get_micro_version())"
+      - name: Pruebas doradas (entorno MSYS2)
+        if: ${{ !cancelled() && steps.app.outcome == 'success' }}
+        env: { PYTHONUTF8: "1" }
+        run: |
+          source .venv/bin/activate
+          python -m pytest -q -p no:cacheprovider tests/test_golden.py
+      - name: Pruebas de paridad (figuras reales y las sensibles a manifold3d)
+        if: ${{ !cancelled() && steps.app.outcome == 'success' }}
+        env: { PYTHONUTF8: "1", AFM_GOLDEN_FULL: "1" }
+        run: |
+          source .venv/bin/activate
+          mapfile -t pruebas < <(tr -d '\r' < packaging/windows/pruebas_paridad.txt)
+          python -m pytest -vv -p no:cacheprovider -rf "${pruebas[@]}"
+      - name: Pruebas de las correcciones propias de Windows (consola sin MSYSTEM)
+        if: ${{ !cancelled() && steps.app.outcome == 'success' }}
+        shell: pwsh
+        env: { PYTHONUTF8: "1" }
+        run: |
+          Remove-Item Env:MSYSTEM -ErrorAction SilentlyContinue
+          $env:PATH = "${{ steps.msys2.outputs.msys2-location }}\ucrt64\bin;$env:PATH"
+          & .\.venv\bin\python.exe -m pytest -p no:cacheprovider -q -rf tests/test_gui_pin.py tests/test_pin_aid.py tests/test_guide.py tests/test_papelera.py tests/test_windows_arranque.py tests/test_texto_utf8.py tests/test_carpetas.py tests/test_ziplector.py tests/test_webapi.py tests/test_exportar.py tests/test_instalar_heredado.py tests/test_mount_report.py tests/test_weapon_travels.py tests/test_color_cli.py tests/test_packaging.py tests/test_gui_controller.py::test_delete_catalog_sends_folder_to_system_trash_and_forgets_it
+          exit $LASTEXITCODE
+      - name: Reparación de mallas con pymeshfix
+        if: ${{ !cancelled() && steps.app.outcome == 'success' }}
+        env: { PYTHONUTF8: "1" }
+        run: |
+          source .venv/bin/activate
+          python -m pytest -q -p no:cacheprovider tests/test_repair_meshfix.py
+      - name: Pruebas doradas (consola de Windows sin MSYSTEM, como la app instalada)
+        if: ${{ !cancelled() && steps.app.outcome == 'success' }}
+        shell: pwsh
+        env: { PYTHONUTF8: "1" }
+        run: |
+          Remove-Item Env:MSYSTEM -ErrorAction SilentlyContinue
+          $env:PATH = "${{ steps.msys2.outputs.msys2-location }}\ucrt64\bin;$env:PATH"
+          & .\.venv\bin\python.exe -c "import os, sys; print('separador:', os.sep, '| MSYSTEM:', os.environ.get('MSYSTEM')); sys.exit(os.sep != chr(92))"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & .\.venv\bin\python.exe -m pytest -q -p no:cacheprovider tests/test_golden.py tests/test_repair_meshfix.py
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: paquetes-msys2, path: paquetes-msys2.txt, if-no-files-found: ignore }

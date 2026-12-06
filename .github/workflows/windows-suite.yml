@@ -1,0 +1,105 @@
+name: windows-suite
+# Fase 1 de docs/PLAN_windows_msys2.md: línea base de la suite completa en Windows (MSYS2) y en Linux con las
+# mismas versiones de manifold3d y mapbox_earcut, para separar fallas propias de Windows de las que ya existen.
+# Es diagnóstico: tarda mucho (unos 50 min) y solo se dispara cuando cambia este archivo o el empaquetado.
+# Los resultados se anotan en docs/PLAN_windows_msys2.md.
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [windows_msys2]
+    paths: [".github/workflows/windows-suite.yml", "packaging/windows/**"]
+permissions: { contents: read }
+concurrency: { group: "windows-suite-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 300
+    defaults:
+      run: { shell: "msys2 {0}" }
+    steps:
+      - name: Sin conversión de finales de línea
+        shell: pwsh
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        id: msys2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-python
+            mingw-w64-ucrt-x86_64-python-pip
+            mingw-w64-ucrt-x86_64-python-setuptools
+            mingw-w64-ucrt-x86_64-python-wheel
+            mingw-w64-ucrt-x86_64-gtk4
+            mingw-w64-ucrt-x86_64-adwaita-icon-theme
+            mingw-w64-ucrt-x86_64-python-gobject
+            mingw-w64-ucrt-x86_64-python-cairo
+            mingw-w64-ucrt-x86_64-python-numpy
+            mingw-w64-ucrt-x86_64-python-scipy
+            mingw-w64-ucrt-x86_64-python-pillow
+            mingw-w64-ucrt-x86_64-python-trimesh
+            mingw-w64-ucrt-x86_64-python-shapely
+            mingw-w64-ucrt-x86_64-python-networkx
+            mingw-w64-ucrt-x86_64-python-scikit-image
+            mingw-w64-ucrt-x86_64-python-moderngl
+            mingw-w64-ucrt-x86_64-python-glcontext
+            mingw-w64-ucrt-x86_64-clipper2
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-tbb
+            mingw-w64-ucrt-x86_64-mapbox-earcut
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-nanobind
+            mingw-w64-ucrt-x86_64-python-build
+            mingw-w64-ucrt-x86_64-python-scikit-build-core
+            mingw-w64-ucrt-x86_64-python-setuptools-scm
+            mingw-w64-ucrt-x86_64-python-pytest
+            mingw-w64-ucrt-x86_64-python-pytest-xdist
+            mingw-w64-ucrt-x86_64-python-pytest-timeout
+            mingw-w64-ucrt-x86_64-python-jsonschema
+            mingw-w64-ucrt-x86_64-python-rtree
+            mingw-w64-ucrt-x86_64-python-yaml
+            mingw-w64-ucrt-x86_64-python-lxml
+      - name: Entorno e instalación
+        env: { CMAKE_GENERATOR: Ninja, CC: gcc, CXX: g++ }
+        run: |
+          python -m venv --system-site-packages .venv
+          source .venv/bin/activate
+          bash packaging/windows/compilar_manifold.sh
+          CXXFLAGS="-include cstdio" python -m pip install --no-deps --no-build-isolation fast-simplification==0.2.0
+          bash packaging/windows/compilar_pymeshfix.sh
+          python -m pip install --no-deps python-i18n==0.3.9
+          python -m pip install --no-deps --no-build-isolation -e .
+      - name: Suite completa (consola de Windows, sin MSYSTEM)
+        shell: pwsh
+        env: { PYTHONUTF8: "1", AFM_GOLDEN_FULL: "1" }
+        run: |
+          Remove-Item Env:MSYSTEM -ErrorAction SilentlyContinue
+          $env:PATH = "${{ steps.msys2.outputs.msys2-location }}\ucrt64\bin;$env:PATH"
+          & .\.venv\bin\python.exe -m pytest -p no:cacheprovider -n 4 --dist worksteal --timeout 900 -q -rfEs --junitxml=windows.xml tests
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: suite-windows, path: windows.xml, if-no-files-found: warn }
+
+  linux-referencia:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependencias del sistema
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-venv python3-gi python3-gi-cairo gir1.2-gtk-4.0 xvfb xauth libegl1 libgl1
+      - name: Entorno con las mismas versiones que Windows
+        run: |
+          python3 -m venv --system-site-packages .venv
+          .venv/bin/pip install -q -e . manifold3d==3.5.5 mapbox_earcut==1.0.3 moderngl pillow pytest pytest-xdist pytest-timeout jsonschema rtree pyyaml lxml matplotlib
+      - name: Suite completa
+        env: { AFM_GOLDEN_FULL: "1" }
+        run: xvfb-run -a .venv/bin/python -m pytest -p no:cacheprovider -n 4 --dist worksteal --timeout 900 -q -rfEs --junitxml=linux.xml tests
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: suite-linux, path: linux.xml, if-no-files-found: warn }

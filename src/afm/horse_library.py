@@ -127,7 +127,7 @@ class HorseLibrary:
         try:
             shutil.copyfile(stl_path, os.path.join(tmp, MODEL_FILE))
             load_horse_mesh(spec, base_dir=tmp, repair=repair)                 # levanta HorseError si no sirve
-            with open(os.path.join(tmp, META_FILE), "w", encoding="utf-8") as fh:
+            with open(os.path.join(tmp, META_FILE), "w", encoding="utf-8", newline="\n") as fh:
                 json.dump(meta.to_dict(), fh, ensure_ascii=False, indent=2)
                 fh.write("\n")
             dest = self._vdir(hid, version)

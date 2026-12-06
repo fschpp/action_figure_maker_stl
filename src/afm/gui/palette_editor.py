@@ -168,7 +168,7 @@ class PaletteEditor:
         if not self.draft.roles:
             raise PaletteEditError(tr("palette_panel.paleta_vacia"))
         try:
-            with open(path, "w", encoding="utf-8") as fh:
+            with open(path, "w", encoding="utf-8", newline="\n") as fh:
                 json.dump(self.draft.to_dict(), fh, indent=2, ensure_ascii=False)
                 fh.write("\n")
         except OSError as exc:

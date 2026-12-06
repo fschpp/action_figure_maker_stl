@@ -42,7 +42,7 @@ def save(d: dict) -> bool:
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
         fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), suffix=".tmp")
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
             json.dump(d, fh, ensure_ascii=False, indent=2)
         os.replace(tmp, path)
         return True

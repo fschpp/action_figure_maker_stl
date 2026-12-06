@@ -94,7 +94,7 @@ class CompatCache:
     def _write(self, data: dict) -> None:
         fd, tmp = tempfile.mkstemp(dir=os.path.dirname(self.path), suffix=".tmp")
         try:
-            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
                 json.dump(data, fh, ensure_ascii=False, indent=2, default=float)
             os.replace(tmp, self.path)
         except BaseException:
@@ -115,7 +115,7 @@ class CompatCache:
         removed = len(data["entradas"]) - len(keep)
         if removed:
             data["entradas"] = keep
-            with open(self.path, "w", encoding="utf-8") as fh:
+            with open(self.path, "w", encoding="utf-8", newline="\n") as fh:
                 json.dump(data, fh, ensure_ascii=False, indent=2, default=float)
         return removed
 
@@ -259,6 +259,6 @@ def matrix_markdown(cat: Catalog, results: list[dict] | None = None) -> str:
 
 def write_matrix(cat: Catalog, path: str | None = None, results: list[dict] | None = None) -> str:
     path = path or os.path.join(cat.root, "COMPATIBILIDAD.md")
-    with open(path, "w", encoding="utf-8") as fh:
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(matrix_markdown(cat, results))
     return path

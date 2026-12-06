@@ -45,11 +45,14 @@ def test_installed_catalogs_lista_solo_los_que_tienen_linea_json(datos):
 
 
 def test_short_path_abrevia_la_casa(monkeypatch):
-    monkeypatch.setenv("HOME", "/home/ana")
-    assert CP.short_path("/home/ana/.var/app/x/data") == "~/.var/app/x/data"
-    assert CP.short_path("/home/ana") == "~"
-    assert CP.short_path("/home/anabel/x") == "/home/anabel/x"          # otro usuario con el mismo prefijo
-    assert CP.short_path("/tmp/x") == "/tmp/x"
+    base = os.path.abspath(os.path.join(os.sep, "home"))
+    casa = os.path.join(base, "ana")
+    monkeypatch.setenv("HOME", casa)
+    monkeypatch.setenv("USERPROFILE", casa)                             # lo que mira `expanduser` en Windows
+    assert CP.short_path(os.path.join(casa, "x", "data")) == os.path.join("~", "x", "data")
+    assert CP.short_path(casa) == "~"
+    otro = os.path.join(base, "anabel", "x")                            # otro usuario con el mismo prefijo
+    assert CP.short_path(otro) == otro
 
 
 def test_ensure_dir_crea_y_es_idempotente(tmp_path):

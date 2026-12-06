@@ -1,3 +1,73 @@
+## Current Focus — Versión nativa para Windows: probar el zip portable en una PC con Windows 10 (2026-12-05, rama windows_msys2, commit 5b9e6cb)
+**Objetivo inmediato.** Release beta publicado (2026-12-06, `windows-v0.2.3-beta.1`, pre-release, 3 archivos). Falta probarlo en una PC con placa de video real y la aceptación (Fase 5).
+**Verificado por el usuario (2026-12-05 23:38, VM Windows 10, modo compatible).** Güemes: planos, siluetas, generar y exportar (ensamblada + 5 piezas) en `C:\Users\as\Desktop\salida`: «hizo todo bien».
+**Verificado: coma decimal con Mesa (corrida 47596066451, commit `8b397de`).** «sin protección 0.5 se lee 0.0 · con la app: dibuja»; instalar y desinstalar bien.
+**Verificado: modo compatible (corrida 47590461442, 2026-12-05).** En el runner sin OpenGL 3.3 entra solo Mesa: visor y vista previa dibujan; instalar, usar y desinstalar bien. Instalador 142 MB.
+**Verificado: instalador de prueba (corrida 47586374284, 2026-12-05).** `ActionFigureMaker-Setup-x86_64.exe` (101 MB): instalar, usar y desinstalar bien en el CI; los datos del usuario quedan.
+**Verificado: suite completa con H1 y H2 (corrida 47569400464, commit `f1bdb87`, 2026-12-05).** Windows: 32 fallan, 3779 pasan, 103 salteadas, 1 xfail. Linux: 34 fallan, 4 errores, 3861 pasan, 30 salteadas, 1 xfail. Ninguna falla es solo de Windows.
+**Verificado: paquete portable (corrida 47570092869).** Sin MSYS2 en el PATH y en carpeta con acentos: importa todo, `afm demo` valida, la ventana abre; con Mesa `llvmpipe` dibujan el visor y la vista previa. No probado con GPU real.
+**Verificado: motivos de los salteos (corrida 47563116241, `dd18984`).** Unos 49 por EGL (H1, corregido después), el resto pantalla, `AFM_SLOW` y pruebas solo de Linux.
+**Verificado: suite completa con el último `main` (corrida 47557841729, commit `9b9d307`, 2026-12-05).** Windows: 32 fallan, 3779 pasan, 103 salteadas, 1 xfail. Linux: 34 fallan, 4 errores, 3861 pasan, 30 salteadas, 1 xfail. **Ninguna falla es solo de Windows.** Solo Linux: `test_gui_joint_tilt_live` (4) y `test_gui_plane_list_scroll` (2). Factibilidad (47557841734) y prueba cruzada (47557841731) en verde.
+**Verificado: prueba cruzada de catálogos (corrida 47530652114, commit `135766b`).** Linux → Windows y Windows → Linux: instala, `verificar` dice «limpio», arma, holguras iguales; volúmenes iguales salvo el torso (1,8e-6). Los STL de las 4 piezas creadas en cada sistema son idénticos byte a byte; las fichas difieren solo en el orden de vértices de los polígonos. Solo con la figura sintética.
+**Verificado: factibilidad en verde (corrida 47529709134, commit `13c2b27`).** Paridad 12 pasan; correcciones propias de Windows 219 pasan, 6 salteadas.
+**Verificado: suite completa (corrida 47472806982, commit `68ba6b9`).** Windows: 35 fallan, 3768 pasan, 103 salteadas, 1 xfail. Linux: 34 fallan, 4 errores, 3853 pasan, 30 salteadas, 1 xfail. En ambos: 32; solo Linux: 6; solo Windows: 3 (1 error de prueba, corregido después en `c8426c7`; 2 límites de tiempo).
+**Verificado: las fallas de Linux no las introduce la rama.** Las 38 repetidas en esta sesión sobre `main` `f0da0c5` y sobre la rama dan lo mismo (30 fallan en ambas, 8 pasan en ambas).
+**Verificado: suite completa (corrida 47192285150, commit `89a45ef`, manifold3d 3.5.5).** Windows: 51 fallan, 3730 pasan, 97 salteadas, 1 xfail, 3 errores. Linux de referencia: 34 fallan, 3829 pasan, 29 salteadas, 1 xfail. En ambos: 30; solo Linux: 4; solo Windows: 24 (5 por carpeta `con`, 4 de geometría, 15 más). Línea base anterior con manifold3d 3.4.1 (corrida 47182218739, `39de86c`): Windows 58 fallan / 3723 pasan / 3 errores; Linux 47 / 3816.
+**Verificado: causa de las diferencias (corrida 47234628640, commit `50a3476`).** Las 4 salen idénticas en MSYS2 con el Clipper2 de pacman, en MSYS2 con el Clipper2 de manifold y en CPython 3.12 + ruedas de PyPI. No las causa MSYS2. Causa sin identificar.
+**Verificado: Fase 0 (corrida 47180737534, commit `184847e`).** Compilan `fast-simplification` 0.2.0 y `pymeshfix` 0.18.1 (parcheado); importan todas las dependencias (Python 3.14.10, GTK 4.24.2); doradas 4 pasan / 6 salteadas en consola MSYS2; doradas + reparación 5 / 6 desde `pwsh` sin `MSYSTEM`.
+**Verificado antes en Linux.** Doradas (muñeco) con manifold3d 3.4.1 + mapbox_earcut 1.0.3 o 2.1.0 y sin `pymeshfix` (prueba insuficiente para validar 3.4.1, ver abajo); `fast-simplification` y `pymeshfix` se construyen desde sdist.
+
+### Todo List
+- [x] Done: plan `docs/PLAN_windows_msys2.md`
+- [x] Done: rama `windows_msys2` creada con el plan (2026-12-03)
+- [x] Done: Fase 0 — `.gitattributes`, `windows-factibilidad.yml`, `packaging/windows/compilar_pymeshfix.sh`
+- [x] Done: Fase 1 — línea base de la suite completa en Windows y Linux (`windows-suite.yml`)
+- [x] Done: Fase 1 — `manifold3d` 3.5.5 compilado en Windows (`packaging/windows/compilar_manifold.sh`, `pruebas_paridad.txt`)
+- [x] Done: Fase 1 — diagnóstico de las diferencias de geometría (workflow temporal `windows-diagnostico.yml`, ya quitado)
+- [x] Done: Fase 1 — correcciones H3, H4, H6, H7, H8, H13 (2026-12-04, `1104678`) y H14 (salida redirigida, 2026-12-05, `339c557`)
+- [x] Done: Fase 1 — diferencias de geometría aceptadas (decidido 2026-12-03) con tolerancia propia de Windows
+- [x] Done: Fase 1 — prueba cruzada de catálogos Linux ↔ Windows (`windows-cruzada.yml`, `.github/cruzada/cruzada.py`)
+- [x] Done: `main` traído a la rama (`a2c88d5`, `f0da0c5`, `ab435ae`)
+- [x] Done: Fase 1 — suite completa repetida con el último `main` (2026-12-05, 0 fallas solo de Windows)
+- [x] Done: Fase 1 — motivos de los salteos en Windows (2026-12-05)
+- [x] Done: H1 y H2 en el código; zip portable de prueba (`windows-portable.yml`, 2026-12-05)
+- [x] Done: Fase 2 — flujo STL → exportación confirmado por el usuario en una VM con Windows 10 (2026-12-05)
+- [ ] Todo: probar en una PC con placa gráfica real (OpenGL del equipo)
+- [x] Done: ventana angosta: pestañas con scroll horizontal automático, mínimo 1318 → ~1080 px y tamaño inicial ajustado al monitor (2026-12-06, fcd308c)
+- [x] Done: ícono (Fase 3) e instalador de prueba (Fase 4, `instalador.iss`) (2026-12-05)
+- [x] Done: publicación: paso «publicar» en `windows-portable.yml` (dispatch con `etiqueta` sin «v»; no dispara flatpak-release), licencias (210 archivos) + FUENTE.txt en el paquete, README, THIRD_PARTY.md; release https://github.com/fschpp/action_figure_maker_stl/releases/tag/windows-v0.2.3-beta.1 (run 47613664302; zip 207 MB, instalador 143 MB, SHA256SUMS) (2026-12-06)
+- [ ] Todo: aceptación (Fase 5): PC con placa real (ruta OpenGL «sistema»), usuario sin permisos de administrador, actualización sobre una instalación previa, aclarar licencia de pymeshfix (GPL-3.0 en el código vs AGPL-3.0 en PyPI)
+- [ ] Todo: `main` no se tocó: la rama `windows_msys2` sigue sin fusionar
+- [ ] Todo (opcional): revisar que la app no cree nombres reservados de Windows («con») a partir de texto del usuario
+- [ ] Todo (fuera del plan, `main`): Belgrano no valida con manifold3d 3.5.x; resto de las fallas comunes de la suite
+
+### Latest Blockers/Discoveries
+- VM del usuario con modo compatible (2026-12-05 23:00): visor activo pero sin malla; `KeyError: 'u_view_rot'`. Causa: coma decimal al compilar GLSL con Mesa (corregido).
+- La ventana no entra en la pantalla de la VM (cortada a la derecha); sin corregir.
+- `diagnostico.txt` de la VM del usuario: `wglCreateContextAttribsARB not found` (OpenGL viejo); resuelto en el código con Mesa, falta confirmarlo ahí.
+- Con Mesa instalado al congelar, PyInstaller lo copiaba suelto en `_internal` (655 MB) y la sonda decía «del sistema» (corrida 47589757115).
+- Prueba del usuario con el instalador en una VM QEMU/KVM con Windows 10 (2026-12-05 21:42): instala y abre; el visor 3D no dibuja: «Intentando usar EGL pero está desactivado mediante GDK_DISABLE» (mismo síntoma que el runner sin OpenGL 3.3). Falta `diagnostico.txt`.
+- Primer build del portable falló: `git: command not found` en la consola MSYS2 (corrida 47569400582); se usa `github.sha`.
+- En el runner sin OpenGL 3.3: `Trying to use EGL, but it is disabled via GDK_DISABLE` y `wglCreateContextAttribsARB not found`.
+- Los bytes de `muneco_torso.stl` en Windows no son estables entre corridas (dentro de un proceso, sí); la forma coincide con Linux.
+- La medida de cara del pasador depende de la triangulación: con el corte a −1 mm un vértice queda a 0,024 mm del plano y Linux mide media cara (margen −2,02 mm; Windows +0,15 mm). Afecta también a Linux; no se cambió.
+- Pasador automático en cara alargada y simétrica: el desempate nuevo (centroide) cambia ese caso también en Linux.
+- `afm catalogo agregar --prefijo "Ñandú José"` genera ids `…-and-jos-01`: las letras con tilde o eñe se pierden (en los dos sistemas). No se cambió.
+- Con la salida redirigida en `cp1252`: `UnicodeEncodeError: 'charmap' codec can't encode character '\u2192'` (corregido).
+- Las pruebas de ventana real exigen `DISPLAY` o `WAYLAND_DISPLAY`: en Windows se saltean siempre.
+- Límites de tiempo en runners compartidos (intermitentes; pasaron en la corrida 47557841729): `test_two_angle_sweep_fallback` 6,84 s > 6; `test_recolor_under_one_second…[relleno_extend]` 1,15 s > 1.
+- El paquete `manifold` de MSYS2 (3.4.1, con módulo de Python: `-DMANIFOLD_PYBIND=ON`) cambia resultados: 12 pruebas fallan con él y pasan con 3.5.5 en Linux. Corrige lo anotado antes, cuando solo se había probado el muñeco.
+- Diferencias Windows/Linux: dorada `guemes` `holgura «pierna_der»: 0.462 → 0.4716`; dorada `mickey` `0.4624 → 0.4728` (der) y `0.4624 → 0.4742` (izq); `muneco_torso.stl` `1ad8bb4aa9db535a` → `fc0701b8cc915023`.
+- En Linux y Windows con manifold3d 3.5.x (probado 3.5.0 a 3.5.5): `brazo_der: holgura mínima 0.448 mm < 0.500 mm` (Belgrano) y `test_head_neck_ref[-24.0]` `1.661 < 1.5` falso. La dorada de `belgrano` falla con todas las versiones probadas. `pyproject.toml` pide `manifold3d>=3.0` sin tope.
+- Carpeta llamada `con` en 3 archivos de pruebas: nombre reservado en Windows (`WinError 3` / `WinError 267`). (Corregido en `1104678`.)
+- Descargar artefactos de GitHub Actions y el código de Clipper2 desde esta sesión: rechazado por la red; se usaron los logs de los trabajos y el CI.
+- `pymeshfix` en MinGW: `io.cpp:903:14: error: cast from 'void*' to 'long int' loses precision [-fpermissive]` (3 conversiones); resuelto con parche a `intptr_t`.
+- Dentro de la consola MSYS2, `env -u MSYSTEM` no cambia `os.sep` (siguió `/`); desde `pwsh` sin la variable es `\`.
+- Sin `fast_simplification` la prueba dorada falla: `holgura «cabeza»: 0.4705 → 0.4772`.
+- `gui/render.py:515` fija `backend="egl"`; 31 lecturas o escrituras de texto sin `encoding=` en 11 archivos; `papelera.py` es solo freedesktop. (La codificación y la papelera se corrigieron en `1104678`; `gui/render.py` sigue pendiente, Fase 2.)
+- Falta una persona con Windows 10 real para probar el visor 3D.
+- Aclarar la licencia de `pymeshfix` (LICENSE: GPL v3; clasificador: AGPL v3) antes de distribuir.
+
 ## Current Focus — Recalcular la simulación de la articulación: reloj de arena, avance con tiempo y Esc para cancelar (2026-12-05, sobre main 8e24b4d, rama `recalculo_con_cancelar`)
 **Hecho.** Al colocar un pasador (o con cualquier herramienta que muestre la simulación de la articulación), si un cambio obliga a recalcular: el puntero pasa a «wait» (reloj de arena) en la ventana y en el visor; el panel Estado muestra spinner, el tiempo transcurrido y «Cancelar», y la barra de estado el detalle de la etapa en curso («preparando la mitad del cuerpo», «cortando el miembro», «recortando alrededor del pasador», «armando el pasador y el hueco», «tallando el hueco en el torso», «midiendo el resultado»). **Esc** (o «Cancelar») corta el cálculo en la próxima etapa y avisa en el estado; con los mismos datos no se reintenta solo, con cualquier cambio de parámetro se vuelve a calcular. Código: `joint_preview.py` (`progress=` opcional en `prepare_limb*`, `preview_joint`, `preview_hip`, `preview_shoulder`), `gui/session.py` (`run(cache, progress)`), `gui/controller.py` (`CancelToken` por cálculo, `joint_busy`, `cancel_joint_preview`, `_joint_preview_progress`, estado «cancelado»), `gui/window.py` (`_joint_busy_sync` / `_tick` / `_end`, Esc en `_on_key`), textos es/en/pt en la sección `simulacion`. Pruebas: `tests/test_gui_joint_preview_cancel.py` (3).
 
@@ -22,6 +92,7 @@
 ### Latest Blockers/Discoveries
 - `test_gui_controller.py::test_grip_axis_choice_limits_and_stale` falla en main también sin este cambio (AttributeError, ya existía).
 - No corrí la suite completa (pasa de 5 min); corrí `test_gui_front_default`, `test_gui_history`, `test_gui_controller`, `test_gui_session`, `test_gui_head` y `test_gui_waist`: pasan, salvo el fallo anterior.
+
 
 ## Current Focus — La figura generada conserva la textura en la pose «sin soportes» / corte con la cama (2026-12-04, sobre main 43bc1ce, rama `textura_en_pose`)
 **Problema.** Con la textura encendida, al generar y entrar a la vista de pose (sentada, «Modificar para imprimir sin soportes», «Ajustar la altura del corte»), las piezas se pintaban de un color liso por pieza (torso azul grisáceo, miembros beige, interferencia en rojo) y la figura perdía los colores de la textura.
@@ -938,7 +1009,6 @@
 ### Latest Blockers/Discoveries
 - El caballo de la biblioteca no entra en los créditos (no tiene datos de licencia).
 - Las piezas de la línea base que ningún paquete trajo salen «sin paquete».
-
 
 ## Current Focus — Catálogos en línea: D22 importar `.zip` y arrastrar y soltar (2026-11-27, rama feat/catalogos-online-d22 sobre main 165b664)
 **Objetivo.** Que un `.zip` elegido o soltado en la ventana llegue al **mismo diálogo** de confirmación que «Instalar» de «Explorar», con soporte de zips heredados (D07).
@@ -4397,7 +4467,6 @@ Quedan manuales: el borde interno del pie y los recortes de la cola (dependen de
 - La cabeza queda unida al torso (fuera de alcance v1).
 - Los brazos no tienen barrido (solo la cadera lleva límite de giro).
 
-
 ## Pasador de cadera en plano de costado (Güemes) — 2026-10-15
 Causa del asistente «con el concepto erróneo»: la pierna de Güemes tenía el plano en x = 4,62 (cara interna del muslo) con extrusión
 **simétrica**; el plano atravesaba la pierna, la cara de contacto encontrada era un parche suelto de 3,5 mm² y el asistente la mostraba.
@@ -4421,7 +4490,6 @@ No existe una «cara interna del muslo» detectable en Güemes (el borde interno
 - **Entorno:** este clon no trae dependencias; se usó un venv fuera del repo (`pip install -e . pytest`). `pyflakes` no está instalado.
 - `register_repo_root` no estaba disponible en la sesión; se leyó `PROGRESS.md` directamente (no hay `CLAUDE.md` en el repo).
 
-
 ## Vocabulario UX (2026-11-13, rama vocabulario_plano_separacion)
 - [x] «corte» (unión de piezas) → «plano de separación»; «2.º corte» → «2.ª silueta»; corte «sin soportes» → «corte con la cama de impresión» (GUI, tutorial, manual, pruebas).
 - [x] Rama mejora_uiux probada por el usuario con GL real: todo bien.
@@ -4429,19 +4497,16 @@ No existe una «cara interna del muslo» detectable en Güemes (el borde interno
 - Decidido: Catálogo queda como pestaña opcional (sin modo «Desde STL / Desde catálogo»); etapa 4a desbloqueada.
 - Sin renombrar a propósito: «Guía de cortes» y claves internas (`plano_sin_soportes`, grupo «Sin soportes»).
 
-
 ## Etapa 6 completa (2026-11-14, rama miniaturas_heroe)
 - [x] Miniatura por lugar en Catálogo (`gui/thumbnails.py`, Pillow, caché en memoria y disco, render en hilo).
 - [x] Asistente «Nuevo héroe» de 3 pasos (`gui/hero_wizard.py`, lógica probada sin GTK).
 - [ ] Probar en ventana real con GL: aspecto de las miniaturas y del asistente (aquí no hay GTK).
 - Descartado: modo «Desde STL / Desde catálogo» (Catálogo sigue como pestaña opcional).
 
-
 ## Etapa 4a (2026-11-14, rama barra_visor, sobre main 04dece4)
 - [x] Barra contextual sobre el visor (`gui/mode_bar.py`: tabla de ayuda por modo probada sin GTK; `Gtk.Revealer` en el `Gtk.Overlay`; se actualiza en `_sync_title`).
 - [ ] Probar en ventana real con GL: posición (arriba al centro, puede tocar el cubo en ventanas angostas), legibilidad y botones.
 - [ ] Siguiente: sacar los párrafos largos de ayuda de Planos y Miembros ahora que la barra explica clics y teclas (criterio: ningún bloque > ~200 caracteres).
-
 
 ## Ayudas cortas (2026-11-14, rama ayuda_corta, sobre main fda170f)
 - [x] Barra contextual del visor probada por el usuario en ventana real: bien.
@@ -4449,13 +4514,11 @@ No existe una «cara interna del muslo» detectable en Güemes (el borde interno
 - [ ] Probar en ventana real: cortes de oración (algunos quedan muy cortos, p. ej. Miembros) y el botón «Más ▾».
 - [ ] Pendiente del informe: reescribir los textos más largos a mano (hoy el corte es automático), 5b riel ya hecho; revisar etapas 1b (motivo en todo botón apagado) y 2c (Cancelar generación) contra el código actual.
 
-
 ## R11 · Pincel «sin origen» del retoque de color (2026-11-22, rama r11_colorear_sin_origen, sobre main 87c1645)
 **Objetivo:** poder colorear de un tirón los polígonos/texeles que el FBX no cubre (sin muestra a ≤ 0,15 mm con normal compatible) en vez de pintar muestras que no los controlan (`docs/PLAN_retoque_color_pieza.md` §9).
 **Hecho:** (1) `retouch.py`: `Stroke.huerfana`, formato `afm-retoque-3` (solo si hay de estas pinceladas). (2) `colorsrc.py`: `paint` las guarda sin tocar muestras, `query` las aplica solo a los puntos sin origen y devuelve `ColorQuery.assigned`; `recolor` actualiza la LUT que usan. (3) `colorpreview.py` y `colorbake.py` respetan lo pintado (no lo pisa el vecino ni el color plano). (4) `RetouchSession.ORPHAN` y botón «Sin origen» en la ventana de Catálogo (es/en/pt). (5) `tests/test_retouch_orphan.py`.
 **Medido** (`cabeza-sanmartin-01@2`, 26.912 polígonos): 40,2 % sin origen; una pincelada «sin origen» (piel, r = 1,5 mm) sobre cada 5.º huérfano pinta 10.720 de 10.807 (99,2 %) y ningún punto con origen cambia; la consulta tarda 0,1 s. Pruebas: 152 pasan, 1 skip, 1 xfail (las de retoque, color, i18n y las 15 nuevas).
 **No hecho:** probar el botón con GTK/GL reales; reorientar los triángulos invertidos del FBX al importar (baja los huérfanos de ≈ 40 % a ≈ 16 %; cambia el `.color.npz`, tarea aparte).
-
 
 ## R12 · Normales del FBX: la consulta mira varias muestras (2026-11-23, rama r11_colorear_sin_origen, sobre R11)
 **Objetivo:** bajar los polígonos «sin origen» por normal rechazada (`docs/PLAN_retoque_color_pieza.md` §10).
@@ -4464,24 +4527,20 @@ No existe una «cara interna del muslo» detectable en Güemes (el borde interno
 **Medido** (`cabeza-sanmartin-01@2`): polígonos con origen 59,8 % → 80,7 %; huérfanos 40,2 % → 19,3 %; 1 M de consultas 1,3 s → 3,2 s. El `.color.npz` no cambia.
 **No hecho:** identificar qué son las capas superpuestas del FBX; el pincel normal de `paint` también filtra por normal (descarta ≈ 11 % de las muestras de cada esfera): no se tocó.
 
-
 ## Salida para Bambu Studio en la interfaz principal (rama feat/bambu-interfaz-principal)
 - [x] `gui/bambu_choice.py`, `Session.export(bambu=)` + `Session.colorizer`, estado y vista previa en `Controller`, widgets en Generar, textos es/en/pt.
 - [x] `tests/test_gui_bambu_main.py` (27 pruebas; 26 pasaron, la 27.ª era un error de la prueba, corregido).
 - [ ] Pendiente: prueba de humo de la ventana bajo Xvfb (filas del selector, «Vista Bambu», manejadores `_on_bambu_*`), regresión de Bambu/color, refactor de la lógica duplicada con `FigureBuilder`.
 - Descubierto: la vista previa del visor principal sale en pose sentada (marco de las piezas), no en el marco de trabajo.
 
-
 ## Guardar la mano de catálogo taladrada de vuelta en el catálogo
 **Problema:** «Guardar la mano taladrada en el catálogo» quedaba en gris con una mano de catálogo taladrada en «Planos»: solo se reconocía como del catálogo si se taladraba desde la previsualización sola; si se elegía su STL con el selector de archivos (`<catálogo>/piezas/mano/<id>@<n>.stl`) se trataba como «STL suelto».
 **Hecho:** `Controller.catalog_hand_of_path` reconoce por la ruta el STL de una pieza `mano` de un catálogo y `begin_grip` lo usa; prueba en `tests/test_catalog_drill_hand.py`.
-
 
 ## Mano con agarre sobre el mango no se veía (taladro grande)
 **Problema:** con una mano taladrada a Ø5 y canal de 8,54 mm, «Ver la mano con agarre sobre el mango» mostraba solo el arma: la empuñadura derivada de la mano (vástago Ø4,6, dentado Ø5,5, lengüeta 8 mm, ranura 0,5) deformaba la lengüeta 1,20 % > 1,0 %, el arma no se armaba y la mano solo se dibuja sobre el arma armada.
 **Hecho:** `weapon.line_grip` alarga la lengüeta (hasta lo que permite el canal) y ensancha la ranura si hace falta, con 10 % de margen; con taladros chicos no cambia nada. Prueba en `tests/test_weapon.py`.
 **Pendiente:** 3 pruebas de `test_gui_controller.py` (`grip_axis_choice_limits_and_stale`, `grip_preview_runs_without_drilling`, `grip_preview_with_catalog_hand_when_none_attached`) fallan también sin este cambio.
-
 
 ## «Armas en el cuerpo» seguía en gris al tildar un accesorio
 **Problema:** en «Armar figura desde catálogo», el bloque «Armas en el cuerpo (enganche)» se habilita según los accesorios marcados, pero solo se recalculaba al cambiar una pieza o abrir una receta: tildar el accesorio a mano no lo habilitaba.

@@ -60,6 +60,7 @@ _MODE_TITLES = {Mode.VIEW: "", Mode.CROWN: lz("window.marcando_coronilla"), Mode
 
 TAB_FIGURA, TAB_PLANOS, TAB_CATALOGO, TAB_MIEMBROS, TAB_RECORTES, TAB_PARAMS, TAB_GENERAR = range(7)
 CUBE_PX = 120
+PAGE_MIN_W = 340              # ancho mínimo de una pestaña del panel lateral; si el contenido es más ancho, scroll horizontal
 VIEW_ANIM_S = 0.25            # duración de la animación al elegir una vista en el cubo
 _CSS = b"""
 .afm-section-title { font-weight: 700; padding: 4px 0; border-bottom: 1px solid alpha(currentColor, 0.2); }
@@ -115,6 +116,7 @@ class MainWindow(Gtk.ApplicationWindow):
 
     def __init__(self, app: Gtk.Application, ctrl: Controller):
         super().__init__(application=app, title=tr("window.action_figure_maker"), default_width=1240, default_height=780)
+        self._ajustar_a_pantalla()
         self.ctrl = ctrl
         self.ctrl.on_change = self._refresh
         self.ctrl.defer_history = True                   # el historial de deshacer se registra tras una pausa (agrupa arrastres y giros de spin)
@@ -155,6 +157,17 @@ class MainWindow(Gtk.ApplicationWindow):
         keys.connect("key-pressed", self._on_key)
         self.add_controller(keys)
         self._refresh()
+
+    def _ajustar_a_pantalla(self) -> None:
+        """Que el tamaño inicial entre en la pantalla (con margen para bordes y barra de tareas), sin bajar del mínimo de la ventana."""
+        try:
+            mons = Gdk.Display.get_default().get_monitors()
+            g = mons.get_item(0).get_geometry()
+        except Exception:      # noqa: BLE001  (sin monitor: queda el tamaño por defecto)
+            return
+        w = max(1000, min(1240, g.width - 60))
+        h = max(560, min(780, g.height - 120))
+        self.set_default_size(w, h)
 
     # ------------------------------------------------------------ construcción
     @staticmethod
@@ -260,6 +273,8 @@ class MainWindow(Gtk.ApplicationWindow):
     def _build_viewer(self) -> Gtk.Widget:
         self.gl = Gtk.GLArea()
         self.gl.set_required_version(3, 3)
+        if sys.platform == "win32":                 # OpenGL de escritorio: el visor usa GLSL 330, que GLES no admite
+            self.gl.set_allowed_apis(Gdk.GLAPI.GL)
         self.gl.set_has_depth_buffer(True)
         self.gl.set_hexpand(True)
         self.gl.set_vexpand(True)
@@ -471,7 +486,9 @@ class MainWindow(Gtk.ApplicationWindow):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         for side in ("start", "end", "top", "bottom"):
             getattr(box, f"set_margin_{side}")(10)
-        scroller = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
+        # con scroll horizontal «cuando haga falta» la pestaña no impone el ancho de su contenido más ancho a toda la ventana
+        # (con NEVER la ventana medía más de 1300 px y se salía de las pantallas chicas)
+        scroller = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.AUTOMATIC, vexpand=True, min_content_width=PAGE_MIN_W)
         scroller.set_child(box)
         page: Gtk.Widget = scroller
         if header is not None:

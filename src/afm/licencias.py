@@ -316,7 +316,7 @@ def creditos_texto(e: Efectiva, figura: str, hoy: date | None = None) -> str:
 def escribir_creditos(outdir: str, e: Efectiva, figura: str, hoy: date | None = None) -> str:
     """Escribe `CREDITOS.txt` en `outdir` (junto al STL ensamblado) y devuelve el nombre del archivo."""
     os.makedirs(outdir, exist_ok=True)
-    with open(os.path.join(outdir, CREDITS_FILE), "w", encoding="utf-8") as fh:
+    with open(os.path.join(outdir, CREDITS_FILE), "w", encoding="utf-8", newline="\n") as fh:
         fh.write(creditos_texto(e, figura, hoy))
     return CREDITS_FILE
 
@@ -359,9 +359,9 @@ def agregar_a_lista_de_piezas(outdir: str, name: str, e: Efectiva) -> bool:
     with open(path, encoding="utf-8") as fh:
         lst = json.load(fh)
     lst[LICENSE_BLOCK] = e.to_dict()
-    with open(path, "w", encoding="utf-8") as fh:
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
         json.dump(lst, fh, ensure_ascii=False, indent=2)
-    with open(os.path.join(outdir, f"{name}_lista_de_piezas.md"), "w", encoding="utf-8") as fh:
+    with open(os.path.join(outdir, f"{name}_lista_de_piezas.md"), "w", encoding="utf-8", newline="\n") as fh:
         fh.write(parts_list_markdown(lst))
     return True
 

@@ -216,5 +216,5 @@ def print_summary(info: dict, out=print) -> None:
 
 
 def write_report(info: dict, path: str) -> None:
-    with open(path, "w") as f:
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
         json.dump(info, f, indent=2, default=float)

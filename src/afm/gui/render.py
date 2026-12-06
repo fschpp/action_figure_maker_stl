@@ -5,6 +5,9 @@ No depende de GTK: se usa dentro de un ``Gtk.GLArea`` (contexto adjunto) o fuera
 """
 from __future__ import annotations
 
+import contextlib
+import locale
+import sys
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -239,6 +242,21 @@ def plane_quad(plane: Plane, half_size: float, center=None) -> np.ndarray:
     return p
 
 
+@contextlib.contextmanager
+def _numeros_con_punto():
+    """En Windows con coma decimal (GTK adopta la configuración regional), el compilador de GLSL de Mesa lee mal los
+    decimales de los *shaders* y las mallas no se dibujan. Mientras se compila, los números van con punto."""
+    if sys.platform != "win32":
+        yield
+        return
+    previo = locale.setlocale(locale.LC_NUMERIC)
+    locale.setlocale(locale.LC_NUMERIC, "C")
+    try:
+        yield
+    finally:
+        locale.setlocale(locale.LC_NUMERIC, previo)
+
+
 class SceneRenderer:
     """Mantiene los objetos de la escena por nombre y los dibuja con una `OrbitCamera`."""
 
@@ -247,11 +265,12 @@ class SceneRenderer:
 
         self.mgl = moderngl
         self.ctx = ctx
-        self.mesh_prog = ctx.program(vertex_shader=_MESH_VS, fragment_shader=_MESH_FS)
-        # la misma fuente con `TEXTURED`: las mallas con UV usan este programa; las de color plano siguen en `mesh_prog`, sin cambios
-        self.tex_prog = ctx.program(vertex_shader=_with_define(_MESH_VS, "TEXTURED"), fragment_shader=_with_define(_MESH_FS, "TEXTURED"))
-        self.flat_prog = ctx.program(vertex_shader=_FLAT_VS, fragment_shader=_FLAT_FS)
-        self.thick_prog = ctx.program(vertex_shader=_THICK_VS, fragment_shader=_FLAT_FS)
+        with _numeros_con_punto():
+            self.mesh_prog = ctx.program(vertex_shader=_MESH_VS, fragment_shader=_MESH_FS)
+            # la misma fuente con `TEXTURED`: las mallas con UV usan este programa; las de color plano siguen en `mesh_prog`, sin cambios
+            self.tex_prog = ctx.program(vertex_shader=_with_define(_MESH_VS, "TEXTURED"), fragment_shader=_with_define(_MESH_FS, "TEXTURED"))
+            self.flat_prog = ctx.program(vertex_shader=_FLAT_VS, fragment_shader=_FLAT_FS)
+            self.thick_prog = ctx.program(vertex_shader=_THICK_VS, fragment_shader=_FLAT_FS)
         self.items: dict[str, Item] = {}
         self.background = (0.13, 0.14, 0.16, 1.0)
         self.xray = False                  # vista «Radiografía»: la figura translúcida, con lo de adentro a la vista
@@ -506,23 +525,56 @@ class SceneRenderer:
         it.vao.render(mode, vertices=it.count)
 
 
+def _soltar_contexto_gdk() -> None:
+    """GDK recuerda cuál es su contexto activo: si otro se activa por fuera, hay que avisarle para que vuelva a activar el suyo."""
+    gdk = sys.modules.get("gi.repository.Gdk")
+    if gdk is not None:
+        gdk.GLContext.clear_current()
+
+
 class OffscreenRenderer:
-    """Contexto EGL independiente + framebuffer: dibuja una escena a un arreglo RGBA (pruebas / capturas)."""
+    """Contexto propio (EGL; en Windows, WGL) + framebuffer: dibuja una escena a un arreglo RGBA (vistas previas / capturas)."""
 
     def __init__(self, width: int = 640, height: int = 480):
         import moderngl
 
-        self.ctx = moderngl.create_standalone_context(backend="egl")
-        self.scene = SceneRenderer(self.ctx)
-        self.resize(width, height)
+        if sys.platform == "win32":                 # sin EGL: el backend por defecto de moderngl usa WGL
+            _soltar_contexto_gdk()
+            self.ctx = moderngl.create_standalone_context()
+        else:
+            self.ctx = moderngl.create_standalone_context(backend="egl")
+        self._anidado = False
+        with self._propio():
+            self.scene = SceneRenderer(self.ctx)
+            self.resize(width, height)
+
+    def _propio(self):
+        """`activo()` solo en Windows; en Linux el contexto EGL queda como lo dejó quien llama."""
+        return self.activo() if sys.platform == "win32" else contextlib.nullcontext()
+
+    @contextlib.contextmanager
+    def activo(self):
+        """Deja activo este contexto mientras se usa (GTK tiene el suyo) y repone el anterior. Se puede anidar."""
+        if self._anidado:
+            yield
+            return
+        if sys.platform == "win32":
+            _soltar_contexto_gdk()
+        with self.ctx:
+            self._anidado = True
+            try:
+                yield
+            finally:
+                self._anidado = False
 
     def resize(self, width: int, height: int) -> None:
         self.width, self.height = width, height
         self.fbo = self.ctx.simple_framebuffer((width, height), components=4)
 
     def render(self, camera: OrbitCamera) -> np.ndarray:
-        self.scene.draw(camera, self.width, self.height, self.fbo)
-        raw = self.fbo.read(components=4)
+        with self._propio():
+            self.scene.draw(camera, self.width, self.height, self.fbo)
+            raw = self.fbo.read(components=4)
         return np.frombuffer(raw, np.uint8).reshape(self.height, self.width, 4)[::-1].copy()
 
     def save_png(self, camera: OrbitCamera, path: str) -> None:

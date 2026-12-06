@@ -1,4 +1,6 @@
 import os
+import sys
+
 import numpy as np
 import pytest
 
@@ -915,8 +917,9 @@ def test_delete_catalog_sends_folder_to_system_trash_and_forgets_it(tmp_path, mo
     assert not os.path.exists(root) and c.session.catalog_root is None
     assert GUI_SETTINGS.last_catalog() is None
     trash = tmp_path / "share" / "Trash"                              # fue a la papelera, no se borró de verdad
-    assert (trash / "files" / "linea" / "linea.json").is_file()
-    assert "Path=" + str(root) in (trash / "info" / "linea.trashinfo").read_text()
+    if sys.platform != "win32":                                       # en Windows va a la Papelera de reciclaje
+        assert (trash / "files" / "linea" / "linea.json").is_file()
+        assert "Path=" + str(root) in (trash / "info" / "linea.trashinfo").read_text()
     # carpeta que no es un catálogo: no se borra
     other = tmp_path / "otra"
     other.mkdir()

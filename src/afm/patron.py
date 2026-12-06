@@ -27,7 +27,7 @@ def desde_patron(ref_path: str, stl: str, crown_z: float | None = None, front: s
     """(`Session`, avisos) con la figura `stl` y el proyecto del patrón `ref_path` adaptado. No guarda nada."""
     from .gui.session import Session
 
-    with open(ref_path) as f:
+    with open(ref_path, encoding="utf-8") as f:
         ref = Project.from_dict(json.load(f))
     proj = copy.deepcopy(ref)
     notes: list[str] = []

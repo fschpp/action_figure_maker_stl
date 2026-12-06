@@ -1,11 +1,15 @@
 """Papelera del sistema (freedesktop): la carpeta va a Trash/files con su .trashinfo y nunca se borra definitivamente."""
 import os
+import sys
 
 import pytest
 
 from afm import papelera as P
 
+freedesktop = pytest.mark.skipif(sys.platform == "win32", reason="formato de papelera de freedesktop (Linux)")
 
+
+@freedesktop
 def test_mueve_carpeta_y_escribe_la_ficha(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "share"))
     src = tmp_path / "mi catalogo"
@@ -17,6 +21,7 @@ def test_mueve_carpeta_y_escribe_la_ficha(tmp_path, monkeypatch):
     assert info.startswith("[Trash Info]\n") and "Path=" + str(src).replace(" ", "%20") in info and "DeletionDate=" in info
 
 
+@freedesktop
 def test_nombre_repetido_no_pisa_lo_que_ya_hay(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "share"))
     destinos = []
@@ -35,6 +40,7 @@ def test_si_no_existe_levanta_error_sin_tocar_nada(tmp_path, monkeypatch):
         P.move_to_trash(str(tmp_path / "no-esta"))
 
 
+@freedesktop
 def test_si_falla_el_movimiento_queda_el_original_y_sin_ficha(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "share"))
     src = tmp_path / "cat"
@@ -49,3 +55,22 @@ def test_si_falla_el_movimiento_queda_el_original_y_sin_ficha(tmp_path, monkeypa
         P.move_to_trash(str(src))
     assert (src / "f").is_file()
     assert os.listdir(tmp_path / "share" / "Trash" / "info") == []
+
+
+def test_en_windows_usa_la_papelera_de_reciclaje(tmp_path, monkeypatch):
+    llamadas = []
+    monkeypatch.setattr(P.sys, "platform", "win32")
+    monkeypatch.setattr(P, "_recycle_windows", llamadas.append)
+    src = tmp_path / "cat"
+    src.mkdir()
+    assert P.move_to_trash(str(src)) == "" and llamadas == [str(src)]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="necesita la Papelera de reciclaje de Windows")
+def test_windows_saca_la_carpeta_de_su_lugar(tmp_path):
+    src = tmp_path / "mi catálogo ñ"
+    (src / "piezas").mkdir(parents=True)
+    (src / "piezas" / "a.stl").write_bytes(b"x")
+    P.move_to_trash(str(src))
+    assert not src.exists()
+

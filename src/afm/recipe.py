@@ -91,7 +91,7 @@ class Recipe:
             return cls.from_dict(json.load(fh))
 
     def save(self, path: str) -> None:
-        with open(path, "w", encoding="utf-8") as fh:
+        with open(path, "w", encoding="utf-8", newline="\n") as fh:
             json.dump(self.to_dict(), fh, ensure_ascii=False, indent=2)
 
     def override_problems(self) -> list[str]:

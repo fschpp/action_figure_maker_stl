@@ -2284,9 +2284,9 @@ def attach_mounts_to_parts_list(outdir: str, name: str, monturas: dict) -> bool:
     with open(path, encoding="utf-8") as fh:
         lst = json.load(fh)
     lst["monturas"] = monturas
-    with open(path, "w", encoding="utf-8") as fh:
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
         json.dump(lst, fh, ensure_ascii=False, indent=2)
-    with open(os.path.join(outdir, f"{name}_lista_de_piezas.md"), "w", encoding="utf-8") as fh:
+    with open(os.path.join(outdir, f"{name}_lista_de_piezas.md"), "w", encoding="utf-8", newline="\n") as fh:
         fh.write(parts_list_markdown(lst))
     return True
 
@@ -2301,9 +2301,9 @@ def attach_accessories_to_parts_list(outdir: str, name: str, accesorios: list[di
     with open(path, encoding="utf-8") as fh:
         lst = json.load(fh)
     lst["accesorios"] = accesorios
-    with open(path, "w", encoding="utf-8") as fh:
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
         json.dump(lst, fh, ensure_ascii=False, indent=2)
-    with open(os.path.join(outdir, f"{name}_lista_de_piezas.md"), "w", encoding="utf-8") as fh:
+    with open(os.path.join(outdir, f"{name}_lista_de_piezas.md"), "w", encoding="utf-8", newline="\n") as fh:
         fh.write(parts_list_markdown(lst))
     return True
 
@@ -2378,9 +2378,9 @@ def export(res: BuildResult, outdir: str, name: str = "figura", orient: bool | s
     lst = parts_list(res, name)
     if lst is not None:
         import json
-        with open(os.path.join(outdir, f"{name}_lista_de_piezas.json"), "w", encoding="utf-8") as fh:
+        with open(os.path.join(outdir, f"{name}_lista_de_piezas.json"), "w", encoding="utf-8", newline="\n") as fh:
             json.dump(lst, fh, ensure_ascii=False, indent=2)
-        with open(os.path.join(outdir, f"{name}_lista_de_piezas.md"), "w", encoding="utf-8") as fh:
+        with open(os.path.join(outdir, f"{name}_lista_de_piezas.md"), "w", encoding="utf-8", newline="\n") as fh:
             fh.write(parts_list_markdown(lst))
         info["lista_de_piezas"] = f"{name}_lista_de_piezas.json"
     return info
