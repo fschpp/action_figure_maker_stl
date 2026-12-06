@@ -118,6 +118,13 @@ flatpak install --user ActionFigureMaker-x86_64.flatpak
 flatpak run io.github.fschpp.ActionFigureMaker
 ```
 
+**Windows 10 / 11 (64-bit, beta).** Download `ActionFigureMaker-Setup-x86_64.exe` (installs for your user, no administrator
+rights) or `ActionFigureMaker-portable-x86_64.zip` (unzip and run `ActionFigureMaker.exe`) from the
+[Releases](https://github.com/fschpp/action_figure_maker_stl/releases) page; nothing else to install. Windows SmartScreen
+will warn about an unknown publisher because the installer is not code-signed: choose *More info* → *Run anyway*. Check the
+download against `SHA256SUMS` if you want. Without a graphics card that supports OpenGL 3.3 (virtual machines, remote
+desktop) the app switches to a slower software mode on its own. Details and known limits: `docs/PLAN_windows_msys2.md`.
+
 **Debian / Ubuntu:**
 
 ```bash

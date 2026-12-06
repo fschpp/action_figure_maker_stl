@@ -1,7 +1,15 @@
 name: windows-portable
-# Fase 3 de docs/PLAN_windows_msys2.md: .zip portable de PRUEBA (no se publica en Releases).
+# Fases 3 y 4 de docs/PLAN_windows_msys2.md: portable + instalador. Solo se publica en Releases con «publicar» (a mano).
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      publicar:
+        description: "Publicar el resultado como Release (solo si todas las pruebas de este flujo pasan)"
+        type: boolean
+        default: false
+      etiqueta:
+        description: "Etiqueta del Release (no debe empezar con «v»: esa dispara flatpak-release.yml)"
+        default: "windows-v0.2.3-beta.1"
   push:
     branches: [windows_msys2]
     paths: [".github/workflows/windows-portable.yml", "packaging/windows/**", "src/**", "pyproject.toml"]
@@ -10,6 +18,7 @@ concurrency: { group: "windows-portable-${{ github.ref }}", cancel-in-progress: 
 jobs:
   portable:
     runs-on: windows-2022
+    permissions: { contents: write }          # solo lo usa el paso «Publicar», que corre a mano y al final
     timeout-minutes: 60
     defaults:
       run: { shell: "msys2 {0}" }
@@ -98,6 +107,22 @@ jobs:
           for f in $m/*.dll; do ntldd -R "$(cygpath -w "$f")"; done | grep -io '[A-Z]:\\[^(]*ucrt64\\bin\\[^( ]*\.dll' | sort -u | while read -r dll; do cp -n "$(cygpath -u "$dll")" $m/ || true; done
           for p in mesa llvm-libs zlib zstd libxml2 libffi libiconv xz; do [ -d /ucrt64/share/licenses/$p ] && cp -r /ucrt64/share/licenses/$p $m/licencias/; done
           ls $m; du -sh $m
+          # licencias de todo lo que va dentro: paquetes de MSYS2 (según paquetes-msys2.txt), módulos de Python compilados aquí y la app
+          l=$d/licencias
+          mkdir -p $l/msys2 $l/python
+          for p in $(pacman -Q | grep '^mingw-w64-ucrt' | cut -d' ' -f1); do
+            n=${p#mingw-w64-ucrt-x86_64-}
+            for c in $n $p; do [ -d /ucrt64/share/licenses/$c ] && cp -r /ucrt64/share/licenses/$c $l/msys2/ && break; done
+          done
+          for di in .venv/lib/python*/site-packages/*.dist-info; do
+            n=$(basename $di .dist-info)
+            mkdir -p $l/python/$n
+            find $di -maxdepth 2 -type f \( -iname 'LICEN*' -o -iname 'COPYING*' -o -iname 'NOTICE*' \) -exec cp {} $l/python/$n/ \;
+          done
+          cp LICENSE THIRD_PARTY.md $l/
+          cp packaging/windows/FUENTE.txt $d/
+          sed -i 's/$/\r/' $d/FUENTE.txt
+          find $l -type f | wc -l
           cp packaging/windows/LEEME.txt packaging/windows/diagnostico.cmd $d/
           sed -i 's/$/\r/' $d/LEEME.txt $d/diagnostico.cmd
           pacman -Q | grep '^mingw-w64-ucrt' > $d/paquetes-msys2.txt
@@ -172,3 +197,23 @@ jobs:
           Write-Host "instalar, usar y desinstalar: bien"
       - uses: actions/upload-artifact@v4
         with: { name: ActionFigureMaker-instalador-prueba, path: salida-instalador, if-no-files-found: error }
+      - name: Publicar el Release (solo a mano, con todas las pruebas anteriores aprobadas)
+        if: ${{ inputs.publicar }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ETIQUETA: ${{ inputs.etiqueta }}
+        run: |
+          if ($env:ETIQUETA -match '^[vV]') { Write-Host "la etiqueta no puede empezar con v (dispararía flatpak-release.yml)"; exit 1 }
+          $v = (Select-String -Path pyproject.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          $zip = "salida-instalador\ActionFigureMaker-portable-x86_64.zip"
+          Compress-Archive -Path dist\ActionFigureMaker -DestinationPath $zip -CompressionLevel Optimal
+          Get-FileHash $zip -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } | Add-Content salida-instalador\SHA256SUMS
+          Get-Content salida-instalador\SHA256SUMS
+          $notas = Get-Content packaging\windows\NOTAS_RELEASE.md -Raw -Encoding utf8
+          $notas = $notas.Replace("{{VERSION}}", $v).Replace("{{COMMIT}}", "${{ github.sha }}")
+          Set-Content "$env:RUNNER_TEMP\notas.md" $notas -Encoding utf8
+          gh release create $env:ETIQUETA --repo ${{ github.repository }} --target ${{ github.sha }} --prerelease `
+            --title "Action Figure Maker $v para Windows (prueba beta)" --notes-file "$env:RUNNER_TEMP\notas.md" `
+            salida-instalador\ActionFigureMaker-Setup-x86_64.exe $zip salida-instalador\SHA256SUMS
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }

@@ -1,0 +1,16 @@
+Action Figure Maker para Windows - código fuente y licencias
+=============================================================
+Programa: https://github.com/fschpp/action_figure_maker_stl  (GPL-3.0-or-later, ver licencias\LICENSE)
+El commit exacto de esta versión está en commit.txt; los scripts con los que se armó este paquete
+(compilación en MSYS2, parches y PyInstaller) están en la carpeta packaging\windows del mismo repositorio,
+y el flujo .github\workflows\windows-portable.yml es el que lo construyó.
+
+Componentes de terceros dentro del paquete:
+ - Python, GTK 4, Mesa (modo compatible) y demás bibliotecas de MSYS2 UCRT64: versiones en paquetes-msys2.txt,
+   textos de licencia en licencias\msys2 y _internal\mesa\licencias. Fuentes: https://packages.msys2.org
+   y https://github.com/msys2/MINGW-packages (PKGBUILD y parches de cada paquete).
+ - Módulos de Python compilados durante la construcción (manifold3d, fast-simplification, pymeshfix) y los
+   instalados con pip: licencias en licencias\python. Los parches propios están en packaging\windows.
+ - Resumen de licencias y observaciones: licencias\THIRD_PARTY.md.
+
+Quien reciba este paquete puede pedir o reconstruir el código fuente correspondiente con esos datos.
