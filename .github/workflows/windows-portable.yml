@@ -54,8 +54,6 @@ jobs:
             mingw-w64-ucrt-x86_64-python-setuptools-scm
             mingw-w64-ucrt-x86_64-python-pytest
             mingw-w64-ucrt-x86_64-pyinstaller
-            mingw-w64-ucrt-x86_64-mesa
-            mingw-w64-ucrt-x86_64-ntldd
             mingw-w64-ucrt-x86_64-ca-certificates
       - name: Versiones de los paquetes
         run: pacman -Q | grep '^mingw-w64-ucrt' | tee paquetes-msys2.txt
@@ -90,6 +88,9 @@ jobs:
           mkdir -p $d/_internal/certs
           cp /ucrt64/etc/ssl/certs/ca-bundle.crt $d/_internal/certs/
           # modo compatible: Mesa y todas las DLL de ucrt64 que necesita, en su propia carpeta
+          # Mesa se instala recién ahora: si ya está al congelar, PyInstaller la mete suelta y pisa al OpenGL del equipo
+          if ls $d/_internal/opengl32.dll $d/_internal/libgallium_wgl.dll 2>/dev/null; then echo "OpenGL suelto en el paquete"; exit 1; fi
+          pacman -S --noconfirm --needed mingw-w64-ucrt-x86_64-mesa mingw-w64-ucrt-x86_64-ntldd
           m=$d/_internal/mesa
           mkdir -p $m/licencias
           cp /ucrt64/bin/opengl32.dll $m/
