@@ -1,5 +1,6 @@
 ## Current Focus — Versión nativa para Windows: probar el zip portable en una PC con Windows 10 (2026-12-05, rama windows_msys2, commit 5b9e6cb)
-**Objetivo inmediato.** El usuario prueba el instalador con modo compatible (corrida 47590461442, commit en `windows_msys2`) en su VM con Windows 10.
+**Objetivo inmediato.** El usuario confirma en su VM (instalador de la corrida 47596066451) que el STL se ve y que los clics funcionan.
+**Verificado: coma decimal con Mesa (corrida 47596066451, commit `8b397de`).** «sin protección 0.5 se lee 0.0 · con la app: dibuja»; instalar y desinstalar bien.
 **Verificado: modo compatible (corrida 47590461442, 2026-12-05).** En el runner sin OpenGL 3.3 entra solo Mesa: visor y vista previa dibujan; instalar, usar y desinstalar bien. Instalador 142 MB.
 **Verificado: instalador de prueba (corrida 47586374284, 2026-12-05).** `ActionFigureMaker-Setup-x86_64.exe` (101 MB): instalar, usar y desinstalar bien en el CI; los datos del usuario quedan.
 **Verificado: suite completa con H1 y H2 (corrida 47569400464, commit `f1bdb87`, 2026-12-05).** Windows: 32 fallan, 3779 pasan, 103 salteadas, 1 xfail. Linux: 34 fallan, 4 errores, 3861 pasan, 30 salteadas, 1 xfail. Ninguna falla es solo de Windows.
@@ -36,6 +37,8 @@
 - [ ] Todo (fuera del plan, `main`): Belgrano no valida con manifold3d 3.5.x; resto de las fallas comunes de la suite
 
 ### Latest Blockers/Discoveries
+- VM del usuario con modo compatible (2026-12-05 23:00): visor activo pero sin malla; `KeyError: 'u_view_rot'`. Causa: coma decimal al compilar GLSL con Mesa (corregido).
+- La ventana no entra en la pantalla de la VM (cortada a la derecha); sin corregir.
 - `diagnostico.txt` de la VM del usuario: `wglCreateContextAttribsARB not found` (OpenGL viejo); resuelto en el código con Mesa, falta confirmarlo ahí.
 - Con Mesa instalado al congelar, PyInstaller lo copiaba suelto en `_internal` (655 MB) y la sonda decía «del sistema» (corrida 47589757115).
 - Prueba del usuario con el instalador en una VM QEMU/KVM con Windows 10 (2026-12-05 21:42): instala y abre; el visor 3D no dibuja: «Intentando usar EGL pero está desactivado mediante GDK_DISABLE» (mismo síntoma que el runner sin OpenGL 3.3). Falta `diagnostico.txt`.
