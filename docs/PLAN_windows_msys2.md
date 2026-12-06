@@ -374,3 +374,9 @@ Esto no es asesoramiento legal.
 | ¿Incluir `afm.exe` (línea de comandos)? | Sí |
 | ¿Firmar el instalador? | No en la v1 |
 | ¿Quién prueba en hardware real? | A definir; sin esa persona la Fase 2 no se puede cerrar |
+
+
+## Estado de la publicación (2026-12-06)
+- Release beta `windows-v0.2.3-beta.1` (pre-release) publicado desde `windows-portable.yml` con `publicar=true`: instalador, zip portable y `SHA256SUMS`. La etiqueta no empieza con «v» para no disparar `flatpak-release.yml`; no se creó `windows-release.yml` aparte (el release sale del mismo flujo que ya pasó todas las pruebas con ese commit).
+- Sin firmar: SmartScreen avisa (documentado en README y notas del release).
+- Pendiente: probar en PC con placa real, usuario sin administrador y actualización; aclarar la licencia de pymeshfix; fusionar `windows_msys2` en `main`.

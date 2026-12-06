@@ -1,5 +1,5 @@
 ## Current Focus — Versión nativa para Windows: probar el zip portable en una PC con Windows 10 (2026-12-05, rama windows_msys2, commit 5b9e6cb)
-**Objetivo inmediato.** Decidir con el usuario el paso siguiente: corregir el ancho de la ventana y preparar la publicación (Fase 4).
+**Objetivo inmediato.** Release beta publicado (2026-12-06, `windows-v0.2.3-beta.1`, pre-release, 3 archivos). Falta probarlo en una PC con placa de video real y la aceptación (Fase 5).
 **Verificado por el usuario (2026-12-05 23:38, VM Windows 10, modo compatible).** Güemes: planos, siluetas, generar y exportar (ensamblada + 5 piezas) en `C:\Users\as\Desktop\salida`: «hizo todo bien».
 **Verificado: coma decimal con Mesa (corrida 47596066451, commit `8b397de`).** «sin protección 0.5 se lee 0.0 · con la app: dibuja»; instalar y desinstalar bien.
 **Verificado: modo compatible (corrida 47590461442, 2026-12-05).** En el runner sin OpenGL 3.3 entra solo Mesa: visor y vista previa dibujan; instalar, usar y desinstalar bien. Instalador 142 MB.
@@ -33,9 +33,11 @@
 - [x] Done: H1 y H2 en el código; zip portable de prueba (`windows-portable.yml`, 2026-12-05)
 - [x] Done: Fase 2 — flujo STL → exportación confirmado por el usuario en una VM con Windows 10 (2026-12-05)
 - [ ] Todo: probar en una PC con placa gráfica real (OpenGL del equipo)
-- [ ] Todo: la ventana no entra en pantallas angostas
+- [x] Done: ventana angosta: pestañas con scroll horizontal automático, mínimo 1318 → ~1080 px y tamaño inicial ajustado al monitor (2026-12-06, fcd308c)
 - [x] Done: ícono (Fase 3) e instalador de prueba (Fase 4, `instalador.iss`) (2026-12-05)
-- [ ] Todo: publicación (`windows-release.yml`, README, Fase 4) y aceptación (Fase 5), después de la prueba en la PC
+- [x] Done: publicación: paso «publicar» en `windows-portable.yml` (dispatch con `etiqueta` sin «v»; no dispara flatpak-release), licencias (210 archivos) + FUENTE.txt en el paquete, README, THIRD_PARTY.md; release https://github.com/fschpp/action_figure_maker_stl/releases/tag/windows-v0.2.3-beta.1 (run 47613664302; zip 207 MB, instalador 143 MB, SHA256SUMS) (2026-12-06)
+- [ ] Todo: aceptación (Fase 5): PC con placa real (ruta OpenGL «sistema»), usuario sin permisos de administrador, actualización sobre una instalación previa, aclarar licencia de pymeshfix (GPL-3.0 en el código vs AGPL-3.0 en PyPI)
+- [ ] Todo: `main` no se tocó: la rama `windows_msys2` sigue sin fusionar
 - [ ] Todo (opcional): revisar que la app no cree nombres reservados de Windows («con») a partir de texto del usuario
 - [ ] Todo (fuera del plan, `main`): Belgrano no valida con manifold3d 3.5.x; resto de las fallas comunes de la suite
 
