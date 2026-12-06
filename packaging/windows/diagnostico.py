@@ -73,6 +73,7 @@ def main(argv) -> int:
         except Exception as e:  # noqa: BLE001
             mal += 1
             lineas.append(f"FALLA al importar {nombre}: {e}")
+    lineas.append(f"modo OpenGL: {os.environ.get('AFM_OPENGL_ACTIVO') or 'sin elegir'}")
     for titulo, prueba in (("visor 3D", _visor), ("vista previa fuera de pantalla", _vista_previa)):
         try:
             r = prueba()

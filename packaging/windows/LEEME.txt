@@ -6,5 +6,9 @@ Action Figure Maker para Windows - VERSION DE PRUEBA (no publicada)
 3. Hacer doble clic en diagnostico.cmd: deja el informe diagnostico.txt en esta carpeta.
 4. Si la app no abre o falla, mandar también %LOCALAPPDATA%\ActionFigureMaker\afm.log
 
+Si el equipo no tiene OpenGL 3.3 (máquina virtual, escritorio remoto, drivers viejos), la app usa sola un modo
+compatible por software (Mesa, carpeta _internal\mesa): el visor anda más lento. Para forzar un modo, definir la
+variable de entorno AFM_OPENGL=software o AFM_OPENGL=sistema.
+
 No hay que instalar nada. Para quitarla, borrar la carpeta.
 Los datos quedan en %LOCALAPPDATA%\ActionFigureMaker

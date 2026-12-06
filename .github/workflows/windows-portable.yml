@@ -54,6 +54,8 @@ jobs:
             mingw-w64-ucrt-x86_64-python-setuptools-scm
             mingw-w64-ucrt-x86_64-python-pytest
             mingw-w64-ucrt-x86_64-pyinstaller
+            mingw-w64-ucrt-x86_64-mesa
+            mingw-w64-ucrt-x86_64-ntldd
             mingw-w64-ucrt-x86_64-ca-certificates
       - name: Versiones de los paquetes
         run: pacman -Q | grep '^mingw-w64-ucrt' | tee paquetes-msys2.txt
@@ -87,6 +89,14 @@ jobs:
           d=dist/ActionFigureMaker
           mkdir -p $d/_internal/certs
           cp /ucrt64/etc/ssl/certs/ca-bundle.crt $d/_internal/certs/
+          # modo compatible: Mesa y todas las DLL de ucrt64 que necesita, en su propia carpeta
+          m=$d/_internal/mesa
+          mkdir -p $m/licencias
+          cp /ucrt64/bin/opengl32.dll $m/
+          [ -f /ucrt64/bin/libgallium_wgl.dll ] && cp /ucrt64/bin/libgallium_wgl.dll $m/
+          for f in $m/*.dll; do ntldd -R "$(cygpath -w "$f")"; done | grep -io '[A-Z]:\\[^(]*ucrt64\\bin\\[^( ]*\.dll' | sort -u | while read -r dll; do cp -n "$(cygpath -u "$dll")" $m/ || true; done
+          for p in mesa llvm-libs zlib zstd libxml2 libffi libiconv xz; do [ -d /ucrt64/share/licenses/$p ] && cp -r /ucrt64/share/licenses/$p $m/licencias/; done
+          ls $m; du -sh $m
           cp packaging/windows/LEEME.txt packaging/windows/diagnostico.cmd $d/
           sed -i 's/$/\r/' $d/LEEME.txt $d/diagnostico.cmd
           pacman -Q | grep '^mingw-w64-ucrt' > $d/paquetes-msys2.txt
@@ -101,8 +111,11 @@ jobs:
           Remove-Item Env:MSYSTEM -ErrorAction SilentlyContinue
           & "$dest\afm.exe" --version
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          # el runner no tiene OpenGL 3.3, como una máquina virtual: tiene que entrar solo el modo compatible
           & "$dest\afm.exe" diagnostico "$dest\diagnostico.txt"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $informe = Get-Content "$dest\diagnostico.txt" -Raw -Encoding utf8
+          if ($informe -notmatch "modo OpenGL: software" -or $informe -notmatch "visor 3D: llvmpipe" -or $informe -notmatch "fuera de pantalla: llvmpipe") { Write-Host "el modo compatible no anduvo"; exit 1 }
           & "$dest\afm.exe" demo --out "$dest\salida"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $p = Start-Process "$dest\ActionFigureMaker.exe" -ArgumentList "`"$dest\salida\muneco.stl`"" -PassThru
@@ -145,6 +158,8 @@ jobs:
           $g = Start-Process "$app\ActionFigureMaker.exe" -PassThru
           Start-Sleep 30
           if ($g.HasExited) { Write-Host "la app instalada se cerró sola"; exit 1 }
+          Get-Content "$datos\afm.log" -Encoding utf8
+          if ((Get-Content "$datos\afm.log" -Raw -Encoding utf8) -notmatch "modo compatible") { Write-Host "la app instalada no usó el modo compatible"; exit 1 }
           Stop-Process $g; Start-Sleep 3
           $u = Start-Process "$app\unins000.exe" -ArgumentList $silencio -Wait -PassThru
           if ($u.ExitCode) { Write-Host "el desinstalador devolvió $($u.ExitCode)"; exit 1 }
@@ -156,12 +171,3 @@ jobs:
           Write-Host "instalar, usar y desinstalar: bien"
       - uses: actions/upload-artifact@v4
         with: { name: ActionFigureMaker-instalador-prueba, path: salida-instalador, if-no-files-found: error }
-      - name: Informativo, el mismo paquete con OpenGL por software (Mesa)
-        continue-on-error: true
-        run: |
-          pacman -S --noconfirm --needed mingw-w64-ucrt-x86_64-mesa
-          cp -r dist/ActionFigureMaker "$RUNNER_TEMP/con-mesa"
-          cd "$(cygpath -u "$RUNNER_TEMP")/con-mesa"
-          cp /ucrt64/bin/opengl32.dll /ucrt64/bin/libgallium_wgl.dll . 2>/dev/null || cp /ucrt64/bin/opengl32.dll .
-          cp /ucrt64/bin/opengl32.dll _internal/ || true
-          GALLIUM_DRIVER=llvmpipe PATH="$PATH:/ucrt64/bin" ./afm.exe diagnostico
