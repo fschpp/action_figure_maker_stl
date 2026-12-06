@@ -1,5 +1,6 @@
 ## Current Focus — Versión nativa para Windows: probar el zip portable en una PC con Windows 10 (2026-12-05, rama windows_msys2, commit 5b9e6cb)
 **Objetivo inmediato.** El usuario prueba el artefacto `ActionFigureMaker-portable-prueba` (corrida 47570092869) en su PC con Windows 10 y manda `diagnostico.txt`.
+**Verificado: suite completa con H1 y H2 (corrida 47569400464, commit `f1bdb87`, 2026-12-05).** Windows: 32 fallan, 3779 pasan, 103 salteadas, 1 xfail. Linux: 34 fallan, 4 errores, 3861 pasan, 30 salteadas, 1 xfail. Ninguna falla es solo de Windows.
 **Verificado: paquete portable (corrida 47570092869).** Sin MSYS2 en el PATH y en carpeta con acentos: importa todo, `afm demo` valida, la ventana abre; con Mesa `llvmpipe` dibujan el visor y la vista previa. No probado con GPU real.
 **Verificado: motivos de los salteos (corrida 47563116241, `dd18984`).** Unos 49 por EGL (H1, corregido después), el resto pantalla, `AFM_SLOW` y pruebas solo de Linux.
 **Verificado: suite completa con el último `main` (corrida 47557841729, commit `9b9d307`, 2026-12-05).** Windows: 32 fallan, 3779 pasan, 103 salteadas, 1 xfail. Linux: 34 fallan, 4 errores, 3861 pasan, 30 salteadas, 1 xfail. **Ninguna falla es solo de Windows.** Solo Linux: `test_gui_joint_tilt_live` (4) y `test_gui_plane_list_scroll` (2). Factibilidad (47557841734) y prueba cruzada (47557841731) en verde.
