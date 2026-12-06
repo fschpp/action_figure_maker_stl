@@ -52,7 +52,10 @@ jobs:
           files: "*.flatpak"
           generate_release_notes: true
           body: |
-            ## Instalar (sin dependencias)
+            ## Windows 10/11 (64-bit, beta) · `ActionFigureMaker-Setup-x86_64.exe` / `ActionFigureMaker-portable-x86_64.zip`
+            Se adjuntan solos desde `windows-portable.yml` (puede tardar unos minutos más que el Flatpak). Installer or portable zip attached by `windows-portable.yml`; Windows SmartScreen will warn (not code-signed): *More info → Run anyway*. Ver / see [README](https://github.com/fschpp/action_figure_maker_stl/blob/main/README.md).
+
+            ## Instalar el Flatpak (sin dependencias)
             ```
             flatpak install --user ActionFigureMaker-x86_64.flatpak     # o aarch64
             flatpak run io.github.fschpp.ActionFigureMaker
