@@ -7,7 +7,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk  # noqa: E402
 
-from ..session import FACTORY_FRONT
+from ..session import FACTORY_FRONT, Session
 from ..widgets import collapsible as _collapsible
 from ..widgets import help_note as _help
 
@@ -39,6 +39,21 @@ def build(win) -> None:
     win.spin_over.connect("value-changed", lambda b: None if win._updating else win.ctrl.set_overhang_angle(b.get_value()))
     row.append(win.spin_over)
     sub.append(row)
+
+    sec = _collapsible(box, tr("parametros.altura_de_la_figura"))
+    row = Gtk.Box(spacing=6)
+    lbl = Gtk.Label(label=tr("parametros.pies_coronilla_mm"), xalign=0, hexpand=True)
+    lbl.set_tooltip_text(tr("parametros.reescala_la_figura_y_los_planos"))
+    row.append(lbl)
+    lo, hi = Session.REF_HEIGHT_RANGE
+    win.spin_height = Gtk.SpinButton.new_with_range(lo, hi, 1.0)
+    win.spin_height.set_digits(1)
+    win._shown_height = win.ctrl.session.project.params.ref_height
+    win.spin_height.set_value(win._shown_height)
+    win.spin_height.connect("activate", lambda *_: win._on_apply_height())
+    row.append(win.spin_height)
+    row.append(win._button(tr("common.aplicar"), lambda *_: win._on_apply_height()))
+    sec.append(row)
 
     sec = _collapsible(box, tr("figura.espejo_y_pose_sentada"))
     win.chk_mirror = Gtk.CheckButton(label=tr("figura.espejo_en_vivo_trabaja_un_solo"))

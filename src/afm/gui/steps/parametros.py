@@ -11,7 +11,6 @@ from .. import param_meta as PM
 from ..controller import Controller, JOINT_PREVIEW_FLEX_MAX, JOINT_PREVIEW_FLEX_MIN, PARAM_FIELDS
 from ..joint_profile_panel import JointProfilePanel
 from ..param_diagram_view import ParamDiagramView
-from ..session import Session
 from ..widgets import collapsible as _collapsible
 from ..widgets import help_note as _help
 
@@ -21,21 +20,6 @@ def build(win) -> None:
     win.param_size_group = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
     win.param_diagram = ParamDiagramView(win.ctrl.get_param)             # cabecera fija con el dibujo acotado del parámetro activo
     box = win._tab_page(tr("common.parametros"), header=win.param_diagram)
-    sec = _collapsible(box, tr("parametros.altura_de_la_figura"))
-    row = Gtk.Box(spacing=6)
-    lbl = Gtk.Label(label=tr("parametros.pies_coronilla_mm"), xalign=0, hexpand=True)
-    lbl.set_tooltip_text(tr("parametros.reescala_la_figura_y_los_planos"))
-    row.append(lbl)
-    lo, hi = Session.REF_HEIGHT_RANGE
-    win.spin_height = Gtk.SpinButton.new_with_range(lo, hi, 1.0)
-    win.spin_height.set_digits(1)
-    win._shown_height = win.ctrl.session.project.params.ref_height
-    win.spin_height.set_value(win._shown_height)
-    win.spin_height.connect("activate", lambda *_: win._on_apply_height())
-    row.append(win.spin_height)
-    row.append(win._button(tr("common.aplicar"), lambda *_: win._on_apply_height()))
-    sec.append(row)
-
     sec = _collapsible(box, tr("parametros.perfil_de_linea"))
     _help(sec, tr("parametros.un_perfil_guarda_estos_parametros_para"))
     row = Gtk.Box(spacing=6)

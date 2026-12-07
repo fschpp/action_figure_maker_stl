@@ -1,3 +1,15 @@
+## Current Focus — Altura de la figura en la pestaña Figura + radiografía con la simulación de la articulación (2026-12-06, sobre main 279e030, rama `altura_en_figura_y_xray_simulacion`)
+**Hecho.** (1) El campo «Altura de la figura (pies → coronilla, mm)» + «Aplicar» pasó de la pestaña Parámetros a Figura (sección propia «Altura de la figura», entre la sección Figura y «Espejo y pose sentada»). Los widgets siguen siendo `win.spin_height` / `win._shown_height` / `win._on_apply_height`, así que el refresco y el handler de `window.py` no cambian; solo se movió su armado de `steps/parametros.py` a `steps/figura.py`. (2) La vista «Radiografía» ahora vuelve translúcida también la simulación de la articulación (`junta:prox`, `junta:dist`; prefijo `junta:` en `render.XRAY_PREFIXES`), así se ven el pasador y el hueco por dentro mientras se ajusta el codo / la rodilla / la cadera / el hombro. El eje (`junta:eje`, línea) y los fantasmas del pasador no cambian. Pruebas: `tests/test_height_in_figura_and_xray_junta.py` (2; la de render necesita `moderngl`, la de la pestaña solo lee el código fuente).
+
+### Todo List
+- [x] Done: mover el campo, prefijo de radiografía y pruebas
+- [/] In Progress: aplicar el patch y mirar en la GUI: Figura → altura (cambiarla y «Aplicar»); radiografía + «Show simulation» en un codo / rodilla
+- [ ] Todo (si hace falta): el texto de ayuda de Parámetros que mencione la altura (no se encontró ninguno); si la radiografía se ve demasiado clara en la simulación, subir `XRAY_ALPHA` o usar un alfa propio para `junta:`
+
+### Latest Blockers/Discoveries
+- Esta sesión no tiene GTK ni pantalla: ni el orden de la sección nueva ni el aspecto de la radiografía se vieron en la app.
+- Fallos que ya estaban en main (no son de este cambio): `test_gui_controller.py::test_grip_axis_choice_limits_and_stale`, `test_grip_preview_runs_without_drilling`, `test_grip_preview_with_catalog_hand_when_none_attached`.
+
 ## Current Focus — Al dibujar una silueta desde Planos no saltar a Miembros (2026-12-06, sobre main ed546c3, rama `quedarse_en_planos`)
 **Hecho.** Con la pestaña (paso) Planos abierta, «Dibujar / Editar silueta» (1.ª, 2.ª, 3.ª) de la lista de planos cambiaba solo a Miembros (`MainWindow._tab_for_mode` devolvía `TAB_MIEMBROS` para todo `Mode.POLYGON`). Ahora, si la pestaña actual es Planos, no cambia de pestaña; desde cualquier otra sigue yendo a Miembros, y las siluetas de recorte siguen yendo a Recortes. Los botones de la silueta (cerrar, proponer, terminar…) están en la barra sobre el visor y en el panel de la lista, así que no hace falta cambiar de pestaña. Pruebas: `tests/test_gui_tab_stays_in_planos.py` (3; necesitan GTK: se saltean sin `gi`, **no se corrieron en la sesión de desarrollo**).
 

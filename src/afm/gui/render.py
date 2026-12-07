@@ -129,7 +129,7 @@ void main() {
 
 
 # Objetos del visor que son «la figura» (y no marcas, planos ni fantasmas): los únicos que la radiografía vuelve translúcidos.
-XRAY_PREFIXES = ("figura", "voladizos", "pose:", "parte:", "espejo:", "bambu:", "cabeza:", "mano:", "pie:")
+XRAY_PREFIXES = ("figura", "voladizos", "pose:", "parte:", "espejo:", "bambu:", "cabeza:", "mano:", "pie:", "junta:")
 XRAY_ALPHA = 0.30
 
 
