@@ -31,6 +31,7 @@ import numpy as np
 
 from . import guide as G
 from .catalog import Catalog
+from .i18n import tr
 from .extract import KIND_PORT, complement, reference_for
 from .joint_types.resolve import PIN_ATTR_OF_CLASS, class_pin
 from .ports import Port, PortFace, PortFrame
@@ -56,6 +57,13 @@ LEVEL_COLORS = {            # RGBA del fantasma en el visor y del recuadro
 PARTNERS = {"hombro": ("torsos", "brazos"), "cadera": ("torsos", "piernas"),     # (quién recibe la pieza, quién recibiría el torso)
             "cuello": ("torsos", "cabezas"), "cintura": ("torsos", "pelvis")}
 JOINTS = ("cuello", "cintura")                     # uniones que no son un miembro: ver `neck_waist_aid.LinePinAid`
+
+
+def _nombre(name: str) -> str:
+    """Nombre de un grupo de piezas («torsos», «brazos»…) en el idioma actual; si no hay traducción, tal cual."""
+    k = f"aim.nombre_{name}"
+    t = tr(k)
+    return name if not t or t == k else t
 
 
 @dataclass
@@ -109,21 +117,21 @@ class AimReading:
         out = []
         for name, cov in zip(self.nombres, (self.plug, self.socket)):
             if cov is not None and cov.universo:
-                out.append(f"{name} {cov.ok + cov.aviso}/{cov.universo}")
+                out.append(f"{_nombre(name)} {cov.ok + cov.aviso}/{cov.universo}")
         return " · ".join(out)
 
     def pared(self) -> str:
         if not self.dentro:
-            return "el centro está fuera de la cara"
+            return tr("aim.centro_fuera")
         if self.margen_mm < 0:
-            return f"el vástago sobresale {-self.margen_mm:.1f} mm"
-        txt = f"pared {self.margen_mm:.1f} mm"
+            return tr("aim.sobresale", mm=f"{-self.margen_mm:.1f}")
+        txt = tr("aim.pared", mm=f"{self.margen_mm:.1f}")
         return txt + (f" (< {self.min_wall:g})" if self.margen_mm < self.min_wall else "")
 
     def texto(self) -> str:
         """Una línea para la barra de estado: contador y pared."""
         c = self.contador()
-        return (c + " · " if c else "sin catálogo para comparar · ") + self.pared()
+        return (c + " · " if c else tr("aim.sin_catalogo") + " · ") + self.pared()
 
     def peor_motivo(self) -> str | None:
         """El motivo más repetido entre las piezas que dan «no» o «aviso» (para decir QUÉ falla, no solo cuántas)."""

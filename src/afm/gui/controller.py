@@ -6734,7 +6734,7 @@ class Controller:
 
     def toggle_cut_aim(self) -> None:
         self.cut_aim_visible = not self.cut_aim_visible
-        self._changed((tr("controller.mira_del_corte") + ' ') + ("visible." if self.cut_aim_visible else "oculta."))
+        self._changed(tr("controller.mira_del_corte_visible") if self.cut_aim_visible else tr("controller.mira_del_corte_oculta"))
 
     def cut_aim(self) -> dict | None:
         """Lo que la mira del corte muestra para el miembro cuyo desplazamiento se edita: `{limb, reading, strip, best, improves}`,

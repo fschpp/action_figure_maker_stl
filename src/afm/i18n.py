@@ -74,6 +74,11 @@ def initial_language(cli: str | None = None, saved: str | None = None) -> str:
     return normalize(cli) or normalize(os.environ.get("AFM_LANG")) or normalize(saved) or system_language()
 
 
+def dec(text: str) -> str:
+    """Número ya formateado con punto decimal -> con coma en español y portugués; el inglés conserva el punto."""
+    return text.replace(".", ",") if get_language() in ("es", "pt") else text
+
+
 def tr(key: str, /, **values) -> str:
     """Texto de `key` en el idioma actual (o en español si falta); `values` rellena los `%{nombre}`. Nunca lanza."""
     try:

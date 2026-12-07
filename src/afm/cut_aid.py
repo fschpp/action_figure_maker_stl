@@ -28,6 +28,7 @@ import numpy as np
 
 from . import guide as G
 from . import limbs as L
+from .i18n import dec, tr
 from .catalog import Catalog
 from .extract import KIND_PORT
 from .params import Params
@@ -44,14 +45,13 @@ def unsupported(spec) -> str | None:
     """Por qué el desplazamiento del corte de `spec` no se puede medir / editar, o None si sí. Las mismas condiciones que
     `guide.scan_cut_offset` (solo cuenta con la extrusión «outward») y `Session.set_limb_offset` (plano de simetría)."""
     if spec.kind not in KIND_PORT:
-        return f"clase de miembro «{spec.kind}» sin puerto de catálogo"
+        return tr("cut_aid.sin_puerto", kind=spec.kind)
     if len(spec.polygon) < 3:
-        return "dibujá primero la silueta del miembro"
+        return tr("cut_aid.dibuja_primero_la_silueta")
     if spec.extrude != "outward" or L._leg_cross_spans_body(spec):
-        return ("el desplazamiento del corte solo cuenta con extrusión «outward»; con «symmetric» la cara de contacto sale del "
-                "propio STL y mover el plano no la cambia")
+        return tr("cut_aid.solo_outward")
     if not L.plane_on_symmetry(spec.plane, spec.contact_axis):
-        return "el plano del miembro no está sobre el plano de simetría: el desplazamiento no aplica"
+        return tr("cut_aid.no_esta_sobre_la_simetria")
     return None
 
 
@@ -78,10 +78,10 @@ class CutReading:
 
     def texto(self) -> str:
         """Una línea para la barra de estado: «corte a 12,5 mm · torsos 3/4 · brazos 17/21 · pared 1,4 mm»."""
-        head = f"corte a {self.offset_mm:.2f} mm".replace(".", ",")
+        head = tr("cut_aid.corte_a", mm=dec(f"{self.offset_mm:.2f}"))
         if self.aim is None:
-            return head + f" · sin cara de contacto ({self.error})" if self.error else head + " · sin cara de contacto"
-        return head + " · " + self.aim.texto().replace(".", ",")
+            return head + (tr("cut_aid.sin_cara_error", error=self.error) if self.error else tr("cut_aid.sin_cara"))
+        return head + " · " + dec(self.aim.texto())
 
     def clave(self) -> tuple:
         """Para elegir la mejor posición: la de `AimReading.clave`; sin cara, peor que cualquiera."""
@@ -126,7 +126,7 @@ class CutAid:
 
     def _read(self, offset: float) -> CutReading:
         if offset < MIN_OFFSET_MM - 1e-9:
-            return CutReading(offset, error=f"el corte no puede estar a menos de {MIN_OFFSET_MM:g} mm del plano de simetría")
+            return CutReading(offset, error=tr("cut_aid.minimo", mm=f"{MIN_OFFSET_MM:g}"))
         spec = dataclasses.replace(self.spec, cut_offset=offset, pin_center=None)
         try:
             prev = L.contact_preview(self.half, spec, self.params.burr)
@@ -195,12 +195,12 @@ def seated_summary(measure, offset: float, tol: float | None = None) -> dict:
             total += 1
             if f.choque_mm3 > tol:
                 choques.append((f.ref, float(f.choque_mm3)))
-    head = f"corte a {offset:.2f} mm".replace(".", ",")
+    head = tr("cut_aid.corte_a", mm=dec(f"{offset:.2f}"))
     if not total:
-        texto = head + " · pose sentada: no se pudo medir contra ninguna pieza del catálogo"
+        texto = head + tr("cut_aid.sentada_no_se_pudo")
     elif choques:
         peor = max(v for _r, v in choques)
-        texto = head + f" · pose sentada: {len(choques)} de {total} piezas chocan (la peor {peor:.1f} mm³)".replace(".", ",")
+        texto = head + dec(tr("cut_aid.sentada_chocan", n=len(choques), total=total, peor=f"{peor:.1f}"))
     else:
-        texto = head + f" · pose sentada: sin choque con las {total} piezas medidas"
+        texto = head + tr("cut_aid.sentada_sin_choque", total=total)
     return {"offset": float(offset), "choques": choques, "total": total, "texto": texto, "choca": bool(choques)}

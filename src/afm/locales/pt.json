@@ -1185,7 +1185,9 @@
   "tolerancias_no_corregidas": "Não foi possível corrigir as tolerâncias do quadril sem ficar abaixo da parede mínima atrás da cabeça ou da relação cabeça/haste: as medidas foram mantidas.",
   "tolerancias_no_corregidas_propio": "As tolerâncias do quadril não foram corrigidas: a perna tem medidas próprias de pino no perfil de linha; altere-as lá.",
   "plano_name_desde_la_simetria": "Plano «%{name}» tomado do plano de simetria, com o corte a %{mm} mm (ajuste com «Corte em»). Falta desenhar a silhueta.",
-  "plano_desde_la_simetria_no_sirve": "Não serve: %{e}."
+  "plano_desde_la_simetria_no_sirve": "Não serve: %{e}.",
+  "mira_del_corte_visible": "Mira do corte visível.",
+  "mira_del_corte_oculta": "Mira do corte oculta."
  },
  "figure_builder": {
   "sin_soportes_resumen": "Sem suportes: corte a %{corte} mm sobre a cauda; braços girados para frente: %{giro}",
@@ -1751,7 +1753,14 @@
   "falta_la_silueta": "Falta a silhueta:",
   "con_silueta": "com silhueta",
   "lista_para_generar": "Pronta para gerar",
-  "simetria": "Simetria +"
+  "simetria": "Simetria +",
+  "plano": "plano",
+  "planos": "planos",
+  "miembro": "membro",
+  "miembros": "membros",
+  "recorte": "recorte",
+  "recortes": "recortes",
+  "ninguno": "nenhum"
  },
  "catalogo": {
   "selector_titulo": "Catálogo:",
@@ -3201,5 +3210,36 @@
   "armando_el_pasador_y_el_hueco": "montando o pino e o encaixe",
   "tallando_el_hueco_en_el_torso": "esculpindo o encaixe no torso",
   "midiendo_el_resultado": "medindo o resultado"
+ },
+ "cut_ref": {
+  "lectura": "%{label}: o seu corte a %{actual} mm · %{figura} corta a %{ref} mm",
+  "igual": " → igual",
+  "mover": " → mova %{dif} mm",
+  "proporcional": " (à sua altura, proporcional: %{mm} mm)"
+ },
+ "cut_aid": {
+  "sin_puerto": "tipo de membro «%{kind}» sem porta de catálogo",
+  "dibuja_primero_la_silueta": "desenhe primeiro a silhueta do membro",
+  "solo_outward": "o deslocamento do corte só conta com extrusão «outward»; com «symmetric» a face de contato vem do próprio STL e mover o plano não a muda",
+  "no_esta_sobre_la_simetria": "o plano do membro não está sobre o plano de simetria: o deslocamento não se aplica",
+  "corte_a": "corte a %{mm} mm",
+  "sin_cara_error": " · sem face de contato (%{error})",
+  "sin_cara": " · sem face de contato",
+  "minimo": "o corte não pode ficar a menos de %{mm} mm do plano de simetria",
+  "sentada_no_se_pudo": " · pose sentada: não foi possível medir contra nenhuma peça do catálogo",
+  "sentada_chocan": " · pose sentada: %{n} de %{total} peças colidem (a pior %{peor} mm³)",
+  "sentada_sin_choque": " · pose sentada: sem colisão com as %{total} peças medidas"
+ },
+ "aim": {
+  "centro_fuera": "o centro está fora da face",
+  "sobresale": "a haste sobressai %{mm} mm",
+  "pared": "parede %{mm} mm",
+  "sin_catalogo": "sem catálogo para comparar",
+  "nombre_torsos": "torsos",
+  "nombre_brazos": "braços",
+  "nombre_piernas": "pernas",
+  "nombre_cabezas": "cabeças",
+  "nombre_pelvis": "pelves",
+  "nombre_miembros": "membros"
  }
 }

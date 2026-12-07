@@ -1185,7 +1185,9 @@
   "tolerancias_no_corregidas": "The hip tolerances could not be fixed without going under the minimum wall behind the head or the head/shaft ratio: the sizes were left as they were.",
   "tolerancias_no_corregidas_propio": "The hip tolerances were not fixed: the leg has its own pin sizes in the line profile; change them there.",
   "plano_name_desde_la_simetria": "Plane «%{name}» taken from the symmetry plane, with the cut at %{mm} mm (adjust it with «Cut at»). Its silhouette is still to be drawn.",
-  "plano_desde_la_simetria_no_sirve": "That doesn't work: %{e}."
+  "plano_desde_la_simetria_no_sirve": "That doesn't work: %{e}.",
+  "mira_del_corte_visible": "Cut sight visible.",
+  "mira_del_corte_oculta": "Cut sight hidden."
  },
  "figure_builder": {
   "sin_soportes_resumen": "No supports: cut %{corte} mm above the tail; arms rotated forward: %{giro}",
@@ -1751,7 +1753,14 @@
   "falta_la_silueta": "The outline is missing:",
   "con_silueta": "with outline",
   "lista_para_generar": "Ready to generate",
-  "simetria": "Symmetry +"
+  "simetria": "Symmetry +",
+  "plano": "plane",
+  "planos": "planes",
+  "miembro": "limb",
+  "miembros": "limbs",
+  "recorte": "trim",
+  "recortes": "trims",
+  "ninguno": "none"
  },
  "catalogo": {
   "selector_titulo": "Catalog:",
@@ -3201,5 +3210,36 @@
   "armando_el_pasador_y_el_hueco": "building the pin and the socket",
   "tallando_el_hueco_en_el_torso": "carving the socket in the torso",
   "midiendo_el_resultado": "measuring the result"
+ },
+ "cut_ref": {
+  "lectura": "%{label}: your cut at %{actual} mm · %{figura} cuts at %{ref} mm",
+  "igual": " → same",
+  "mover": " → move %{dif} mm",
+  "proporcional": " (at your height, proportional: %{mm} mm)"
+ },
+ "cut_aid": {
+  "sin_puerto": "limb kind «%{kind}» has no catalog port",
+  "dibuja_primero_la_silueta": "draw the limb's outline first",
+  "solo_outward": "the cut offset only counts with «outward» extrusion; with «symmetric» the contact face comes from the STL itself and moving the plane doesn't change it",
+  "no_esta_sobre_la_simetria": "the limb's plane is not on the symmetry plane: the offset does not apply",
+  "corte_a": "cut at %{mm} mm",
+  "sin_cara_error": " · no contact face (%{error})",
+  "sin_cara": " · no contact face",
+  "minimo": "the cut cannot be closer than %{mm} mm to the symmetry plane",
+  "sentada_no_se_pudo": " · seated pose: could not be measured against any catalog piece",
+  "sentada_chocan": " · seated pose: %{n} of %{total} pieces collide (the worst %{peor} mm³)",
+  "sentada_sin_choque": " · seated pose: no collision with the %{total} pieces measured"
+ },
+ "aim": {
+  "centro_fuera": "the center is outside the face",
+  "sobresale": "the shaft sticks out %{mm} mm",
+  "pared": "wall %{mm} mm",
+  "sin_catalogo": "no catalog to compare with",
+  "nombre_torsos": "torsos",
+  "nombre_brazos": "arms",
+  "nombre_piernas": "legs",
+  "nombre_cabezas": "heads",
+  "nombre_pelvis": "pelvises",
+  "nombre_miembros": "limbs"
  }
 }

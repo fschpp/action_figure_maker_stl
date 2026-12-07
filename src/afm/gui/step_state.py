@@ -63,7 +63,7 @@ def step_states(ctrl) -> dict[str, StepState]:
     elif n_planes == 0:
         put("planos", "warn", tr("step_state.falta_un_miembro_la_cabeza_o"))
     else:
-        put("planos", "ok", (tr("step_state.simetria") + ' ') + _plural(n_planes, "plano", "planos"))
+        put("planos", "ok", (tr("step_state.simetria") + ' ') + _plural(n_planes, tr("step_state.plano"), tr("step_state.planos")))
 
     # --- Miembros (siluetas y pasadores)
     open_limbs = [l.name for l in proj.limbs if len(l.polygon) < 3]
@@ -75,7 +75,7 @@ def step_states(ctrl) -> dict[str, StepState]:
     elif open_limbs:
         put("miembros", "warn", (tr("step_state.falta_la_silueta") + ' ') + _short(open_limbs))
     else:
-        put("miembros", "ok", _plural(len(proj.limbs), "miembro", "miembros") + (' ' + tr("step_state.con_silueta")))
+        put("miembros", "ok", _plural(len(proj.limbs), tr("step_state.miembro"), tr("step_state.miembros")) + (' ' + tr("step_state.con_silueta")))
 
     # --- Parámetros
     n_mod = len(ctrl.modified_params()) if loaded else 0
@@ -83,7 +83,7 @@ def step_states(ctrl) -> dict[str, StepState]:
 
     # --- Recortes
     n_trims = len(proj.trims)
-    put("recortes", "info", _plural(n_trims, "recorte", "recortes") if n_trims else "ninguno")
+    put("recortes", "info", _plural(n_trims, tr("step_state.recorte"), tr("step_state.recortes")) if n_trims else tr("step_state.ninguno"))
 
     # --- Generar
     problems = ctrl.problems()

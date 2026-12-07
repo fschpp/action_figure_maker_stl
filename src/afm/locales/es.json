@@ -1185,7 +1185,9 @@
   "tolerancias_no_corregidas": "No se pudieron corregir las tolerancias de cadera sin bajar la pared mínima detrás de la cabeza o la relación cabeza/vástago: se dejaron las medidas como estaban.",
   "tolerancias_no_corregidas_propio": "No se corrigieron las tolerancias de cadera: la pierna tiene medidas propias de pasador en el perfil de línea; cambialas ahí.",
   "plano_name_desde_la_simetria": "Plano «%{name}» tomado del plano de simetría, con el corte a %{mm} mm (ajustalo con «Corte a»). Falta dibujar su silueta.",
-  "plano_desde_la_simetria_no_sirve": "No sirve: %{e}."
+  "plano_desde_la_simetria_no_sirve": "No sirve: %{e}.",
+  "mira_del_corte_visible": "Mira del corte visible.",
+  "mira_del_corte_oculta": "Mira del corte oculta."
  },
  "figure_builder": {
   "sin_soportes_resumen": "Sin soportes: corte a %{corte} mm sobre la cola; brazos girados hacia adelante: %{giro}",
@@ -1751,7 +1753,14 @@
   "falta_la_silueta": "Falta la silueta:",
   "con_silueta": "con silueta",
   "lista_para_generar": "Lista para generar",
-  "simetria": "Simetría +"
+  "simetria": "Simetría +",
+  "plano": "plano",
+  "planos": "planos",
+  "miembro": "miembro",
+  "miembros": "miembros",
+  "recorte": "recorte",
+  "recortes": "recortes",
+  "ninguno": "ninguno"
  },
  "catalogo": {
   "selector_titulo": "Catálogo:",
@@ -3201,5 +3210,36 @@
   "armando_el_pasador_y_el_hueco": "armando el pasador y el hueco",
   "tallando_el_hueco_en_el_torso": "tallando el hueco en el torso",
   "midiendo_el_resultado": "midiendo el resultado"
+ },
+ "cut_ref": {
+  "lectura": "%{label}: tu corte a %{actual} mm · %{figura} corta a %{ref} mm",
+  "igual": " → igual",
+  "mover": " → mové %{dif} mm",
+  "proporcional": " (a tu altura, proporcional: %{mm} mm)"
+ },
+ "cut_aid": {
+  "sin_puerto": "clase de miembro «%{kind}» sin puerto de catálogo",
+  "dibuja_primero_la_silueta": "dibujá primero la silueta del miembro",
+  "solo_outward": "el desplazamiento del corte solo cuenta con extrusión «outward»; con «symmetric» la cara de contacto sale del propio STL y mover el plano no la cambia",
+  "no_esta_sobre_la_simetria": "el plano del miembro no está sobre el plano de simetría: el desplazamiento no aplica",
+  "corte_a": "corte a %{mm} mm",
+  "sin_cara_error": " · sin cara de contacto (%{error})",
+  "sin_cara": " · sin cara de contacto",
+  "minimo": "el corte no puede estar a menos de %{mm} mm del plano de simetría",
+  "sentada_no_se_pudo": " · pose sentada: no se pudo medir contra ninguna pieza del catálogo",
+  "sentada_chocan": " · pose sentada: %{n} de %{total} piezas chocan (la peor %{peor} mm³)",
+  "sentada_sin_choque": " · pose sentada: sin choque con las %{total} piezas medidas"
+ },
+ "aim": {
+  "centro_fuera": "el centro está fuera de la cara",
+  "sobresale": "el vástago sobresale %{mm} mm",
+  "pared": "pared %{mm} mm",
+  "sin_catalogo": "sin catálogo para comparar",
+  "nombre_torsos": "torsos",
+  "nombre_brazos": "brazos",
+  "nombre_piernas": "piernas",
+  "nombre_cabezas": "cabezas",
+  "nombre_pelvis": "pelvis",
+  "nombre_miembros": "miembros"
  }
 }

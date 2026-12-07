@@ -1,3 +1,15 @@
+## Current Focus — Textos en español sueltos con la interfaz en inglés / portugués (2026-12-07, sobre main ad5a277, rama `texto_es_sin_traducir`)
+**Hecho.** A partir de la captura (interfaz en EN) se pasaron a `tr()` los textos que seguían en español: el estado de los pasos laterales («Symmetry + 2 planos» → «planes»; «Trims: ninguno» → «none»; «miembros», «recortes»), la referencia del corte bajo «Cut at» («Brazo: tu corte a 12,93 mm · … corta a … → igual»), la «Cut sight» («dibujá primero la silueta del miembro» y los demás motivos de `cut_aid.unsupported`, «corte a … · sin cara de contacto», la medición en pose sentada), las lecturas de la mira del pasador (`AimReading`: «torsos 3/4 · brazos 17/21 · pared 1,4 mm», «el vástago sobresale…», «sin catálogo para comparar») y «Mira del corte visible/oculta». Nuevo `i18n.dec()`: coma decimal en es/pt y punto en en. Claves nuevas en `step_state`, `cut_ref`, `cut_aid`, `aim` y `controller`. Pruebas: `tests/test_i18n_cut_panels.py` (en/pt sin español suelto; es sin cambios).
+
+### Todo List
+- [x] Done: textos de la captura, helper decimal y pruebas
+- [/] In Progress: aplicar el patch y repasar el resto de la interfaz en EN/PT con la app abierta
+- [ ] Todo: los nombres por defecto de los miembros («brazo», «pierna») salen en español en la lista de planos y en los mensajes («2 · Brazo — cut at…», «Cut of “pierna”…»): son identificadores (también nombres de puertos del catálogo), así que no se tocaron; habría que mostrar un nombre traducido aparte
+
+### Latest Blockers/Discoveries
+- Quedan textos en español dentro del motor fuera de este panel (p. ej. `guide.py`, `neck_waist_aid.py`, algunos mensajes de `cli.py`); no se vieron en la captura. Conviene un barrido con la app abierta en EN.
+- Fallos que ya estaban en main (no son de este cambio): `test_gui_controller.py::test_grip_axis_choice_limits_and_stale`, `test_grip_preview_runs_without_drilling`, `test_grip_preview_with_catalog_hand_when_none_attached`.
+
 ## Current Focus — Plano de brazo / pierna tomado del plano de simetría + desplazamiento (2026-12-06, sobre main cf75ee8, rama `plano_desde_simetria`)
 **Hecho.** En Planos → «Brazos y piernas» hay dos botones nuevos, **opcionales** y aparte de los de 3 puntos: «Agregar plano de brazo / pierna desde la simetría (+ corte)». Toman el plano de simetría (x = 0, normal +X en el marco de trabajo) como plano del miembro y dejan el corte a un desplazamiento de él (`LimbSpec.cut_offset`): **brazo 12 mm** (`limbs.DEFAULT_ARM_CUT_X`, nuevo) y **pierna 7 mm** (`DEFAULT_LEG_CUT_X`, el de siempre); se afina con el «Corte a» que ya existía, que queda trabajando sobre el plano recién agregado. Después se dibuja la silueta de costado igual que con 3 puntos. Código: `Session.add_limb_on_symmetry`, `Controller.add_limb_from_symmetry`, botones en `steps/planos.py` (habilitados como los de 3 puntos), textos es/en/pt. Pruebas: `tests/test_limb_plane_from_symmetry.py` (5; una verifica que el prisma de corte es idéntico al de 3 puntos sobre x = 0 con el mismo desplazamiento).
 

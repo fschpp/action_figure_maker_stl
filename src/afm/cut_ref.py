@@ -14,6 +14,8 @@ Las medidas están en los mm de la figura (las de «Corte a»). Si la figura abi
 valor proporcional a la altura, solo como dato: lo que acopla piezas entre figuras de una línea es la distancia absoluta. No importa GTK."""
 from __future__ import annotations
 
+from .i18n import dec, tr
+
 from dataclasses import dataclass
 
 import numpy as np
@@ -80,16 +82,16 @@ def reading(current_mm: float, ref: RefCut, height_mm: float | None = None) -> d
 
 
 def _fmt(x: float) -> str:
-    return f"{x:.2f}".replace(".", ",")
+    return dec(f"{x:.2f}")
 
 
 def readout_text(label: str, current_mm: float, ref: RefCut, height_mm: float | None = None) -> str:
     """«Brazo: tu corte a 6,20 mm · Güemes corta a 7,70 mm → falta +1,50 mm»  (o «= igual» cuando coinciden)."""
     r = reading(current_mm, ref, height_mm)
-    txt = f"{label}: tu corte a {_fmt(current_mm)} mm · {ref.figura} corta a {_fmt(ref.mm)} mm"
-    txt += " → igual" if r["igual"] else f" → mové {r['dif_mm']:+.2f} mm".replace(".", ",")
+    txt = tr("cut_ref.lectura", label=label, actual=_fmt(current_mm), figura=ref.figura, ref=_fmt(ref.mm))
+    txt += tr("cut_ref.igual") if r["igual"] else tr("cut_ref.mover", dif=dec(f"{r['dif_mm']:+.2f}"))
     if r["prop_mm"] is not None:
-        txt += f" (a tu altura, proporcional: {_fmt(r['prop_mm'])} mm)"
+        txt += tr("cut_ref.proporcional", mm=_fmt(r["prop_mm"]))
     return txt
 
 
