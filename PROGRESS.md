@@ -1,3 +1,15 @@
+## Current Focus — Mango en T macizo en las probetas de pasador y de giro (2026-12-07, sobre main b6862a7, rama `mango_trapecio`)
+**Hecho.** El mango en T de las probetas imprimía la barra en el aire y el poste de Ø3,2 mm se rompía. Ahora es un macizo (`probes.t_handle`): de frente un trapecio (≈9,1 mm en la base → 13 mm en la barra, flancos ≈22° de la vertical) y de costado un empalme cóncavo (cuarto de elipse) del ancho del disco a los 3 mm de la barra; un cono con el radio del disco recorta las esquinas de la base. `HANDLE_FLARE=False` vuelve al poste fino. Pruebas: `tests/test_probes.py::test_t_handle_*`.
+
+### Todo List
+- [x] Done: diseño con el dibujo del usuario (trapecio + empalme), probetas de pasador y de giro, prueba
+- [/] In Progress: aplicar el patch, imprimir la probeta de pasador y ver si la barra sale sin soportes y el mango aguanta el giro
+- [ ] Todo: mismo mango en la probeta de rótula (su base es un vástago fino: hace falta un empalme más alto o gradual)
+
+### Latest Blockers/Discoveries
+- No se imprimió ni se vio en el laminador; solo render y pruebas (`test_probes.py`, `test_swivel_probe.py` pasan).
+- La rótula sigue con el poste fino de antes.
+
 ## Current Focus — «Ver todas las piezas juntas» como casilla marcada por defecto (2026-12-07, sobre main 1bcec98, rama `vista_conjunta_casilla`)
 **Hecho.** En «Armar figura desde catálogo» el botón pasó a casilla, marcada de entrada. Si el conjunto todavía no se puede ver (p. ej. sin torso) se dibuja la pieza elegida y la casilla queda marcada. Pruebas: `tests/test_gui_figure_all_parts_check.py`.
 

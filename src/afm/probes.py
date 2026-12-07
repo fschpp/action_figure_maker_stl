@@ -67,6 +67,7 @@ LABEL_PX = 0.9              # lado de cada «punto» de la fuente 5×7 (≥ 2 l�
 HANDLE_POST_R = 1.6         # poste del mango en T (cadera / hombro)
 HANDLE_POST_H = 5.0
 HANDLE_BAR = (13.0, 3.0, 3.0)   # barra en T: largo × ancho × alto; con 13 mm de largo gira sin tocar a la vecina (paso 16)
+HANDLE_FLARE = True             # el poste es un trapecio macizo (ancho en la barra) en vez de un poste fino: sin aire ni fragilidad
 HINGE_GRIP_LEN = 10.0       # cuánto más largo es el vástago de la bisagra (palanca)
 HINGE_GRIP_BAR = (10.0, 3.0, 3.0)
 
@@ -110,6 +111,41 @@ def text_solid(text: str, px: float = LABEL_PX, h: float = LABEL_H) -> S.Manifol
                 col = end
         x0 += 6 * px
     return S.union(*boxes)
+
+
+def t_handle(z0: float, base_half: float, post_h: float = HANDLE_POST_H, bar=HANDLE_BAR, base_r: float | None = None) -> S.Manifold:
+    """Mango en T sin partes en el aire y sin cuello fino: un macizo que sube desde la cara `z0` hasta la barra.
+
+    · De frente (plano X-Z) es un trapecio: `2·base_half` abajo y el largo de la barra arriba (flancos a ~20° de la vertical).
+    · De costado (plano Y-Z) es un empalme cóncavo (cuarto de elipse, tangente a la cara abajo y a la barra arriba): del ancho del
+      disco, `2·base_r`, al espesor de la barra. Así la unión con el disco no es una sección de 3 mm que se parta al girar.
+    · Las esquinas de la base se recortan con un cono que arranca con el radio del disco, para que nada sobresalga de él.
+    Con `HANDLE_FLARE=False` vuelve el poste fino (para comparar)."""
+    bl, bw, bh = bar
+    if not HANDLE_FLARE:
+        post = S.cylinder_along((0, 0, z0 - 0.01), (0, 0, 1), HANDLE_POST_R, post_h + 0.01, 24, start=0)
+        return S.union(post, S.Manifold.cube((bl, bw, bh), center=True).translate((0, 0, z0 + post_h + bh / 2 - 0.01)))
+    base_half = min(base_half, bl / 2)
+    rb = max(base_r if base_r is not None else base_half, bw / 2 + 0.5)
+    L = 2 * rb + 4.0
+    # frente: trapecio (X-Z) extruido a lo largo de Y
+    poly_x = [(-base_half, -0.01), (base_half, -0.01), (bl / 2, post_h + 0.01), (-bl / 2, post_h + 0.01)]
+    front = S.m3.Manifold.extrude(S.m3.CrossSection([np.array(poly_x, dtype=float)]), L).rotate((90.0, 0.0, 0.0)).translate((0, L / 2, 0))
+    # costado: campana (Y-Z) extruida a lo largo de X; semiancho y(z) = rb − a·sin t, z = H − H·cos t
+    a, n = rb - bw / 2, 24
+    ts = np.linspace(0.0, np.pi / 2, n)
+    half = [(rb - a * np.sin(t), post_h - post_h * np.cos(t)) for t in ts]
+    half[0] = (rb, -0.01)
+    half[-1] = (bw / 2, post_h + 0.01)
+    poly_y = [(-y, z) for y, z in reversed(half)] + [(y, z) for y, z in half]
+    side = S.m3.Manifold.extrude(S.m3.CrossSection([np.array(poly_y, dtype=float)]), L)
+    side = side.transform(np.array([[0.0, 0, 1, -L / 2], [1.0, 0, 0, 0], [0, 1.0, 0, 0]]))     # (x, y, e) → (e, x, y): la extrusión corre por X
+    # cono: radio del disco en la base, abre como el flanco del trapecio
+    slope = (bl / 2 - base_half) / post_h
+    cone = S.m3.Manifold.cylinder(post_h + 0.02, rb, rb + slope * (post_h + 0.02), 96).translate((0, 0, -0.01))
+    body = S.intersection(S.intersection(front, side), cone).translate((0, 0, z0))
+    bar_m = S.Manifold.cube((bl, bw, bh), center=True).translate((0, 0, z0 + post_h + bh / 2 - 0.01))
+    return S.union(body, bar_m)
 
 
 def number_plaque(number: int, cx: float, y_edge: float, z0: float, width: float, max_width: float | None = None,
@@ -198,10 +234,10 @@ def _cell(cell: ProbeCell, wall: float = 2.0, pitch: float = 16.0, number: int |
     cavity = S.dilate(limb, cell.clearance)
     body = S.difference(block, cavity)
     top = depth + wall                                  # cara superior del disco (el mango se agrega después de la cavidad)
-    post = S.cylinder_along((0, 0, top - 0.01), (0, 0, 1), HANDLE_POST_R, HANDLE_POST_H + 0.01, 24, start=0)
-    bl, bw, bh = HANDLE_BAR
-    bar = S.Manifold.cube((bl, bw, bh), center=True).translate((0, 0, top + HANDLE_POST_H + bh / 2 - 0.01))
-    limb = S.union(limb, post, bar)
+    # el mango apoya en el disco: el ancho de la base es el del disco a la altura de ±espesor/2 de la barra
+    r_disc = pin.head_d / 2 + 1.5
+    base_half = float(np.sqrt(max(r_disc ** 2 - (HANDLE_BAR[1] / 2) ** 2, 1.0))) - 0.05
+    limb = S.union(limb, t_handle(top, base_half, base_r=r_disc - 0.05))
     parts = [body, limb]
     if number is not None:
         parts.append(number_plaque(number, 0.0, -block_w / 2, z0, block_w))
@@ -402,10 +438,7 @@ def _swivel_cell(cell: SwivelProbeCell, p: Params, pitch: float = 16.0, number: 
                             segments=24))
     flip = lambda m: S.rotate_about_axis(m, (0, 0, 0), (1, 0, 0), 180.0)             # noqa: E731  la proximal queda abajo, apoyada en la cama
     prox, dist = flip(res.pieces["prox"]), flip(res.pieces["dist"])
-    post = S.cylinder_along((0, 0, total - 0.01), (0, 0, 1), HANDLE_POST_R, HANDLE_POST_H + 0.01, 24, start=0)
-    bl, bw, bh = HANDLE_BAR
-    bar = S.Manifold.cube((bl, bw, bh), center=True).translate((0, 0, total + HANDLE_POST_H + bh / 2 - 0.01))
-    parts = [prox, S.union(dist, post, bar)]
+    parts = [prox, S.union(dist, t_handle(total, 4.5, base_r=4.8))]        # la cara de arriba de la mitad distal es un bloque de 14 mm: el trapecio apoya entero
     if number is not None:
         parts.append(number_plaque(number, 0.0, -w / 2, 0.0, w))
     return S.union(*parts)

@@ -206,3 +206,22 @@ def test_controller_generates_swivel_and_ball_probes(tmp_path, which, tipo, extr
     assert info["datos"]["tipo"] == tipo and len(info["datos"]["celdas"]) == 1
     assert info["datos"]["celdas"][0]["holgura"] == 0.2 and extra in info["datos"]["celdas"][0]
     assert (tmp_path / "probetas.stl").exists() and (tmp_path / "probetas.3mf").exists()
+
+
+def test_t_handle_is_solid_from_the_disc_to_the_bar_and_fits_in_the_disc():
+    """El mango en T ya no es un poste fino con la barra en el aire: es un macizo con empalme cóncavo que apoya entero en el disco."""
+    p = Params()
+    cell = probes.probe_cells(p, clearances=(0.2,), shaft_deltas=(0.0,))[0]
+    m = probes._cell(cell, number=1)
+    limb, body = sorted(m.decompose(), key=lambda x: x.volume())
+    r_disc = cell.pin.head_d / 2 + 1.5
+    depth = cell.pin.shaft_len + cell.pin.head_h + 4.0
+    top = depth + 2.0
+    h = S.to_trimesh(limb)
+    assert h.is_watertight
+    low = h.vertices[(h.vertices[:, 2] > top + 0.05) & (h.vertices[:, 2] < top + 0.15)]
+    assert np.hypot(low[:, 0], low[:, 1]).max() <= r_disc + 0.05                       # la base no sobresale del disco
+    mid = S.intersection(limb, S.Manifold.cube((40, 40, 0.2), center=True).translate((0, 0, top + probes.HANDLE_POST_H / 2)))
+    assert mid.volume() / 0.2 > 25.0                                                    # a media altura la sección es mucho mayor que el poste de Ø3,2 (≈8 mm²)
+    for ang in (0.0, 45.0, 90.0, 135.0):
+        assert S.intersection(S.rotate_about_axis(limb, (0, 0, 0), (0, 0, 1), ang), body).volume() < 1e-4
