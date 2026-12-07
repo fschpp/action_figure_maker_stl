@@ -1,3 +1,15 @@
+## Current Focus — Curar la malla al guardar una pieza no estanca (2026-12-07, sobre main 2efafc3, rama `curar_pieza_al_guardar`)
+**Hecho.** Guardar color en `torso-sup-hidalgo-cuerpo-lq-fixed-01@1` fallaba: el STL del catálogo tiene 3 aristas de 4 caras y 2 fragmentos sin volumen, y la versión nueva se grababa con esa malla. `Catalog.add_piece` ahora la cura (`_closed_mesh`, con `extract._heal`) y avisa; `write_piece` además comprueba la estanqueidad como se va a releer del STL (`parts.as_read_from_stl`). Pruebas: `tests/test_catalog_heal_on_save.py`.
+
+### Todo List
+- [x] Done: diagnóstico, arreglo y prueba con el torso real (@2 estanca, volumen 13535,28 mm³ sin cambio)
+- [/] In Progress: aplicar el patch y repetir «Save» en Color roles; revisar las otras piezas de Hidalgo
+- [ ] Todo (si hace falta): avisar al catalogar si una pieza ya guardada no es estanca
+
+### Latest Blockers/Discoveries
+- La versión @1 queda como está (las piezas son inmutables): usar la @2.
+- No se probó el guardado con el FBX real (no se subió).
+
 ## Current Focus — Un color por silueta (2026-12-06, sobre main f13e480, rama `color_por_silueta`)
 **Hecho.** Los colores dependían solo del número de silueta (1.ª, 2.ª, 3.ª), así que se repetían entre miembros. Ahora cada silueta guardada de cada miembro tiene su color (`controller.SILHOUETTE_COLORS`, 12 colores, `silhouette_color(miembro, número)`), igual en el espejo y en la referencia del modo pasador. El borrador sigue magenta. Pruebas: `tests/test_gui_silhouette_colors.py`.
 

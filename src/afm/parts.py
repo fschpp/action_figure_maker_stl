@@ -358,6 +358,19 @@ def _as_trimesh(mesh):
     return S.to_printable_trimesh(mesh)
 
 
+def as_read_from_stl(mesh):
+    """`mesh` como la devolvería `load_mesh` después de grabarla en STL (precisión simple y vértices soldados), sin tocar el disco."""
+    import io
+
+    import trimesh
+
+    out = trimesh.load(io.BytesIO(mesh.export(file_type="stl")), file_type="stl", force="mesh").copy()
+    out.merge_vertices()
+    if out.volume < 0:
+        out.invert()
+    return out
+
+
 def make_origin(figure: str = "", project: str = "", note: str = "") -> dict:
     o = {"figura": figure, "proyecto": project, "motor": __version__, "fecha": datetime.date.today().isoformat()}
     if note:
@@ -379,7 +392,7 @@ def write_piece(directory: str, meta: PieceMeta, mesh, color_fbx: str | None = N
     if bad:
         raise PieceError("; ".join(bad))
     tm = _as_trimesh(mesh)
-    if not tm.is_watertight:
+    if not tm.is_watertight or not as_read_from_stl(tm).is_watertight:
         raise PieceError(f"la malla de «{meta.id}» no es estanca: no se guarda una pieza cruda con huecos")
     stl, js = os.path.join(directory, stl_name(meta.id, meta.version)), os.path.join(directory, meta_name(meta.id, meta.version))
     if os.path.exists(stl) or os.path.exists(js):

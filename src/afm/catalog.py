@@ -154,6 +154,22 @@ class Catalog:
         self.line = line
 
     # ------------------------------------------------------------------ línea
+    @staticmethod
+    def _closed_mesh(piece_id: str, mesh, warnings: list):
+        """La malla a grabar: tiene que ser estanca **al releer el STL** (vértices soldados). Si no lo es (aristas de 4 caras o
+        fragmentos sin volumen, p. ej. en una pieza ya guardada así) se cura como al extraer; si no se puede, `write_piece` la rechaza."""
+        from .extract import _heal
+
+        tm = P._as_trimesh(mesh)
+        read = P.as_read_from_stl(tm)
+        if read.is_watertight:
+            return mesh
+        healed, note = _heal(read)
+        if healed is None or not P.as_read_from_stl(healed).is_watertight:
+            return mesh
+        warnings.append(f"«{piece_id}»: {note}")
+        return healed
+
     @classmethod
     def create(cls, root: str, name: str, height_mm: float, nozzle: float = 0.4, params: Params | None = None) -> "Catalog":
         if os.path.exists(os.path.join(root, "linea.json")):
@@ -539,6 +555,7 @@ class Catalog:
             raise CatalogError(f"«{meta.id}»: el color es o un FBX entero o un paquete de roles, no los dos")
         if color_frame is not None and color_roles is None:
             raise CatalogError(f"«{meta.id}»: la pose ya calculada (color_frame) solo vale con un paquete de roles")
+        mesh = self._closed_mesh(meta.id, mesh, warnings)      # antes del color: se alinea y se pinta la malla que se graba
         if color_fbx:
             meta.color = self._rgb_block(meta, mesh, color_fbx, similarity, front_confirmed)
         elif color_roles is not None:
