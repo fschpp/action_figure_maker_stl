@@ -504,7 +504,10 @@ class MainWindow(Gtk.ApplicationWindow):
         if mode == Mode.VIEW:
             return None
         if mode == Mode.POLYGON:
-            return TAB_RECORTES if self.ctrl.trim_cfg else TAB_MIEMBROS
+            if self.ctrl.trim_cfg:
+                return TAB_RECORTES
+            # Las siluetas también se empiezan desde la lista de planos («Dibujar silueta»): ahí se queda, no salta a Miembros.
+            return None if self.tabs.get_current_page() == TAB_PLANOS else TAB_MIEMBROS
         return {Mode.CROWN: TAB_FIGURA, Mode.PIN: TAB_MIEMBROS, Mode.TRIM_PICK: TAB_RECORTES,
                 Mode.FLAT_PLANE: TAB_GENERAR}.get(mode, TAB_PLANOS)
 

@@ -1,3 +1,15 @@
+## Current Focus — Al dibujar una silueta desde Planos no saltar a Miembros (2026-12-06, sobre main ed546c3, rama `quedarse_en_planos`)
+**Hecho.** Con la pestaña (paso) Planos abierta, «Dibujar / Editar silueta» (1.ª, 2.ª, 3.ª) de la lista de planos cambiaba solo a Miembros (`MainWindow._tab_for_mode` devolvía `TAB_MIEMBROS` para todo `Mode.POLYGON`). Ahora, si la pestaña actual es Planos, no cambia de pestaña; desde cualquier otra sigue yendo a Miembros, y las siluetas de recorte siguen yendo a Recortes. Los botones de la silueta (cerrar, proponer, terminar…) están en la barra sobre el visor y en el panel de la lista, así que no hace falta cambiar de pestaña. Pruebas: `tests/test_gui_tab_stays_in_planos.py` (3; necesitan GTK: se saltean sin `gi`, **no se corrieron en la sesión de desarrollo**).
+
+### Todo List
+- [x] Done: cambio en `_tab_for_mode` y pruebas
+- [/] In Progress: aplicar el patch y probar en la GUI: clic en el plano de la pierna → «Draw outline» (debe quedarse en Planos); correr `tests/test_gui_tab_stays_in_planos.py`
+- [ ] Todo (si se quiere): lo mismo para el botón «Pin» de la lista de planos (`Mode.PIN` sigue yendo a Miembros, donde están los controles de tamaño del pasador)
+
+### Latest Blockers/Discoveries
+- Esta sesión no tiene GTK (`import gi` falla): lo de la ventana solo se puede verificar con la app abierta.
+- Fallos que ya estaban en main (no son de este cambio): `test_gui_controller.py::test_grip_axis_choice_limits_and_stale`, `test_grip_preview_runs_without_drilling`, `test_grip_preview_with_catalog_hand_when_none_attached`.
+
 ## Current Focus — Barra del visor (modo silueta): «Suggest automatic outline» y «Finish» (2026-12-06, sobre main fdee4c2, rama `barra_visor_propuesta_terminar`)
 **Hecho.** La barra que flota sobre el visor 3D al dibujar una silueta ahora trae, en este orden: Remove last · Close polygon · **Suggest automatic outline** · **Finish** · Cancel · Show simulation. «Suggest» llama a `Controller.propose_silhouette` (vale para la 1.ª, 2.ª y 3.ª silueta; no se muestra en un recorte, que no tiene propuesta) y «Finish» sale del modo (`cancel`, como Esc y como «Finish outline editing» del panel). Código: `gui/mode_bar.py` (acción nueva `propose`, `MODE_HELP[POLYGON]`), clave `mode_bar.propone_la_silueta_del_miembro` en es/en/pt; el texto del botón es el del panel (`miembros.proponer_silueta_automatica`). Pruebas: `tests/test_gui_mode_bar.py` (2).
 
