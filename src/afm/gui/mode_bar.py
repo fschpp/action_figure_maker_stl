@@ -58,6 +58,26 @@ ACTION_LABELS = {"undo_point": (lz("mode_bar.quitar_ultimo"), lz("mode_bar.quita
 PROPOSAL_ACTIONS = ("fix_ok", "fix_no")           # la pregunta «¿achicar el pasador?»: solo con una propuesta pendiente
 
 
+def follow_mode_tab(is_view: bool, target: int | None, current: int, home: int,
+                    saved: tuple[int, int] | None) -> tuple[int | None, tuple[int, int] | None]:
+    """Qué pestaña mostrar cuando cambia el modo, para volver a donde se estaba al terminar (lógica sin GTK, se prueba aparte).
+
+    `target`: pestaña con los controles del modo (None = el modo no cambia de pestaña); `current`: la que está a la vista; `home`: la
+    pestaña a la que se vuelve (Planos); `saved`: (de dónde se salió, a dónde se fue) o None. Devuelve (pestaña a mostrar o None, saved nuevo).
+    Se vuelve solo si se salió desde `home` y la pestaña a la vista sigue siendo a la que se saltó (si la persona cambió de pestaña a mano, se respeta)."""
+    if is_view:
+        if saved is not None and current == saved[1]:
+            return saved[0], None
+        return None, None
+    if target is None or target == current:
+        return None, saved
+    if saved is not None:
+        return target, (saved[0], target)            # de una herramienta a otra: se sigue recordando el origen
+    if current == home:
+        return target, (current, target)
+    return target, None
+
+
 def help_for(mode: Mode) -> tuple[str, tuple[str, ...]] | None:
     """(ayuda, acciones) del modo, o None si el modo no lleva barra (ver la figura)."""
     return MODE_HELP.get(mode)

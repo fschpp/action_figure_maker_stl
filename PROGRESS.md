@@ -1,3 +1,15 @@
+## Current Focus — Volver a Planos al terminar el pasador (2026-12-06, sobre main 48eab9e, rama `volver_a_planos_tras_pasador`)
+**Hecho.** Estando en Planos, el botón «Pasador» de la lista salta a Miembros (donde están los controles del pasador) y ahí se quedaba. Ahora, al terminar la herramienta (Esc, «Terminar», o cualquier salida a modo ver), la ventana vuelve a Planos. Lógica pura en `mode_bar.follow_mode_tab` (sin GTK; la usa `MainWindow._refresh` con el nuevo `_tab_return`): solo vuelve si se salió **desde Planos** y la pestaña a la vista sigue siendo a la que se saltó (si la persona se fue a otra pestaña a mano se respeta); de una herramienta a otra se sigue recordando el origen; las herramientas que no cambian de pestaña (silueta desde Planos, ver el cambio anterior) no tocan nada; las iniciadas desde otras pestañas siguen como antes (no vuelven). Pruebas: `tests/test_tab_return_to_planos.py` (6, sin GTK).
+
+### Todo List
+- [x] Done: lógica, ventana y pruebas
+- [/] In Progress: aplicar el patch y probar en la GUI: Planos → «Pasador» (salta a Miembros) → Terminar/Esc (vuelve a Planos); también «Colocar el pasador» de cuello / cintura si salen de Planos
+- [ ] Todo (si se quiere): que también vuelva a Planos otras herramientas que saltan a Recortes / Generar
+
+### Latest Blockers/Discoveries
+- El cableado en `window.py` no se pudo ejecutar aquí (sin GTK): se prueba la función pura y se revisó la sintaxis.
+- Fallos que ya estaban en main (no son de este cambio): `test_gui_controller.py::test_grip_axis_choice_limits_and_stale`, `test_grip_preview_runs_without_drilling`, `test_grip_preview_with_catalog_hand_when_none_attached`.
+
 ## Current Focus — Radiografía solo de la simulación, con botón en el visor (2026-12-06, sobre main b002893, rama `xray_solo_simulacion`)
 **Hecho.** El cambio anterior (prefijo `junta:` dentro de la radiografía de la figura) no servía: con la figura en radiografía y la simulación encima todo era translúcido y se mezclaba. Se revirtió y ahora la simulación (`junta:prox`, `junta:dist`) tiene su **propia** radiografía, independiente de la de la figura: `Controller.joint_xray` + `toggle_joint_xray()`, `SceneRenderer.xray_joint` / `set_xray_joint` (`render.XRAY_JOINT_PREFIX`), que `window._on_render` sincroniza en cada dibujo. Botón nuevo en la barra sobre el visor, junto a «Ver / Ocultar simulación»: «Simulación en radiografía» ⇄ «Simulación opaca» (en los modos silueta, pasador, guías de costado y eje de la articulación; solo aparece con la simulación a la vista). La figura queda opaca y la casilla «Radiografía» de la pestaña Figura sigue siendo solo de la figura. Claves nuevas es/en/pt en `mode_bar` y `controller`. Pruebas: `tests/test_height_in_figura_and_xray_junta.py` (independencia de las dos radiografías, línea del eje y fantasmas, botón) y `tests/test_gui_mode_bar.py`.
 

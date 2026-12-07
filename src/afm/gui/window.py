@@ -137,6 +137,7 @@ class MainWindow(Gtk.ApplicationWindow):
 
         self._install_css()
         self._last_mode = self.ctrl.mode
+        self._tab_return: tuple[int, int] | None = None     # (pestaña de origen, pestaña a la que se saltó): ver `mode_bar.follow_mode_tab`
         self.set_titlebar(self._build_header())
         paned = Gtk.Paned(orientation=Gtk.Orientation.HORIZONTAL, wide_handle=True)
         paned.set_start_child(self._build_viewer())
@@ -661,9 +662,11 @@ class MainWindow(Gtk.ApplicationWindow):
             self._set_status(ctrl.message, (tr("window.pendiente") + ' ') + "; ".join(probs) if probs else tr("window.siluetas_completas"))
             if ctrl.mode != self._last_mode:                 # al empezar una tarea, mostrar la pestaña con sus controles
                 self._last_mode = ctrl.mode
-                tab = self._tab_for_mode()
-                if tab is not None:
-                    self.tabs.set_current_page(tab)
+                # Desde Planos (p. ej. el botón «Pasador» de la lista) se salta a la pestaña de la herramienta y, al terminar, se vuelve.
+                page, self._tab_return = mode_bar.follow_mode_tab(ctrl.mode == Mode.VIEW, self._tab_for_mode(), self.tabs.get_current_page(),
+                                                                  TAB_PLANOS, getattr(self, "_tab_return", None))
+                if page is not None:
+                    self.tabs.set_current_page(page)
             self._sync_title()
             loaded = ctrl.loaded
             gate = self._gate
