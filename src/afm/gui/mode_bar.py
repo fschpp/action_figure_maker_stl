@@ -32,7 +32,7 @@ MODE_HELP: dict[Mode, tuple[str, tuple[str, ...]]] = {
                       ("undo_point", "cancel", "preview")),
     Mode.JOINT_AXIS: (lz("mode_bar.clic_sobre_la_figura_eje_de"), ("preview", "done")),
     Mode.POLYGON: (lz("mode_bar.clic_agregar_vertice_intro_cerrar_el"),
-                   ("undo_point", "close", "cancel", "preview")),
+                   ("undo_point", "close", "propose", "done", "cancel", "preview")),
     Mode.PIN: (_PIN, ("fix_ok", "fix_no", "snap", "heat", "preview", "done")),
     Mode.HEAD_PIN: (_PIN, ("snap", "heat", "done")),
     Mode.WAIST_PIN: (_PIN, ("snap", "heat", "done")),
@@ -46,6 +46,7 @@ MODE_HELP: dict[Mode, tuple[str, tuple[str, ...]]] = {
 
 ACTION_LABELS = {"undo_point": (lz("mode_bar.quitar_ultimo"), lz("mode_bar.quita_el_ultimo_punto_o_vertice")),
                  "close": (lz("mode_bar.cerrar_poligono"), lz("mode_bar.cierra_el_poligono_con_los_vertices")),
+                 "propose": (lz("miembros.proponer_silueta_automatica"), lz("mode_bar.propone_la_silueta_del_miembro")),
                  "cancel": (lz("common.cancelar"), lz("mode_bar.sale_de_la_herramienta_sin_guardar")),
                  "done": (lz("mode_bar.terminar"), lz("mode_bar.sale_de_la_herramienta_esc")),
                  "snap": (lz("common.iman"), lz("mode_bar.lleva_el_pasador_al_punto_mas")),
@@ -78,7 +79,7 @@ def build(win):
     win.mode_hint = Gtk.Label(xalign=0, wrap=True, max_width_chars=64)
     row = Gtk.Box(spacing=6)
     actions = {
-        "undo_point": ctrl.undo_point, "close": ctrl.close_polygon, "cancel": ctrl.cancel, "done": ctrl.cancel,
+        "undo_point": ctrl.undo_point, "close": ctrl.close_polygon, "propose": ctrl.propose_silhouette, "cancel": ctrl.cancel, "done": ctrl.cancel,
         "snap": ctrl.snap_pin, "heat": ctrl.toggle_heat, "preview": ctrl.toggle_joint_preview_here,
         "fix_ok": ctrl.accept_pin_fix, "fix_no": ctrl.reject_pin_fix,
     }
@@ -113,6 +114,8 @@ def update(win, title: str) -> None:
     ctrl = win.ctrl
     if "preview" in acts and not ctrl.preview_here_available():
         acts = tuple(a for a in acts if a != "preview")     # p. ej. la silueta con torso de catálogo: no hay cadera ni hombro del modelo que simular
+    if "propose" in acts and ctrl.edit_limb is None:
+        acts = tuple(a for a in acts if a != "propose")     # un recorte (trim) no tiene propuesta automática
     ask = ctrl.pin_proposal_text() if ctrl.pin_proposal is not None else ""
     if not ask:
         acts = tuple(a for a in acts if a not in PROPOSAL_ACTIONS)     # sin propuesta pendiente no hay nada que aceptar ni rechazar

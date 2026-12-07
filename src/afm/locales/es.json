@@ -1543,6 +1543,7 @@
   "quita_el_ultimo_punto_o_vertice": "Quita el último punto o vértice (Retroceso)",
   "cerrar_poligono": "Cerrar polígono",
   "cierra_el_poligono_con_los_vertices": "Cierra el polígono con los vértices puestos (Intro)",
+  "propone_la_silueta_del_miembro": "Reemplaza el borrador por la silueta que propone el programa para este miembro; después se corrige a mano",
   "sale_de_la_herramienta_sin_guardar": "Sale de la herramienta sin guardar lo que falta (Esc)",
   "terminar": "Terminar",
   "sale_de_la_herramienta_esc": "Sale de la herramienta (Esc)",

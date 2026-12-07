@@ -1,3 +1,14 @@
+## Current Focus — Barra del visor (modo silueta): «Suggest automatic outline» y «Finish» (2026-12-06, sobre main fdee4c2, rama `barra_visor_propuesta_terminar`)
+**Hecho.** La barra que flota sobre el visor 3D al dibujar una silueta ahora trae, en este orden: Remove last · Close polygon · **Suggest automatic outline** · **Finish** · Cancel · Show simulation. «Suggest» llama a `Controller.propose_silhouette` (vale para la 1.ª, 2.ª y 3.ª silueta; no se muestra en un recorte, que no tiene propuesta) y «Finish» sale del modo (`cancel`, como Esc y como «Finish outline editing» del panel). Código: `gui/mode_bar.py` (acción nueva `propose`, `MODE_HELP[POLYGON]`), clave `mode_bar.propone_la_silueta_del_miembro` en es/en/pt; el texto del botón es el del panel (`miembros.proponer_silueta_automatica`). Pruebas: `tests/test_gui_mode_bar.py` (2).
+
+### Todo List
+- [x] Done: botones, textos y pruebas
+- [/] In Progress: aplicar el patch y mirar la barra en la GUI (ancho de la barra con 6 botones)
+
+### Latest Blockers/Discoveries
+- «Finish» y «Cancel» hacen lo mismo hoy (el borrador ya se guarda al cerrar el polígono); si se quiere que «Finish» cierre antes el polígono abierto de ≥ 3 vértices, hay que decidirlo aparte.
+- Fallos que ya estaban en main (no son de este cambio): `test_gui_controller.py::test_grip_axis_choice_limits_and_stale`, `test_grip_preview_runs_without_drilling`, `test_grip_preview_with_catalog_hand_when_none_attached`.
+
 ## Current Focus — Cámara fija de frente al plano en la 1.ª silueta (2026-12-06, sobre main 52c0010, rama `camara_primera_silueta`)
 **Hecho.** Al entrar a dibujar / editar la 1.ª silueta de un miembro la cámara no se movía (la 2.ª y la 3.ª sí). Ahora `Controller.start_polygon` fija la cámara de frente al plano en las tres: en la 1.ª, si el plano es de costado la mira desde el lado de trabajo (+X, «derecha»), sin importar el orden en que se eligieron los 3 puntos (igual criterio que `limbs._main_prism`); la 2.ª y la 3.ª, como antes. Pruebas: `tests/test_autosil.py` (2 casos, normal +X y −X). Se ajustó `tests/test_gui_hip_beside.py::test_side_view_moves_the_simulation_along_y_not_toward_the_eye`: pone la vista de costado después de entrar a la silueta (antes dependía de que la cámara no se moviera).
 

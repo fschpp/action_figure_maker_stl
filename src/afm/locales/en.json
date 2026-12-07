@@ -1543,6 +1543,7 @@
   "quita_el_ultimo_punto_o_vertice": "Removes the last point or vertex (Backspace)",
   "cerrar_poligono": "Close polygon",
   "cierra_el_poligono_con_los_vertices": "Closes the polygon with the vertices placed (Enter)",
+  "propone_la_silueta_del_miembro": "Replaces the draft with the outline the program suggests for this limb; you then fix it by hand",
   "sale_de_la_herramienta_sin_guardar": "Exits the tool without saving what is missing (Esc)",
   "terminar": "Finish",
   "sale_de_la_herramienta_esc": "Exits the tool (Esc)",
