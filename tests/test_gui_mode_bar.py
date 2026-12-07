@@ -29,7 +29,7 @@ def test_pin_bar_has_the_accept_reject_pair_only_as_a_proposal_answer():
 
 def test_polygon_bar_offers_suggest_and_finish_in_order():
     _, acts = MB.help_for(Mode.POLYGON)
-    assert list(acts) == ["undo_point", "close", "propose", "done", "cancel", "preview"]
+    assert list(acts) == ["undo_point", "close", "propose", "done", "cancel", "preview", "sim_xray"]
     assert MB.ACTION_LABELS["propose"][0] == "Proponer silueta automática"      # el mismo texto que el botón del panel
     assert MB.ACTION_LABELS["done"][0] == "Terminar"
     assert "propose" not in MB.help_for(Mode.PIN)[1]

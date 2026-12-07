@@ -29,11 +29,11 @@ MODE_HELP: dict[Mode, tuple[str, tuple[str, ...]]] = {
     Mode.JOINT_LINES: (lz("mode_bar.clic_4_puntos_de_frente_arribacodo"),
                        ("undo_point", "cancel")),
     Mode.JOINT_SIDE: (lz("mode_bar.clic_4_puntos_de_costado_para"),
-                      ("undo_point", "cancel", "preview")),
-    Mode.JOINT_AXIS: (lz("mode_bar.clic_sobre_la_figura_eje_de"), ("preview", "done")),
+                      ("undo_point", "cancel", "preview", "sim_xray")),
+    Mode.JOINT_AXIS: (lz("mode_bar.clic_sobre_la_figura_eje_de"), ("preview", "sim_xray", "done")),
     Mode.POLYGON: (lz("mode_bar.clic_agregar_vertice_intro_cerrar_el"),
-                   ("undo_point", "close", "propose", "done", "cancel", "preview")),
-    Mode.PIN: (_PIN, ("fix_ok", "fix_no", "snap", "heat", "preview", "done")),
+                   ("undo_point", "close", "propose", "done", "cancel", "preview", "sim_xray")),
+    Mode.PIN: (_PIN, ("fix_ok", "fix_no", "snap", "heat", "preview", "sim_xray", "done")),
     Mode.HEAD_PIN: (_PIN, ("snap", "heat", "done")),
     Mode.WAIST_PIN: (_PIN, ("snap", "heat", "done")),
     Mode.TRIM_PICK: (lz("mode_bar.clic_sobre_la_figura_centro_del"), ("cancel",)),
@@ -52,6 +52,7 @@ ACTION_LABELS = {"undo_point": (lz("mode_bar.quitar_ultimo"), lz("mode_bar.quita
                  "snap": (lz("common.iman"), lz("mode_bar.lleva_el_pasador_al_punto_mas")),
                  "heat": (lz("mode_bar.calor"), lz("mode_bar.alterna_la_vista_de_mapa_de")),
                  "preview": (lz("mode_bar.simulacion"), lz("mode_bar.muestra_u_oculta_la_simulacion_de")),
+                 "sim_xray": (lz("mode_bar.simulacion_en_radiografia"), lz("mode_bar.ve_la_simulacion_por_dentro_translucida")),
                  "fix_ok": (lz("mode_bar.aceptar_pasador_propuesto"), lz("mode_bar.aplica_el_pasador_mas_chico_propuesto")),
                  "fix_no": (lz("mode_bar.dejar_el_pasador_como_esta"), lz("mode_bar.no_cambia_el_pasador_ni_su_medida"))}
 PROPOSAL_ACTIONS = ("fix_ok", "fix_no")           # la pregunta «¿achicar el pasador?»: solo con una propuesta pendiente
@@ -80,7 +81,7 @@ def build(win):
     row = Gtk.Box(spacing=6)
     actions = {
         "undo_point": ctrl.undo_point, "close": ctrl.close_polygon, "propose": ctrl.propose_silhouette, "cancel": ctrl.cancel, "done": ctrl.cancel,
-        "snap": ctrl.snap_pin, "heat": ctrl.toggle_heat, "preview": ctrl.toggle_joint_preview_here,
+        "snap": ctrl.snap_pin, "heat": ctrl.toggle_heat, "preview": ctrl.toggle_joint_preview_here, "sim_xray": ctrl.toggle_joint_xray,
         "fix_ok": ctrl.accept_pin_fix, "fix_no": ctrl.reject_pin_fix,
     }
     buttons = {}
@@ -116,6 +117,8 @@ def update(win, title: str) -> None:
         acts = tuple(a for a in acts if a != "preview")     # p. ej. la silueta con torso de catálogo: no hay cadera ni hombro del modelo que simular
     if "propose" in acts and ctrl.edit_limb is None:
         acts = tuple(a for a in acts if a != "propose")     # un recorte (trim) no tiene propuesta automática
+    if "sim_xray" in acts and not ("preview" in acts and ctrl.show_joint_preview):
+        acts = tuple(a for a in acts if a != "sim_xray")    # la radiografía es de la simulación: solo con la simulación a la vista
     ask = ctrl.pin_proposal_text() if ctrl.pin_proposal is not None else ""
     if not ask:
         acts = tuple(a for a in acts if a not in PROPOSAL_ACTIONS)     # sin propuesta pendiente no hay nada que aceptar ni rechazar
@@ -127,6 +130,8 @@ def update(win, title: str) -> None:
     win.mode_hint.set_text(loc(hint))
     for key, b in win.mode_buttons.items():
         b.set_visible(key in acts)
+    if "sim_xray" in acts:
+        win.mode_buttons["sim_xray"].set_label(tr("mode_bar.simulacion_opaca") if ctrl.joint_xray else tr("mode_bar.simulacion_en_radiografia"))
     if "preview" in acts:
         on = ctrl.show_joint_preview
         win.mode_buttons["preview"].set_label(tr("mode_bar.ocultar_simulacion") if on else tr("mode_bar.ver_simulacion"))

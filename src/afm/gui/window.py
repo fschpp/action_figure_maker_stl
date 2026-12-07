@@ -1220,6 +1220,7 @@ class MainWindow(Gtk.ApplicationWindow):
             self.ctrl.sync(self.scene)
             self.ctrl.scene_dirty = False
         self.scene.set_xray(self.ctrl.xray)                  # radiografía: solo cambia cómo se dibuja la figura
+        self.scene.set_xray_joint(self.ctrl.joint_xray)      # y la de la simulación de la articulación, aparte
         self.scene.draw(self.ctrl.camera, w, h, self.mgl.detect_framebuffer())
         self.cube_area.queue_draw()          # el cubo sigue a la cámara
         return True

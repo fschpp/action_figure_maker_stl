@@ -287,6 +287,7 @@ class Controller:
         self.progress_prefix = tr("controller.generando")           # encabezado de los mensajes de progreso de la tarea en curso
         self.show_overhangs = False                  # pintar de rojo los voladizos de impresión
         self.xray = False                            # vista «Radiografía» (como Bambu Studio): la figura translúcida para ver pasadores y huecos por dentro
+        self.joint_xray = False                      # radiografía de la simulación de la articulación sola (botón de la barra del visor)
         self.overhang_angle = 45.0                   # grados desde la vertical (como `--max-angle`)
         self.draft: PolygonDraft | None = None      # polígono de silueta en edición (modo POLYGON)
         self.edit_limb: str | None = None
@@ -1070,6 +1071,13 @@ class Controller:
             self._changed(self.no_joint_text(), scene=False)
             return
         self.set_joint_preview(name, not self.show_joint_preview)
+
+    def toggle_joint_xray(self) -> None:
+        """Botón de la barra del visor: la simulación de la articulación se ve en radiografía (translúcida, con el pasador y el hueco
+        por dentro) sin tocar la figura, que sigue opaca. No cambia la geometría ni el proyecto."""
+        self.joint_xray = not self.joint_xray
+        self._changed(tr("controller.radiografia_de_la_simulacion_activada") if self.joint_xray
+                      else tr("controller.radiografia_de_la_simulacion_desactivada"))
 
     def _beside_axis(self) -> tuple[int, float]:
         """(eje, signo) del corrimiento de la simulación: +X como siempre, salvo que la cámara mire casi a lo largo de X

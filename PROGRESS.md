@@ -1,3 +1,16 @@
+## Current Focus — Radiografía solo de la simulación, con botón en el visor (2026-12-06, sobre main b002893, rama `xray_solo_simulacion`)
+**Hecho.** El cambio anterior (prefijo `junta:` dentro de la radiografía de la figura) no servía: con la figura en radiografía y la simulación encima todo era translúcido y se mezclaba. Se revirtió y ahora la simulación (`junta:prox`, `junta:dist`) tiene su **propia** radiografía, independiente de la de la figura: `Controller.joint_xray` + `toggle_joint_xray()`, `SceneRenderer.xray_joint` / `set_xray_joint` (`render.XRAY_JOINT_PREFIX`), que `window._on_render` sincroniza en cada dibujo. Botón nuevo en la barra sobre el visor, junto a «Ver / Ocultar simulación»: «Simulación en radiografía» ⇄ «Simulación opaca» (en los modos silueta, pasador, guías de costado y eje de la articulación; solo aparece con la simulación a la vista). La figura queda opaca y la casilla «Radiografía» de la pestaña Figura sigue siendo solo de la figura. Claves nuevas es/en/pt en `mode_bar` y `controller`. Pruebas: `tests/test_height_in_figura_and_xray_junta.py` (independencia de las dos radiografías, línea del eje y fantasmas, botón) y `tests/test_gui_mode_bar.py`.
+
+### Todo List
+- [x] Done: revertir el prefijo, radiografía propia de la simulación, botón, textos y pruebas
+- [/] In Progress: aplicar el patch y probar en la GUI: figura opaca + «Ver simulación» + «Simulación en radiografía» (en un codo / en el pasador de hombro)
+- [ ] Todo (si hace falta): un alfa propio para la simulación (hoy usa `XRAY_ALPHA` = 0,30); que el botón recuerde su estado al cambiar de herramienta (hoy el estado `joint_xray` se conserva mientras la app esté abierta y no se guarda en el proyecto)
+
+### Latest Blockers/Discoveries
+- Con la simulación superpuesta (no «al costado») la figura se oculta sola; con la simulación al costado la figura sigue opaca y solo la simulación pasa a radiografía.
+- Sin GTK ni pantalla en esta sesión: el aspecto no se vio en la app.
+- Fallos que ya estaban en main (no son de este cambio): `test_gui_controller.py::test_grip_axis_choice_limits_and_stale`, `test_grip_preview_runs_without_drilling`, `test_grip_preview_with_catalog_hand_when_none_attached`.
+
 ## Current Focus — Altura de la figura en la pestaña Figura + radiografía con la simulación de la articulación (2026-12-06, sobre main 279e030, rama `altura_en_figura_y_xray_simulacion`)
 **Hecho.** (1) El campo «Altura de la figura (pies → coronilla, mm)» + «Aplicar» pasó de la pestaña Parámetros a Figura (sección propia «Altura de la figura», entre la sección Figura y «Espejo y pose sentada»). Los widgets siguen siendo `win.spin_height` / `win._shown_height` / `win._on_apply_height`, así que el refresco y el handler de `window.py` no cambian; solo se movió su armado de `steps/parametros.py` a `steps/figura.py`. (2) La vista «Radiografía» ahora vuelve translúcida también la simulación de la articulación (`junta:prox`, `junta:dist`; prefijo `junta:` en `render.XRAY_PREFIXES`), así se ven el pasador y el hueco por dentro mientras se ajusta el codo / la rodilla / la cadera / el hombro. El eje (`junta:eje`, línea) y los fantasmas del pasador no cambian. Pruebas: `tests/test_height_in_figura_and_xray_junta.py` (2; la de render necesita `moderngl`, la de la pestaña solo lee el código fuente).
 

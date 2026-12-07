@@ -129,8 +129,11 @@ void main() {
 
 
 # Objetos del visor que son «la figura» (y no marcas, planos ni fantasmas): los únicos que la radiografía vuelve translúcidos.
-XRAY_PREFIXES = ("figura", "voladizos", "pose:", "parte:", "espejo:", "bambu:", "cabeza:", "mano:", "pie:", "junta:")
+XRAY_PREFIXES = ("figura", "voladizos", "pose:", "parte:", "espejo:", "bambu:", "cabeza:", "mano:", "pie:")
 XRAY_ALPHA = 0.30
+# La simulación de la articulación (proximal tallado + distal girado) tiene su propia radiografía, aparte de la de la figura: así se
+# ve por dentro solo ella y la figura (opaca) no la tapa ni se mezcla con ella.
+XRAY_JOINT_PREFIX = "junta:"
 
 
 def _with_define(src: str, name: str) -> str:
@@ -275,6 +278,7 @@ class SceneRenderer:
         self.background = (0.13, 0.14, 0.16, 1.0)
         self.xray = False                  # vista «Radiografía»: la figura translúcida, con lo de adentro a la vista
         self.xray_alpha = XRAY_ALPHA
+        self.xray_joint = False            # radiografía solo de la simulación de la articulación (`junta:*`)
         self.textures_on = True            # el botón «Textura»: apagado, las mallas con UV se dibujan de su color plano
 
     # ------------------------------------------------------------- objetos
@@ -334,8 +338,16 @@ class SceneRenderer:
         """Enciende o apaga la radiografía (no sube nada: es solo cómo se dibuja la figura)."""
         self.xray = bool(on)
 
+    def set_xray_joint(self, on: bool) -> None:
+        """Enciende o apaga la radiografía de la simulación de la articulación sola (la figura no cambia)."""
+        self.xray_joint = bool(on)
+
     def _xray_item(self, name: str, it: Item) -> bool:
-        return bool(self.xray and it.kind == "mesh" and it.visible and not it.ghost and name.startswith(XRAY_PREFIXES))
+        if not (it.kind == "mesh" and it.visible and not it.ghost):
+            return False
+        if name.startswith(XRAY_JOINT_PREFIX):
+            return bool(self.xray_joint)
+        return bool(self.xray and name.startswith(XRAY_PREFIXES))
 
     def has_textures(self) -> bool:
         return any(it.tex is not None for it in self.items.values())
