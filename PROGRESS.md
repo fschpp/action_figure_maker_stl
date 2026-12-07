@@ -1,3 +1,15 @@
+## Current Focus — «Ver todas las piezas juntas» como casilla marcada por defecto (2026-12-07, sobre main 1bcec98, rama `vista_conjunta_casilla`)
+**Hecho.** En «Armar figura desde catálogo» el botón pasó a casilla, marcada de entrada. Si el conjunto todavía no se puede ver (p. ej. sin torso) se dibuja la pieza elegida y la casilla queda marcada. Pruebas: `tests/test_gui_figure_all_parts_check.py`.
+
+### Todo List
+- [x] Done: casilla, vuelta a la pieza sola y prueba (22 pasan en `test_gui_figure_*`)
+- [/] In Progress: aplicar el patch y probar en la GUI
+- [ ] Todo (si se quiere): volver a marcarla al cambiar una pieza después de armar
+
+### Latest Blockers/Discoveries
+- Se sigue desmarcando sola al armar la figura o al ver el asiento del caballo (para mostrar eso).
+- No se vio la ventana en pantalla.
+
 ## Current Focus — Curar la malla al guardar una pieza no estanca (2026-12-07, sobre main 2efafc3, rama `curar_pieza_al_guardar`)
 **Hecho.** Guardar color en `torso-sup-hidalgo-cuerpo-lq-fixed-01@1` fallaba: el STL del catálogo tiene 3 aristas de 4 caras y 2 fragmentos sin volumen, y la versión nueva se grababa con esa malla. `Catalog.add_piece` ahora la cura (`_closed_mesh`, con `extract._heal`) y avisa; `write_piece` además comprueba la estanqueidad como se va a releer del STL (`parts.as_read_from_stl`). Pruebas: `tests/test_catalog_heal_on_save.py`.
 

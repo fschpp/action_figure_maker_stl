@@ -1174,7 +1174,7 @@ class FigureBuilderWindow(Gtk.Window):
         reset = Gtk.Button(label=tr("common.vista_3_4"))
         reset.connect("clicked", self._on_reset_view)
         row.append(reset)
-        self.tgl_all = Gtk.ToggleButton(label=tr("figure_window.ver_todas_las_piezas_juntas"))
+        self.tgl_all = Gtk.CheckButton(label=tr("figure_window.ver_todas_las_piezas_juntas"), active=True)
         self.tgl_all.set_tooltip_text(tr("figure_window.pone_las_piezas_elegidas_en_su"))
         self.tgl_all.connect("toggled", self._on_toggle_all)
         row.append(self.tgl_all)
@@ -1534,7 +1534,8 @@ class FigureBuilderWindow(Gtk.Window):
     def _show_piece(self, ref: str) -> None:
         if self.tgl_all.get_active():
             self._refresh_group()
-            return
+            if self._group is not None:
+                return                       # si el conjunto todavía no se puede ver (sin torso…) se muestra la pieza sola
         try:
             meta, mesh = self.builder.catalog().load(ref, check_hash=False)
         except Exception as exc:                              # noqa: BLE001
@@ -1549,7 +1550,7 @@ class FigureBuilderWindow(Gtk.Window):
         self._cp_token += 1
         token = self._cp_token
         b = self.builder
-        group = self.tgl_all.get_active()
+        group = self.tgl_all.get_active() and self._group is not None
         shown = self._shown
         self._color_one = None
         if self._tex_parts is not None:                           # figura armada con textura de verdad: no hay nada que calcular
@@ -1584,7 +1585,7 @@ class FigureBuilderWindow(Gtk.Window):
             return False
         if self._cut_view():                                      # llegó tarde: la vista ya es la del corte
             return False
-        if self.tgl_all.get_active():
+        if self.tgl_all.get_active() and self._group is not None:
             self._group = parts
             if notes:
                 self.lbl_result.set_text(tr("figure_window.color_vista_avisos") + '\n' + "\n".join(f"• {n}" for n in notes))
