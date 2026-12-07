@@ -1,3 +1,16 @@
+## Current Focus — Tope de ancho al desplegable de la figura de referencia en Planos (2026-12-06, sobre main c9e6b68, rama `limite_ancho_dropdown_referencia`)
+**Hecho.** `Gtk.DropDown` pedía el ancho del nombre más largo y con un STL de nombre largo las casillas «guía» / «fantasma» quedaban fuera de pantalla al achicar el panel. Nuevo `widgets.limit_dropdown_width(dd, max_chars)`: el elegido se recorta en el medio («…», se ven principio y extensión) y la lista abierta muestra los nombres completos. En Planos: `CUT_REF_MAX_CHARS = 24`. Pruebas: `tests/test_gui_cut_ref_dropdown_width.py` (1; necesita GTK y pantalla).
+
+### Todo List
+- [x] Done: helper, uso en Planos y prueba (GTK 4.14 + Xvfb)
+- [/] In Progress: aplicar el patch y probar en la GUI: achicar el panel y ver que «guía» / «fantasma» siguen a la vista
+- [ ] Todo (si hace falta): el mismo tope en otros desplegables con nombres de archivo
+
+### Latest Blockers/Discoveries
+- Fila medida con un nombre de 38 caracteres: ancho mínimo 647 px → 398 px; el desplegable pasa de 303 px fijos a 54 px de mínimo y 258 px de natural.
+- La lista abierta usa una fábrica propia, así que ya no muestra la tilde del elemento elegido.
+- No se vio la ventana completa de la app, solo la fila medida.
+
 ## Current Focus — Volver a Planos al terminar el pasador (2026-12-06, sobre main 48eab9e, rama `volver_a_planos_tras_pasador`)
 **Hecho.** Estando en Planos, el botón «Pasador» de la lista salta a Miembros (donde están los controles del pasador) y ahí se quedaba. Ahora, al terminar la herramienta (Esc, «Terminar», o cualquier salida a modo ver), la ventana vuelve a Planos. Lógica pura en `mode_bar.follow_mode_tab` (sin GTK; la usa `MainWindow._refresh` con el nuevo `_tab_return`): solo vuelve si se salió **desde Planos** y la pestaña a la vista sigue siendo a la que se saltó (si la persona se fue a otra pestaña a mano se respeta); de una herramienta a otra se sigue recordando el origen; las herramientas que no cambian de pestaña (silueta desde Planos, ver el cambio anterior) no tocan nada; las iniciadas desde otras pestañas siguen como antes (no vuelven). Pruebas: `tests/test_tab_return_to_planos.py` (6, sin GTK).
 

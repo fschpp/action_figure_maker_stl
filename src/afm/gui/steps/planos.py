@@ -13,7 +13,10 @@ from ..ui_consts import HEAD_ADJUST_DEFAULTS
 from ..ui_consts import HEAD_ADJUST_FIELDS
 from ..widgets import collapsible as _collapsible
 from ..widgets import help_note as _help
+from ..widgets import limit_dropdown_width
 
+
+CUT_REF_MAX_CHARS = 24      # tope de ancho (en caracteres) del desplegable de la figura de referencia
 
 
 def _floor_cut_controls(win, sec, place: str, button_label: str, tip: str) -> None:
@@ -66,6 +69,7 @@ def build(win) -> None:
     row.append(Gtk.Label(label=tr("planos.referencia_figura_ya_cortada"), xalign=0))
     win.dd_cut_ref = Gtk.DropDown.new_from_strings([tr("planos.sin_catalogo")])
     win.dd_cut_ref.set_hexpand(True)
+    limit_dropdown_width(win.dd_cut_ref, CUT_REF_MAX_CHARS)   # que un nombre de STL largo no empuje las casillas fuera
     win.dd_cut_ref.set_tooltip_text(tr("planos.figura_del_catalogo_cuyo_corte_de"))
     win.dd_cut_ref.connect("notify::selected", win._on_cut_ref_figure)
     row.append(win.dd_cut_ref)

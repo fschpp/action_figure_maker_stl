@@ -5,7 +5,7 @@ from ..i18n import tr
 import gi
 
 gi.require_version("Gtk", "4.0")
-from gi.repository import Gdk, Gtk  # noqa: E402
+from gi.repository import Gdk, Gtk, Pango  # noqa: E402
 
 
 class _WrapLayout(Gtk.LayoutManager):
@@ -170,3 +170,25 @@ def help_note(parent: Gtk.Box, text: str) -> None:
     box.append(icon)
     box.append(col)
     parent.append(box)
+
+
+def _text_factory(max_chars: int | None) -> Gtk.SignalListItemFactory:
+    """Fábrica de filas de texto para un `Gtk.DropDown` con modelo `Gtk.StringList`; con `max_chars` recorta con «…» en el medio."""
+    def setup(_f, item) -> None:
+        label = Gtk.Label(xalign=0)
+        if max_chars is not None:
+            label.set_ellipsize(Pango.EllipsizeMode.MIDDLE)
+            label.set_max_width_chars(max_chars)
+        item.set_child(label)
+
+    factory = Gtk.SignalListItemFactory()
+    factory.connect("setup", setup)
+    factory.connect("bind", lambda _f, item: item.get_child().set_label(item.get_item().get_string()))
+    return factory
+
+
+def limit_dropdown_width(dd: Gtk.DropDown, max_chars: int) -> None:
+    """Pone un tope al ancho que pide el desplegable: el elegido se recorta («guemes_se…resized.stl») y la lista abierta
+    muestra los nombres completos. Sin esto el ancho lo fija el nombre más largo del modelo."""
+    dd.set_factory(_text_factory(max_chars))
+    dd.set_list_factory(_text_factory(None))
