@@ -273,3 +273,20 @@ def test_controller_propose_fills_the_third_outline_draft(fig, tmp_path):
     assert c.draft.closed and len(c.draft.pts) >= 3
     assert c.session.limb("brazo").cross2 is not None
     assert len(c.session.limb("brazo").cross2.polygon) == len(c.draft.pts)
+
+
+# ---- la cámara se fija de frente al plano también en la 1.ª silueta ---------------------------------------------
+
+@pytest.mark.parametrize("pts", [((12, 0, 60), (12, 10, 60), (12, 0, 75)), ((12, 0, 60), (12, 0, 75), (12, 10, 60))])
+def test_first_outline_camera_faces_the_plane_from_the_working_side(fig, tmp_path, pts):
+    """Sin importar el orden de los 3 puntos (normal ±X), la cámara queda del lado +X mirando el plano de costado."""
+    path = str(tmp_path / "fig.stl")
+    fig.export(path)
+    c = Controller()
+    c.open_stl(path)
+    c.session.add_limb("pierna", "leg", Plane.from_points(*map(np.array, map(np.asarray, pts)), "cadera"))
+    c.camera.look_along((0, -1, 0))                                           # vista de frente, como al abrir la figura
+    c.start_polygon("pierna")
+    assert c.mode == Mode.POLYGON
+    assert c.camera.yaw % 360.0 == pytest.approx(0.0, abs=1e-6) and c.camera.pitch == pytest.approx(0.0, abs=1e-6)
+    assert np.allclose(c.camera.target, c.draft.plane.origin)

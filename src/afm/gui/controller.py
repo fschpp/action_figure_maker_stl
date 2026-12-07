@@ -1888,8 +1888,12 @@ class Controller:
         self.mode, self.edit_limb, self.edit_cross, self.edit_cross2 = Mode.POLYGON, name, cross, cross2
         if keep_sim and self.polygon_hip_name() == self._jp["name"]:
             self.show_joint_preview = True
-        if cross or cross2:
-            self.camera.look_along(plane.normal, target=plane.origin)
+        # La cámara se fija de frente al plano en las tres siluetas (en la 1.ª, del lado de trabajo +X si el plano es de costado,
+        # como `limbs._main_prism`: el sentido en que se eligieron los 3 puntos no importa).
+        n = np.asarray(plane.normal, float)
+        if not (cross or cross2) and n[0] < -1e-6:
+            n = -n
+        self.camera.look_along(n, target=plane.origin)
         self._changed(msg)
 
     def raise_top(self) -> None:

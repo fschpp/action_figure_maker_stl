@@ -90,9 +90,9 @@ def test_simulation_sits_beside_the_figure_while_drawing_the_leg_silhouette(ctrl
 
 def test_side_view_moves_the_simulation_along_y_not_toward_the_eye(ctrl):
     leg = _leg(ctrl)
-    ctrl.camera.set_view("izquierda")                       # se mira a lo largo de X: +X apuntaría al ojo
     scene = FakeScene()
-    ctrl.start_polygon(leg)
+    ctrl.start_polygon(leg)                                 # la cámara se fija de frente al plano de la silueta
+    ctrl.camera.set_view("izquierda")                       # se mira a lo largo de X: +X apuntaría al ojo
     ctrl.toggle_joint_preview_here()
     ctrl.sync(scene)
     axis, sign = ctrl._jp["shift_axis"]

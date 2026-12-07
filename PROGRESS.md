@@ -1,3 +1,14 @@
+## Current Focus — Cámara fija de frente al plano en la 1.ª silueta (2026-12-06, sobre main 52c0010, rama `camara_primera_silueta`)
+**Hecho.** Al entrar a dibujar / editar la 1.ª silueta de un miembro la cámara no se movía (la 2.ª y la 3.ª sí). Ahora `Controller.start_polygon` fija la cámara de frente al plano en las tres: en la 1.ª, si el plano es de costado la mira desde el lado de trabajo (+X, «derecha»), sin importar el orden en que se eligieron los 3 puntos (igual criterio que `limbs._main_prism`); la 2.ª y la 3.ª, como antes. Pruebas: `tests/test_autosil.py` (2 casos, normal +X y −X). Se ajustó `tests/test_gui_hip_beside.py::test_side_view_moves_the_simulation_along_y_not_toward_the_eye`: pone la vista de costado después de entrar a la silueta (antes dependía de que la cámara no se moviera).
+
+### Todo List
+- [x] Done: cámara en la 1.ª silueta, pruebas
+- [/] In Progress: aplicar el patch y probar en la GUI con la pierna de hidalgo (plano de simetría)
+
+### Latest Blockers/Discoveries
+- Con un plano frontal como 1.ª silueta la cámara queda mirando a lo largo de Y (de frente); la simulación de cadera se corre entonces sobre X.
+- Fallos que ya estaban en main (no son de este cambio): `test_gui_controller.py::test_grip_axis_choice_limits_and_stale`, `test_grip_preview_runs_without_drilling`, `test_grip_preview_with_catalog_hand_when_none_attached`.
+
 ## Current Focus — 3.ª silueta (desde arriba) propuesta automáticamente (2026-12-06, sobre main ba9c440, rama `tercera_silueta_auto`)
 **Hecho.** «Proponer silueta automática» ya funciona con la 3.ª silueta (antes avisaba «no está disponible para la 3.ª silueta: dibujala a mano»). `Session._propose_cross2` toma la parte de la figura que queda dentro de la silueta principal y de la 2.ª (si hay; `limb_prism` sin la 3.ª), se queda con el pedazo mayor y proyecta su contorno sobre el plano horizontal de la 3.ª silueta (`autosil.outline_of_region`, nuevo; `outline_on_plane` ahora lo usa). Se agranda 0,4 mm y se simplifica a 0,25 mm, igual que las otras propuestas. Sin silueta principal avisa («dibujá primero la silueta de costado del miembro»); si las siluetas no contienen nada de la figura, también. Código: `Session.propose_silhouette(..., cross2=True)`, `Controller.propose_silhouette` (se sacó el rechazo y la clave `la_propuesta_no_es_para_la_3_a`), claves nuevas en `session` es/en/pt. Pruebas en `tests/test_autosil.py` (4: forma de la vista superior, el miembro no pierde volumen, errores claros, flujo del controlador).
 
