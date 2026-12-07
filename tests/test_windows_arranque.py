@@ -1,6 +1,7 @@
 """packaging/windows/arranque.py: rutas del usuario en Windows (H7)."""
 import importlib.util
 import os
+import pytest
 
 RUTA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "packaging", "windows", "arranque.py")
 
@@ -74,3 +75,14 @@ def test_si_mesa_no_carga_se_sigue_con_el_del_sistema(monkeypatch, tmp_path):
 
     assert A.elegir_opengl(str(tmp_path), ["afm.exe", "diagnostico"], {}, lambda _r: False, falla) == "sistema"
 
+
+
+def test_reintento_en_modo_compatible_solo_si_la_sonda_eligio_el_sistema():
+    pytest.importorskip("gi")
+    from afm.gui.window import MainWindow
+    f = MainWindow.necesita_reintento_compatible
+    assert f({"AFM_OPENGL_ACTIVO": "sistema"}, "win32")
+    assert not f({"AFM_OPENGL_ACTIVO": "sistema"}, "linux")
+    assert not f({"AFM_OPENGL_ACTIVO": "software"}, "win32")
+    assert not f({"AFM_OPENGL_ACTIVO": "sistema", "AFM_OPENGL": "sistema"}, "win32")       # lo forzó el usuario
+    assert not f({"AFM_OPENGL_ACTIVO": "sistema", "AFM_REINTENTO": "1"}, "win32")          # no en bucle
