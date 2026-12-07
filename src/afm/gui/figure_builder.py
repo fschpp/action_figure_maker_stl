@@ -1107,10 +1107,9 @@ def _place_parts(builder: "FigureBuilder", pivots: dict | None = None) -> tuple[
     «Armar y exportar»): sirve para ver proporciones, uniones y escalas antes de esperar minutos. Si `pivots` es un diccionario se le
     deja `{lugar: (centro, eje)}` del pasador de cada miembro (brazo, pierna), el mismo eje que usa el armado para sentar la figura."""
     from ..assembly import AssemblyError, transform_choice
-    from ..hand import WristFrame, place_hand
+    from ..hand import WristFrame
     from ..limbs import ContactFace
     from ..ports import coupling_transform
-    from .. import solids as S
     from ..assembly import host_frame
     from ..recipe import load_choices
 
@@ -1165,7 +1164,11 @@ def _place_parts(builder: "FigureBuilder", pivots: dict | None = None) -> tuple[
                 continue
             wp = wrist.transformed(T)
             fr = WristFrame(wp.frame.center.copy(), wp.frame.axis.copy(), wp.frame.ref.copy()).twisted(builder.hand["yaw"])
-            hand = S.to_printable_trimesh(place_hand(S.to_manifold(ch["mano"].mesh), fr))
+            # Solo una transformación rígida: se mueve la malla del catálogo tal cual (mismos vértices, mismo orden) en vez de pasarla por
+            # `place_hand` + `to_printable_trimesh`, que la simplifica y suelda. Con otra cantidad de vértices `placed_color_parts` no puede
+            # llevar el color de la mano a su lugar (`fit_affine` da `None`) y la mano se veía del color plano del tipo (amarillo).
+            hand = ch["mano"].mesh.copy()
+            hand.apply_transform(fr.matrix())
             if builder.hand["union"] == "solape":
                 hand.apply_translation(-fr.axis * builder.hand["solape"])
             out.append(("mano", hand, "mano", True, ch["mano"].meta))

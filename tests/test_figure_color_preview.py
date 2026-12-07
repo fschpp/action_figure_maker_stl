@@ -111,3 +111,21 @@ def test_fit_affine_recovers_rotation_mirror_and_rejects_deformation():
     W2 = W.copy()
     W2[0] += 5
     assert CP.fit_affine(V, W2) is None and CP.fit_affine(V, W[:-1]) is None
+
+
+def test_hand_keeps_its_catalog_color_in_the_group_preview(root, tmp_path):
+    """La mano se pone con una transformación rígida (mismos vértices): su color del catálogo llega a la vista previa, no el plano del tipo."""
+    saved = _color_piece(root, "mano-muneco-01", tmp_path, roles=True)
+    b = _doll(root)
+    b.set_choice("mano", saved.ref)
+    flat, _ = b.preview()
+    parts, notes = b.preview_color()
+    assert notes == []
+    names = [n for n, _m, _c in parts]
+    assert "mano" not in names and "mano_der" not in names                         # salió partida por color, no de color plano
+    assert any(n.startswith("mano_c_") for n in names) and any(n.startswith("mano_der_c_") for n in names)
+    hand_cols = {tuple(c[:3]) for n, _m, c in parts if n.startswith("mano_c_")}
+    assert tuple(FB.PREVIEW_COLORS["mano"][:3]) not in hand_cols
+    flat_hand = next(m for n, m, _c in flat if n == "mano")
+    col_hand = [m for n, m, _c in parts if n.startswith("mano_c_")]
+    assert min(m.bounds[0][0] for m in col_hand) == pytest.approx(flat_hand.bounds[0][0], abs=1e-6)
