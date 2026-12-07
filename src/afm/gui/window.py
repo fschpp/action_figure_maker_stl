@@ -1180,6 +1180,7 @@ class MainWindow(Gtk.ApplicationWindow):
             return True
         area.make_current()
         if area.get_error() is not None:
+            GLib.idle_add(self._reintentar_en_modo_compatible, str(area.get_error().message))
             return False
         import moderngl
 
@@ -1194,6 +1195,30 @@ class MainWindow(Gtk.ApplicationWindow):
             return False
         self.ctrl.scene_dirty = True
         return True
+
+    @staticmethod
+    def necesita_reintento_compatible(env, plataforma: str = sys.platform) -> bool:
+        """En Windows, con el OpenGL del sistema elegido solo por la sonda (no forzado) y sin haber reintentado ya."""
+        return (plataforma == "win32" and env.get("AFM_OPENGL_ACTIVO") == "sistema"
+                and env.get("AFM_OPENGL", "").strip().lower() != "sistema" and not env.get("AFM_REINTENTO"))
+
+    def _reintentar_en_modo_compatible(self, motivo: str) -> bool:
+        """El visor no pudo crear su contexto con el OpenGL del sistema: se vuelve a abrir la app en modo compatible (Mesa)."""
+        if not self.necesita_reintento_compatible(os.environ):
+            return False
+        import subprocess
+
+        print(f"afm: el OpenGL del sistema no sirve para el visor ({motivo}); se reabre en modo compatible.", file=sys.stderr)
+        env = dict(os.environ, AFM_OPENGL="software", AFM_REINTENTO="1")
+        try:
+            subprocess.Popen([sys.executable, *sys.argv[1:]], env=env)
+        except OSError as e:
+            print(f"afm: no se pudo reabrir la app: {e}", file=sys.stderr)
+            return False
+        app = self.get_application()
+        if app is not None:
+            app.quit()
+        return False
 
     def _on_realize(self, area: Gtk.GLArea) -> None:
         self._ensure_gl(area)
