@@ -91,6 +91,20 @@ DRAFT_SELECTED_COLOR = (0.1, 1.0, 0.2, 1.0)  # vértice elegido: verde flúor (e
 GUIDE_PX = 4.0                               # grosor (px) de la guía: el contorno de la figura sobre el plano, de donde sale la propuesta
 GUIDE_COLOR = (1.0, 0.45, 0.0, 1.0)          # naranja flúor: se ve sobre la figura gris y no se confunde con el magenta del borrador
 SILHOUETTE_PX = 3.0                          # grosor en pantalla (px) del trazo de las siluetas: 1 px no se distingue sobre la figura
+# Un color por silueta guardada: 3 seguidos por miembro (1.ª, 2.ª, 3.ª). Sin magenta, naranja ni verde flúor (borrador, guía y vértice elegido).
+SILHOUETTE_COLORS = (
+    (1.0, 0.8, 0.2, 1.0), (0.2, 0.85, 1.0, 1.0), (0.6, 0.4, 1.0, 1.0),      # ámbar, celeste, violeta
+    (1.0, 0.15, 0.15, 1.0), (0.6, 0.8, 0.0, 1.0), (0.15, 0.35, 1.0, 1.0),   # rojo, oliva, azul
+    (1.0, 0.65, 0.75, 1.0), (0.0, 0.6, 0.5, 1.0), (0.6, 0.35, 0.15, 1.0),   # rosa, verde azulado, marrón
+    (1.0, 1.0, 1.0, 1.0), (0.1, 0.5, 0.15, 1.0), (0.65, 0.05, 0.35, 1.0),   # blanco, verde oscuro, bordó
+)
+
+
+def silhouette_color(limb_index: int, kind: int) -> tuple:
+    """Color de la silueta `kind` (0, 1, 2) del miembro número `limb_index`; se repiten recién desde el 5.º miembro."""
+    return SILHOUETTE_COLORS[(limb_index * 3 + kind) % len(SILHOUETTE_COLORS)]
+
+
 EXPORT_ONLY_PARAMS = frozenset({"flat_depth"})   # parámetros que no cambian las piezas generadas
 
 
@@ -6614,13 +6628,13 @@ class Controller:
             wanted.add(key)
             scene.set_mesh(key, mirrored_mesh(mesh), color=color, clip_plane=(1.0, 0.0, 0.0, 0.0))
         editing = self.draft if self.mode == Mode.POLYGON else None
-        for l in self.session.project.limbs:
+        for i, l in enumerate(self.session.project.limbs):
             hidden = l.name in self.hidden
-            for key, poly, color in ((f"espejo:silueta:{l.name}", l.polygon, (1.0, 0.8, 0.2, 1.0)),
+            for key, poly, color in ((f"espejo:silueta:{l.name}", l.polygon, silhouette_color(i, 0)),
                                      (f"espejo:silueta2:{l.name}", None if l.cross is None else l.cross.polygon,
-                                      (0.3, 0.85, 1.0, 1.0)),
+                                      silhouette_color(i, 1)),
                                      (f"espejo:silueta3:{l.name}", None if l.cross2 is None else l.cross2.polygon,
-                                      (0.75, 0.55, 1.0, 1.0))):
+                                      silhouette_color(i, 2))):
                 being_edited = editing is not None and l.name == self.edit_limb and self._edit_kind() == key.split(":")[1]
                 if being_edited or poly is None or len(poly) < 3:
                     continue
@@ -6642,7 +6656,9 @@ class Controller:
             scene.show(key, self.group_visible("contours"))
         if editing is not None and editing.pts:
             wanted.add("espejo:poligono")
-            scene.set_lines("espejo:poligono", mirrored_points(editing.world()), (1.0, 0.8, 0.2, 1.0), closed=editing.closed)
+            color = (self._silhouette_color_of(self.edit_limb, ("silueta", "silueta2", "silueta3").index(self._edit_kind()))
+                     if self.edit_trim is None else silhouette_color(0, 0))
+            scene.set_lines("espejo:poligono", mirrored_points(editing.world()), color, closed=editing.closed)
         for key in [k for k in scene.items if k.startswith("espejo:") and k not in wanted]:
             scene.remove(key)
 
@@ -6687,7 +6703,7 @@ class Controller:
         # el corte del miembro. La silueta ya dibujada se proyecta sobre él como referencia (en un plano de costado
         # es el contorno entero; en uno frontal, su sombra: la altura que cubre).
         scene.set_lines("pasador:silueta", silhouette_on_plane(self.session.limb(name), prev.plane),
-                        (1.0, 0.8, 0.2, 1.0), closed=True, on_top=True)
+                        self._silhouette_color_of(name, 0), closed=True, on_top=True)
         scene.set_lines("pasador:vastago", circle_world(prev.plane, c, pin.shaft_d / 2), (1.0, 0.55, 0.1, 1.0),
                         closed=True, on_top=True)
         scene.set_lines("pasador:cabeza", circle_world(prev.plane, c, pin.head_d / 2), (1.0, 0.85, 0.3, 1.0),
@@ -7343,15 +7359,20 @@ class Controller:
         """Qué silueta del miembro se está editando: «silueta» (la principal), «silueta2» (de frente) o «silueta3» (desde arriba)."""
         return "silueta3" if self.edit_cross2 else "silueta2" if self.edit_cross else "silueta"
 
+    def _silhouette_color_of(self, name: str | None, kind: int) -> tuple:
+        """El color de la silueta guardada `kind` del miembro `name` (el del primero si no está en la lista)."""
+        names = [l.name for l in self.session.project.limbs]
+        return silhouette_color(names.index(name) if name in names else 0, kind)
+
     def _sync_polygons(self, scene) -> None:
         editing = self.draft if self.mode == Mode.POLYGON else None
         wanted = set()
-        for l in self.session.project.limbs:
-            for key, poly, color in ((f"silueta:{l.name}", l.polygon, (1.0, 0.8, 0.2, 1.0)),
+        for i, l in enumerate(self.session.project.limbs):
+            for key, poly, color in ((f"silueta:{l.name}", l.polygon, silhouette_color(i, 0)),
                                      (f"silueta2:{l.name}", None if l.cross is None else l.cross.polygon,
-                                      (0.3, 0.85, 1.0, 1.0)),
+                                      silhouette_color(i, 1)),
                                      (f"silueta3:{l.name}", None if l.cross2 is None else l.cross2.polygon,
-                                      (0.75, 0.55, 1.0, 1.0))):
+                                      silhouette_color(i, 2))):
                 being_edited = editing is not None and l.name == self.edit_limb and self._edit_kind() == key.split(":")[0]
                 if being_edited or poly is None or len(poly) < 3:
                     continue

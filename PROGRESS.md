@@ -1,3 +1,15 @@
+## Current Focus — Un color por silueta (2026-12-06, sobre main f13e480, rama `color_por_silueta`)
+**Hecho.** Los colores dependían solo del número de silueta (1.ª, 2.ª, 3.ª), así que se repetían entre miembros. Ahora cada silueta guardada de cada miembro tiene su color (`controller.SILHOUETTE_COLORS`, 12 colores, `silhouette_color(miembro, número)`), igual en el espejo y en la referencia del modo pasador. El borrador sigue magenta. Pruebas: `tests/test_gui_silhouette_colors.py`.
+
+### Todo List
+- [x] Done: paleta, uso en siluetas / espejo / pasador y prueba
+- [/] In Progress: aplicar el patch y mirar en la GUI que los colores se distinguen sobre la figura
+- [ ] Todo (si se quiere): muestra del color junto a cada silueta en la lista de planos
+
+### Latest Blockers/Discoveries
+- Desde el 5.º miembro con silueta los colores se repiten.
+- El color depende del orden de los miembros: al borrar uno, los siguientes cambian de color.
+
 ## Current Focus — Tope de ancho al desplegable de la figura de referencia en Planos (2026-12-06, sobre main c9e6b68, rama `limite_ancho_dropdown_referencia`)
 **Hecho.** `Gtk.DropDown` pedía el ancho del nombre más largo y con un STL de nombre largo las casillas «guía» / «fantasma» quedaban fuera de pantalla al achicar el panel. Nuevo `widgets.limit_dropdown_width(dd, max_chars)`: el elegido se recorta en el medio («…», se ven principio y extensión) y la lista abierta muestra los nombres completos. En Planos: `CUT_REF_MAX_CHARS = 24`. Pruebas: `tests/test_gui_cut_ref_dropdown_width.py` (1; necesita GTK y pantalla).
 
