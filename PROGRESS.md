@@ -1,3 +1,16 @@
+## Current Focus — 3.ª silueta (desde arriba) propuesta automáticamente (2026-12-06, sobre main ba9c440, rama `tercera_silueta_auto`)
+**Hecho.** «Proponer silueta automática» ya funciona con la 3.ª silueta (antes avisaba «no está disponible para la 3.ª silueta: dibujala a mano»). `Session._propose_cross2` toma la parte de la figura que queda dentro de la silueta principal y de la 2.ª (si hay; `limb_prism` sin la 3.ª), se queda con el pedazo mayor y proyecta su contorno sobre el plano horizontal de la 3.ª silueta (`autosil.outline_of_region`, nuevo; `outline_on_plane` ahora lo usa). Se agranda 0,4 mm y se simplifica a 0,25 mm, igual que las otras propuestas. Sin silueta principal avisa («dibujá primero la silueta de costado del miembro»); si las siluetas no contienen nada de la figura, también. Código: `Session.propose_silhouette(..., cross2=True)`, `Controller.propose_silhouette` (se sacó el rechazo y la clave `la_propuesta_no_es_para_la_3_a`), claves nuevas en `session` es/en/pt. Pruebas en `tests/test_autosil.py` (4: forma de la vista superior, el miembro no pierde volumen, errores claros, flujo del controlador).
+
+### Todo List
+- [x] Done: propuesta de la 3.ª silueta, mensajes, pruebas
+- [/] In Progress: aplicar el patch y probarlo en la GUI con la figura de la captura (hidalgo, brazo con la mano sobre el muslo)
+- [ ] Todo (opcional): que `patron.py` / `webapi.py` también propongan la 3.ª silueta; sacar de la propuesta lo que se solapa con otra parte (hoy se toma el pedazo conectado mayor)
+
+### Latest Blockers/Discoveries
+- Si el miembro está fundido con otra parte dentro de los dos prismas (el dedo sobre el muslo), la región es un solo pedazo y la vista de arriba lo incluye todo: la propuesta es un punto de partida y se afina a mano, no separa el solapamiento.
+- Las pruebas se corrieron con `PYTHONPATH=src` en un venv sin GTK (las de la GUI en pantalla no corren aquí).
+- Fallos que ya estaban en main (no son de este cambio): `test_gui_controller.py::test_grip_axis_choice_limits_and_stale`, `test_grip_preview_runs_without_drilling`, `test_grip_preview_with_catalog_hand_when_none_attached`.
+
 ## Current Focus — Textos en español sueltos con la interfaz en inglés / portugués (2026-12-07, sobre main ad5a277, rama `texto_es_sin_traducir`)
 **Hecho.** A partir de la captura (interfaz en EN) se pasaron a `tr()` los textos que seguían en español: el estado de los pasos laterales («Symmetry + 2 planos» → «planes»; «Trims: ninguno» → «none»; «miembros», «recortes»), la referencia del corte bajo «Cut at» («Brazo: tu corte a 12,93 mm · … corta a … → igual»), la «Cut sight» («dibujá primero la silueta del miembro» y los demás motivos de `cut_aid.unsupported`, «corte a … · sin cara de contacto», la medición en pose sentada), las lecturas de la mira del pasador (`AimReading`: «torsos 3/4 · brazos 17/21 · pared 1,4 mm», «el vástago sobresale…», «sin catálogo para comparar») y «Mira del corte visible/oculta». Nuevo `i18n.dec()`: coma decimal en es/pt y punto en en. Claves nuevas en `step_state`, `cut_ref`, `cut_aid`, `aim` y `controller`. Pruebas: `tests/test_i18n_cut_panels.py` (en/pt sin español suelto; es sin cambios).
 

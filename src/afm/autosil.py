@@ -188,20 +188,31 @@ def outline_on_plane(mesh, poly_xz: np.ndarray, plane: Plane, grow: float = 0.4,
     costado, y uno frontal («corte al medio») el contorno visto de frente. El contorno se agranda ``grow``
     mm para cubrir del todo y se rellenan los huecos.
     """
-    import shapely
-    from shapely.ops import unary_union
-
     from . import solids as S
 
     front = Plane.from_normal((0, 0, 0), (0, 1, 0))
     pts3 = np.column_stack([poly_xz[:, 0], np.zeros(len(poly_xz)), poly_xz[:, 1]])
     region = S.intersection(S.to_manifold(mesh), S.prism_from_polygon(front, pts3, 1e3, symmetric=True))
+    return outline_of_region(region, plane, grow, tol)
+
+
+def outline_of_region(region, plane: Plane, grow: float = 0.4, tol: float = 0.25) -> np.ndarray:
+    """Silueta (Nx3, sobre ``plane``) de un sólido (`Manifold`): se proyecta a lo largo de la normal del plano, se agranda
+    ``grow`` mm, se rellenan los huecos y se simplifica a ``tol`` mm. Con varios pedazos se queda con el de mayor área.
+    Falla con ValueError si el sólido está vacío."""
+    import shapely
+    from shapely.ops import unary_union
+
+    from . import solids as S
+
     tris = S.to_trimesh(region).triangles
     if len(tris) == 0:
         raise ValueError("La región propuesta no contiene triángulos de la figura.")
     uv = ((tris.reshape(-1, 3) - plane.origin) @ np.stack([plane.u, plane.v], axis=1)).reshape(-1, 3, 2)
     a, b = uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 0]
     uv = uv[0.5 * np.abs(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]) > 1e-9]
+    if len(uv) == 0:
+        raise ValueError("La región propuesta no contiene triángulos de la figura.")
     shape = unary_union(list(shapely.polygons(uv))).buffer(grow)
     geoms = list(shape.geoms) if hasattr(shape, "geoms") else [shape]
     big = max(geoms, key=lambda g: g.area)

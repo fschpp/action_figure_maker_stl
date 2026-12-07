@@ -213,3 +213,63 @@ def test_matches_hand_drawn_silhouettes(name, stl, arm_x, crotch, arm_tol, leg_t
         a = S.largest_component(S.intersection(body, L.limb_prism(auto)))
         b = S.largest_component(S.intersection(body, L.limb_prism(ref)))
         assert _xor_pct(body, a, b) < tol, (name, ref.name)
+
+
+# ---- 3.ª silueta (desde arriba) propuesta automáticamente -----------------------------------------------------
+
+def _arm_session(fig, tmp_path):
+    """Brazo sobre un plano lateral (x = 12) con su silueta principal ya propuesta, como en la GUI."""
+    s = _session(fig, tmp_path)
+    lat = Plane.from_points(np.array([12.0, 0, 60]), np.array([12.0, 10, 60]), np.array([12.0, 0, 75]), "hombro")
+    s.add_limb("brazo", "arm", lat)
+    s.propose_silhouette("brazo")
+    return s
+
+
+def test_session_propose_cross2_is_the_top_view_of_the_limb(fig, tmp_path):
+    s = _arm_session(fig, tmp_path)
+    assert s.limb("brazo").cross2 is None
+    poly = s.propose_silhouette("brazo", cross2=True)
+    spec = s.limb("brazo")
+    assert spec.cross2 is not None and spec.cross2.valid() and np.allclose(spec.cross2.polygon, poly)
+    assert abs(float(spec.cross2.plane.normal[2])) > 0.999                    # plano horizontal: vista desde arriba
+    lo, hi = poly.min(axis=0), poly.max(axis=0)
+    wb = s.work.bounds                                                        # la figura se escala al cargarla (corona a 100 mm)
+    assert lo[0] == pytest.approx(12.0 - 0.4, abs=0.1) and hi[0] == pytest.approx(wb[1, 0] + 0.4, abs=0.1)   # x desde el plano hasta la mano
+    assert lo[1] == pytest.approx(wb[0, 1] - 0.4, abs=0.1) and hi[1] == pytest.approx(wb[1, 1] + 0.4, abs=0.1)   # y: todo el espesor
+    assert s.limb("brazo").cross is None                                      # no toca la 2.ª silueta
+
+
+def test_cross2_proposal_keeps_the_limb_it_delimits(fig, tmp_path):
+    """Con la 3.ª propuesta, el miembro (figura ∩ prismas) no pierde volumen: la propuesta cubre del todo."""
+    s = _arm_session(fig, tmp_path)
+    spec = s.limb("brazo")
+    before = S.intersection(S.to_manifold(s.work), L.limb_prism(spec)).volume()
+    s.propose_silhouette("brazo", cross2=True)
+    after = S.intersection(S.to_manifold(s.work), L.limb_prism(s.limb("brazo"))).volume()
+    assert before > 0 and after == pytest.approx(before, rel=1e-3)
+
+
+def test_cross2_proposal_without_main_outline_fails_clearly(fig, tmp_path):
+    s = _session(fig, tmp_path)
+    s.add_limb("brazo", "arm", Plane.from_normal((12, 0, 0), (1, 0, 0), "hombro"))
+    with pytest.raises(ValueError, match="brazo"):
+        s.propose_silhouette("brazo", cross2=True)
+    with pytest.raises(KeyError):
+        s.propose_silhouette("nada", cross2=True)
+
+
+def test_controller_propose_fills_the_third_outline_draft(fig, tmp_path):
+    path = str(tmp_path / "fig.stl")
+    fig.export(path)
+    c = Controller()
+    c.open_stl(path)
+    lat = Plane.from_points(np.array([12.0, 0, 60]), np.array([12.0, 10, 60]), np.array([12.0, 0, 75]), "hombro")
+    c.session.add_limb("brazo", "arm", lat)
+    c.session.propose_silhouette("brazo")
+    c.start_polygon("brazo", cross2=True)
+    assert c.mode == Mode.POLYGON and c.edit_cross2 and c.draft is not None
+    c.propose_silhouette()
+    assert c.draft.closed and len(c.draft.pts) >= 3
+    assert c.session.limb("brazo").cross2 is not None
+    assert len(c.session.limb("brazo").cross2.polygon) == len(c.draft.pts)

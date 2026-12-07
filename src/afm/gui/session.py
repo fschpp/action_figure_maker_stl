@@ -786,7 +786,8 @@ class Session:
             raise ValueError(tr("session.no_se_pudo_proponer_la_silueta"))
         return p2
 
-    def propose_silhouette(self, name: str, crotch_z: float | None = None, cross: bool = False) -> np.ndarray:
+    def propose_silhouette(self, name: str, crotch_z: float | None = None, cross: bool = False,
+                           cross2: bool = False) -> np.ndarray:
         """Propone la silueta del miembro ``name`` desde cortes horizontales de ``work`` (`afm.autosil`) y la
         guarda en su plano (o, con ``cross``, en el dla 2.ª silueta). ``crotch_z`` (solo piernas) fuerza la
         altura de la entrepierna. Falla con ValueError si no se encuentra el miembro en la malla.
@@ -798,6 +799,8 @@ class Session:
         spec = self.limb(name)
         if spec is None:
             raise KeyError(name)
+        if cross2:
+            return self._propose_cross2(name)
         p2 = self._proposal(name, crotch_z)
         plane = self.cross_plane(name) if cross else spec.plane
         if abs(float(plane.normal[1])) > 0.999:             # frontal: la región de frente es la silueta
@@ -812,6 +815,27 @@ class Session:
             self.set_limb_cross(name, poly)
         else:
             self.set_limb_polygon(name, poly)
+        return poly
+
+    def _propose_cross2(self, name: str) -> np.ndarray:
+        """Propone la 3.ª silueta (desde arriba) de `name` y la guarda: es el contorno, visto desde el plano de la 3.ª silueta, de
+        la parte de la figura que queda dentro de la silueta principal y de la 2.ª (si hay). Si esa región se parte en varios
+        pedazos se toma el mayor. Falla con ValueError si todavía no hay silueta principal o la región queda vacía."""
+        from .. import autosil
+        from ..limbs import limb_prism
+
+        spec = self.limb(name)
+        if self.work is None:
+            raise ValueError(tr("common.abri_un_stl"))
+        if len(np.asarray(spec.polygon, float)) < 3:
+            raise ValueError(tr("session.dibuja_primero_la_silueta_del_miembro", name=name))
+        base = dataclasses.replace(spec, cross2=None)             # lo que ya delimitan la 1.ª y la 2.ª silueta
+        region = S.intersection(S.to_manifold(self.work), limb_prism(base))
+        if S.to_trimesh(region).triangles.shape[0] == 0:
+            raise ValueError(tr("session.las_siluetas_no_contienen_la_figura", name=name))
+        region = S.largest_component(region)
+        poly = autosil.outline_of_region(region, self.cross2_plane(name))
+        self.set_limb_cross2(name, poly)
         return poly
 
     # ----------------------------------------------------------------- pasador

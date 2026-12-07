@@ -2115,11 +2115,8 @@ class Controller:
         if self.edit_limb is None:
             self._changed(tr("controller.la_propuesta_automatica_es_para_la"), scene=False)
             return
-        if self.edit_cross2:
-            self._changed(tr("controller.la_propuesta_no_es_para_la_3_a"), scene=False)
-            return
         try:
-            poly = self.session.propose_silhouette(self.edit_limb, crotch_z, cross=self.edit_cross)
+            poly = self.session.propose_silhouette(self.edit_limb, crotch_z, cross=self.edit_cross, cross2=self.edit_cross2)
         except (ValueError, KeyError) as e:
             self._changed(str(e), scene=False)
             return
