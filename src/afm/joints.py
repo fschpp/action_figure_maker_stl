@@ -319,7 +319,7 @@ def build_joint(limb: S.Manifold, joint: JointSpec, toward: np.ndarray, p: Param
         # respecto del plano de corte, ese núcleo se afina hacia un lado, y el bastago tiene que acabar donde todavía hay pared.
         need_r = hinge.pin_d / 2 + p.clearance + SHOULDER_WALL            # orificio + pared mínima alrededor
         slot = hinge.tongue_t / 2 + p.axial_clearance + 0.1
-        ext = rod_extent(S.difference(prox0, sweep_body), c, axis, need_r, up, step=rod_step, start=slot)
+        ext = rod_extent(S.compact(S.difference(prox0, sweep_body)), c, axis, need_r, up, step=rod_step, start=slot)
         floor = hinge.tongue_t / 2 + 0.5
         keep = max(hinge.rod_wall, 0.0) + (p.axial_clearance if hinge.rod_wall > 0 else 0.0)
         tips = tuple((e - keep) if (ext is not None and e - keep >= floor) else tip for e in (ext or (0.0, 0.0)))

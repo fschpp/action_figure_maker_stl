@@ -593,6 +593,8 @@ def build(body: S.Manifold, limbs: list[LimbSpec], p: Params, sym: Plane | None 
 
     pieces = {n: _compact(m) for n, m in pieces.items()}
     res_motion = {n: v.with_limb(_compact(v.limb)) for n, v in res_motion.items()}
+    for jb in res_joints.values():                  # la validación los gira y mide: sin compactar traen 190 000 y 430 000 triángulos
+        jb.proximal, jb.distal = _compact(jb.proximal), _compact(jb.distal)
     from .joint_types import used_type_ids
     from .joint_types.plugins import used_plugins
     if plug := used_plugins(used_type_ids(p) | {getattr(x, "type", None) for x in (joints or [])} | {l.mechanism for l in limbs}):

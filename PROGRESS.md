@@ -1,10 +1,28 @@
+## Current Focus — Sucre en ≤ 5 min en la web (2026-12-09, rama `web_sucre_5min_p`, sobre main 0bb2c01)
+**Objetivo inmediato.** Bajar la generación de Sucre (STL + `.proyecto` del dueño, cabeza de reemplazo) a ≤ 300 s en Pyodide sin cambiar la geometría; después que la web acepte los archivos que el proyecto referencia (plan fase D2) y la fase A.
+
+### Todo List
+- [x] Done: medir Sucre completo (nativo y Pyodide) y perfilar
+- [x] Done: compactar los sólidos de cada articulación antes de validar y antes de `rod_extent` (`pipeline.py`, `joints.py`)
+- [/] In Progress: bajar más las etapas «Articulación rodilla/codo» (156 s en Pyodide)
+- [ ] Todo: D2 (adjuntar cabeza de reemplazo, mano, catálogo) y fase A (CI antes de publicar)
+- [ ] Todo: medir en Firefox del dueño (log de la página)
+
+### Latest Blockers/Discoveries
+- Sucre nativo (10 000 triángulos tras «Reducir»): 82,6 s → 52,3 s; informe idéntico (`golden.snapshot`). Pyodide/Node (2 CPU): 400,4 s → 272,3 s; montón 2945 → 1404 MB.
+- Causa: `rodilla.proximal` y `codo.proximal` llegaban a 433 796 y 190 218 triángulos (compactados: 4 916 y 5 470). «Validando» pasó de 196,6 s a 19,9 s en Pyodide; `rod_extent` gastaba 10–13 s por llamada evaluando ese cuerpo, no en su bucle (solo 6–14 rodajas).
+- Las etapas de articulación ahora pagan la compactación: rodilla 75,3 s y codo 81,1 s en Pyodide.
+- Sucre sigue con `ok=False`: `brazo_der: holgura mínima 0.448 mm < 0.500 mm` y paredes del bulón de 0,66 mm (codo) y 0,69 mm (rodilla) < 0,8 mm. Son del diseño/`compact` (plan fase B), no de este cambio.
+- Fallan en main limpio (no son de este cambio): `test_joint_swivel::test_offer_lists_only_types_of_the_slot_and_defaults_to_ok`, `test_params_joints::test_default_params_do_not_write_joints_so_old_lines_and_hashes_do_not_change`.
+- La web no carga `head.replacement_path` (ruta de escritorio): hoy daría error; el caso se midió copiando la cabeza al sistema de archivos de Pyodide.
+
 ## Current Focus — Port web: estado comprobado y plan v3 (2026-12-08, sobre main 32eed41, rama `web_plan_v3`)
 **Objetivo inmediato.** Terminar el port web: con `docs/PLAN_port_pyodide.md` v3, empezar por la fase A (que no se publique nada sin probar el motor en Pyodide). Esta rama solo cambia documentación.
 
 ### Todo List
 - [x] Done: revisar el port en `main` 32eed41 (pruebas, motor en Pyodide sobre Node, cinco figuras de `examples/`)
 - [x] Done: plan v3 (fases A–F con criterios de aceptación; puertas G2b y G4 nuevas)
-- [/] In Progress: aplicar el parche y contestar las preguntas del plan §7 (alcance de la web, meta de tiempo, STL y `.proyecto` de Sucre)
+- [x] Done: parche del plan mergeado en `main` (`0bb2c01`, 2026-12-08); respondidas §7: flujo completo en la web, meta 5 min
 - [ ] Todo: fase A (el deploy depende de las pruebas del motor; corregir `engine_node.mjs`)
 - [ ] Todo: fase B (holgura: `solids.compact`)
 - [ ] Todo: fase C (G3: `joints.rod_extent`, botón «Cancelar», volver a medir Sucre)
