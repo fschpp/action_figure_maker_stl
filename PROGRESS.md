@@ -1,3 +1,22 @@
+## Current Focus — La web acepta los archivos que el proyecto cita (plan D1 + D2) (2026-12-09, rama `web_archivos_ref`, sobre main b99dc72)
+**Objetivo inmediato.** Que un `.proyecto` de escritorio (cabeza de reemplazo, mano, pie) se pueda generar en la web adjuntando esos archivos, y que lo que la web no soporta se diga en vez de fallar o ignorarse en silencio. Después: fase A (CI antes de publicar) y fase B (holgura).
+
+### Todo List
+- [x] Done: `EngineSession.add_files` / `project_files` / `_attach_paths` (`webapi.py`): adjuntos por nombre en `adjuntos/`, límites de tamaño, error claro si falta alguno
+- [x] Done: `parts` y `accesorios` bloquean con mensaje; `color` y `head.replacement_color_path` se quitan y avisan (`build` devuelve `avisos`)
+- [x] Done: página: selector «Archivos que cita el proyecto» (`web/refs.js`, `app.js`, `index.html`), «Generar» dice qué falta; `engine.js`/`worker.js`: `add_file`, `project_files`
+- [x] Done: pruebas: `tests/test_webapi.py` (6 nuevas), `tests/test_hand_place.py` (mano adjunta), `web/tests/refs_node.mjs`, `browser_dom.mjs` (paso nuevo), `engine_node.mjs` (puente real)
+- [x] Done: corregido el chequeo viejo de `make_test_coupons` en `engine_node.mjs` (el ZIP ahora trae también `.3mf` y `.json`)
+- [ ] Todo: fase A (el deploy depende de `engine_node.mjs`), fase B (holgura en `solids.compact`), más velocidad de Sucre (rodilla/codo, cabeza)
+- [ ] Todo: probar en el Firefox del dueño (log de la página) y con el sitio publicado
+- [ ] Todo: mano/pie adjuntos bajo Pyodide (solo probados en Python nativo); color y catálogo siguen sin soporte en la web (fase F)
+
+### Latest Blockers/Discoveries
+- Sucre por el puente de la página (STL reducido a 10 000 triángulos, `.proyecto` sin tocar con la ruta del escritorio, cabeza adjunta con `addFile`): **241 s** en Pyodide/Node (2 CPU). Sigue con `ok=false` por lo de siempre: `brazo_der` holgura 0,448 mm y paredes del bulón de 0,66 mm (codo) y 0,69 mm (rodilla).
+- Sin adjuntar la cabeza, `build` falla antes de calcular con «el proyecto usa archivos que hay que adjuntar en la página: «sucre_cabeza.stl» (cabeza de reemplazo)».
+- Pruebas locales (Python 3.14 en venv, `uv`): `test_webapi.py` + `test_hand_place.py` 59 pasan; `browser_dom.mjs` 37 pasos; `engine_node.mjs` sin ✗ tras corregir el chequeo de probetas (con el motor y wasm de esta rama).
+- El nombre del archivo es la clave: la ruta del escritorio del proyecto no se usa. Dos archivos con el mismo nombre en carpetas distintas se pisan.
+
 ## Current Focus — Sucre en ≤ 5 min en la web (2026-12-09, rama `web_sucre_5min_p`, sobre main 0bb2c01)
 **Objetivo inmediato.** Bajar la generación de Sucre (STL + `.proyecto` del dueño, cabeza de reemplazo) a ≤ 300 s en Pyodide sin cambiar la geometría; después que la web acepte los archivos que el proyecto referencia (plan fase D2) y la fase A.
 

@@ -1,4 +1,5 @@
 import { planeFromPoints, mergeProject, toFigure } from "./planes.js";
+import { referencedFiles, refsProblem, baseName } from "./refs.js";
 import { initVersionUI } from "./version.js";
 import { cleanName, extractProfile, applyProfile, loadProfiles, storeProfiles, exportProfiles, importProfiles } from "./profiles.js";
 const $ = (s) => document.querySelector(s);
@@ -11,6 +12,7 @@ const pending = new Map();
 let ready = null;          // promesa de init (se inicia con el primer uso)
 const MAX_STL_BYTES = 75 * 1024 * 1024;   // = webapi.MAX_STL_BYTES
 let stlBytes = null, projText = null;
+const refFiles = new Map();   // archivos que cita el proyecto (cabeza, mano, pie): nombre → { bytes, sent }; `sent` = ya está en el motor
 let runT0 = null;          // inicio de la acción en curso (tras cargar Pyodide), para cronometrar etapas
 
 worker.onmessage = ({ data }) => {
@@ -69,10 +71,22 @@ function applyBusy() {
 }
 function busy(on) { running = on; applyBusy(); }
 window.addEventListener("pageshow", applyBusy);
+function parsedProject() { try { return projText ? JSON.parse(projText) : null; } catch { return null; } }
+// Lista lo que el proyecto cita por ruta y si ya está adjunto (se calcula en la página: no hace falta cargar el motor).
+function renderRefs() {
+  const p = parsedProject(), { archivos, bloqueos, avisos } = referencedFiles(p);
+  $("#refs").hidden = !archivos.length && !bloqueos.length && !avisos.length;
+  const ul = $("#reflist"); ul.textContent = "";
+  const add = (t) => { const li = document.createElement("li"); li.textContent = t; ul.append(li); };
+  for (const a of archivos) add(`${refFiles.has(a.archivo) ? "✓" : a.opcional ? "·" : "✗"} ${a.archivo} (${a.campo}${a.opcional ? ", opcional" : ""})`);
+  for (const b of bloqueos) add("✗ " + b);
+  for (const a of avisos) add("Aviso: " + a);
+}
 function sync() {
-  const falta = !stlBytes ? "falta cargar el STL" : !projText ? "falta cargar el proyecto" : running ? "hay una acción en curso" : "";
+  const falta = !stlBytes ? "falta cargar el STL" : !projText ? "falta cargar el proyecto" : refsProblem(parsedProject(), new Set(refFiles.keys())) || (running ? "hay una acción en curso" : "");
   $("#build").disabled = !!falta;
   $("#buildhint").textContent = falta ? `(${falta})` : "";
+  renderRefs();
   renderProfiles();
 }
 
@@ -228,6 +242,17 @@ async function loadProjectFile(f) {
   try { JSON.parse(projText); } catch { projText = null; log("El proyecto no es un JSON válido."); }
   fillSilLimbs(); sync();
 }
+$("#refsel").addEventListener("change", async (ev) => {
+  for (const f of ev.target.files) {
+    if (f.size > MAX_STL_BYTES) { log(`Error: «${f.name}» pesa ${(f.size / 1048576).toFixed(0)} MB (el máximo en el navegador es ${MAX_STL_BYTES / 1048576} MB).`); continue; }
+    refFiles.set(baseName(f.name), { bytes: new Uint8Array(await f.arrayBuffer()), sent: false });
+  }
+  ev.target.value = ""; sync();
+});
+// Los adjuntos viajan al motor justo antes de generar (así elegirlos no obliga a cargar Pyodide ni bloquea la página).
+async function sendRefs() {
+  for (const [name, r] of refFiles) if (!r.sent) { await call("add_file", { name, bytes: r.bytes.slice() }); r.sent = true; }
+}
 $("#proj").addEventListener("change", (ev) => { const f = ev.target.files[0]; if (f) loadProjectFile(f); });
 // Al recargar la página (p. ej. tras actualizar la versión) Firefox restaura los NOMBRES de los archivos elegidos en los
 // <input type=file> sin disparar `change`: el nombre se ve pero la página no tiene el contenido y «Generar» quedaba
@@ -239,7 +264,12 @@ function restoreFiles() {
 }
 window.addEventListener("pageshow", restoreFiles);
 if (document.readyState === "complete") restoreFiles(); else window.addEventListener("load", restoreFiles);
-$("#build").addEventListener("click", () => run(async () => showResult(await call("build", { project: await projectWithPicks(), name: "figura" }))));
+$("#build").addEventListener("click", () => run(async () => {
+  await sendRefs();
+  const r = await call("build", { project: await projectWithPicks(), name: "figura" });
+  for (const a of r.avisos ?? []) log("Aviso: " + a);
+  showResult(r);
+}));
 
 // Lo elegido en el visor está en coordenadas del STL crudo; los planos del proyecto, en el marco de la figura
 // normalizada (escala, pies en z=0, centrada). El motor da la transformación (frame) y el miembro por defecto (new_limb).

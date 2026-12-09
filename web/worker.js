@@ -1,5 +1,5 @@
 // Web Worker: carga Pyodide y atiende mensajes {id, type, ...}.
-// Protocolo: init, load_stl, decimate_stl, frame, new_limb, new_head, new_waist, limb_editor, trim_editor, preview_pose, make_test_coupons, build, demo → progress / result / error.
+// Protocolo: init, load_stl, add_file, project_files, decimate_stl, frame, new_limb, new_head, new_waist, limb_editor, trim_editor, preview_pose, make_test_coupons, build, demo → progress / result / error.
 import { PYODIDE_BASE, PYODIDE_PACKAGES, MICROPIP_PACKAGES, WHEELS_MANIFEST } from "./config.js";
 import { createEngine } from "./engine.js";
 
@@ -22,7 +22,8 @@ async function init() {
 // Convierte el resultado Python (objeto JS con PyProxy) en algo transferible y libera los proxies.
 function unpack(r) {
   const zip = r.zip.slice();        // copia a un ArrayBuffer propio, transferible
-  const out = { zip, archivos: r.archivos.toJs ? r.archivos.toJs() : r.archivos, informe: JSON.parse(r.informe) };
+  const out = { zip, archivos: r.archivos.toJs ? r.archivos.toJs() : r.archivos, informe: JSON.parse(r.informe),
+                 avisos: r.avisos ? (r.avisos.toJs ? r.avisos.toJs() : r.avisos) : [] };
   return out;
 }
 
@@ -31,6 +32,8 @@ self.onmessage = async (ev) => {
   try {
     if (type === "init") { await init(); post({ id, type: "result", value: "ok" }); }
     else if (type === "load_stl") { post({ id, type: "result", value: engine.loadStl(ev.data.bytes) }); }
+    else if (type === "add_file") { post({ id, type: "result", value: engine.addFile(ev.data.name, ev.data.bytes) }); }
+    else if (type === "project_files") { post({ id, type: "result", value: engine.projectFiles(ev.data.project) }); }
     else if (type === "decimate_stl") {
       const v = engine.decimateStl(ev.data.target);
       post({ id, type: "result", value: v }, v.stl ? [v.stl.buffer] : []);

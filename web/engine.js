@@ -19,7 +19,7 @@ from pyodide.ffi import to_js
 from afm.webapi import EngineSession
 _s = EngineSession()
 def _pack(r):
-    return to_js({"zip": to_js(r["zip"]), "archivos": r["archivos"], "informe": json.dumps(r["informe"])},
+    return to_js({"zip": to_js(r["zip"]), "archivos": r["archivos"], "informe": json.dumps(r["informe"]), "avisos": r.get("avisos", [])},
                  dict_converter=__import__("js").Object.fromEntries)
 def _pack_stl(r):
     stl = r.pop("stl")
@@ -45,6 +45,16 @@ def _pack_pose(r):
       g.set("_arg", JSON.stringify({ target }));
       const r = py.runPython("_pack_stl(_s.decimate_loaded(**json.loads(_arg)))");
       return { info: JSON.parse(r.info), stl: r.stl ? r.stl.slice() : null };
+    },
+    // Archivos que el proyecto cita por ruta (cabeza de reemplazo, mano, pie): se adjuntan por nombre (afm.webapi.add_files).
+    addFile(name, bytes) {
+      g.set("_arg", name); g.set("_data", bytes);
+      return JSON.parse(py.runPython("json.dumps(_s.add_files({_arg: _data.to_py().tobytes()}))"));
+    },
+    // Qué archivos cita el proyecto, cuáles están adjuntos y qué no soporta la web (afm.webapi.project_files).
+    projectFiles(projectText) {
+      g.set("_proj", projectText);
+      return JSON.parse(py.runPython("json.dumps(_s.project_files(_proj))"));
     },
     build(projectText, { onMessage, name = "figura" } = {}) {
       g.set("_proj", projectText); g.set("_name", name); withProgress(onMessage);

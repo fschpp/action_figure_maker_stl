@@ -7,6 +7,7 @@ import { resolve } from "node:path";
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { createEngine } from "../engine.js";
 import { planeFromPoints, planeToJson, toFigure } from "../planes.js";
+import { referencedFiles } from "../refs.js";
 
 const [dir, stlPath, zipOut] = process.argv.slice(2);
 const base = resolve(dir);
@@ -94,7 +95,7 @@ try {
 
   // Probetas de calibración: ZIP con STL + tabla, idéntico al de la CLI (probes.probe_files)
   const pc = eng.makeTestCoupons({ tipo: "hongo", clearances: [0.4], deltas: [0] });
-  check(pc.zip instanceof Uint8Array && pc.zip.length > 1000 && [...pc.archivos].sort().join() === "probetas.stl,probetas.txt" && /0[.,]4/.test(JSON.parse(pc.informe).texto),
+  check(pc.zip instanceof Uint8Array && pc.zip.length > 1000 && ["probetas.stl", "probetas.txt"].every((n) => [...pc.archivos].includes(n)) && /0[.,]4/.test(JSON.parse(pc.informe).texto),
     `make_test_coupons: ZIP de ${pc.zip.length} bytes con ${[...pc.archivos].join(", ")}`);
 
   // Recorte manual: plano de simetría (x = 0, normal +X) y fondo, sobre la figura de la demo ya cargada
@@ -116,6 +117,27 @@ try {
   const vr = inf.validacion.pieces, ve = e2e.validacion.pieces;
   const dif = Object.keys(vr).map((k) => [k, Math.abs(ve[k].volumen - vr[k].volumen) / vr[k].volumen]);
   check(dif.every(([, d]) => d < 0.01), `punta a punta: «Generar» con planos de 3 puntos crudos == demo (${((performance.now() - t2) / 1000).toFixed(1)} s; dif. de volumen por pieza: ${dif.map(([k, d]) => `${k} ${(d * 100).toFixed(2)} %`).join(", ")})`);
+
+  // Archivos que el proyecto cita por ruta (cabeza de reemplazo): se adjuntan por nombre y el build usa la copia adjunta.
+  // La lista de web/refs.js (la que ve la página) tiene que coincidir con la del motor.
+  eng.loadStl(stl);
+  const sphere = eng.py.runPython(`
+import io, trimesh
+_b = io.BytesIO(); trimesh.creation.icosphere(subdivisions=2, radius=7.0).export(_b, file_type="stl"); _b.getvalue()`).toJs();
+  const withHead = JSON.parse(eng.py.runPython("import json\nfrom afm.project import demo_project\njson.dumps(demo_project().to_dict())"));
+  withHead.head.replacement_path = "/home/sa/Desktop/sucre/sucre_cabeza.stl";
+  withHead.color = { source_path: "/home/sa/Desktop/sucre/sucre.fbx" };
+  const pf = eng.projectFiles(JSON.stringify(withHead)), rf = referencedFiles(withHead);
+  check(JSON.stringify(pf.archivos.map((a) => [a.archivo, a.opcional])) === JSON.stringify(rf.archivos.map((a) => [a.archivo, a.opcional]))
+    && pf.archivos[0].adjunto === false && JSON.stringify(pf.avisos) === JSON.stringify(rf.avisos) && pf.bloqueos.length === 0,
+    `project_files: el motor y web/refs.js listan lo mismo (${pf.archivos.map((a) => a.archivo)}; ${pf.avisos.length} aviso)`);
+  check(rejects(() => eng.build(JSON.stringify(withHead), {}), /adjuntar.*sucre_cabeza\.stl/), "build sin el archivo adjunto → error legible en JS (dice cuál adjuntar)");
+  const ad = eng.addFile("sucre_cabeza.stl", new Uint8Array(sphere));
+  check(ad.adjuntos.includes("sucre_cabeza.stl") && eng.projectFiles(JSON.stringify(withHead)).archivos[0].adjunto === true, "add_file: el STL llega como bytes y queda adjunto");
+  const t4 = performance.now();
+  const hb = eng.build(JSON.stringify(withHead), {});
+  check(JSON.parse(hb.informe).validacion.ok === true && Array.isArray(hb.avisos) && hb.avisos.length === 1 && /color/.test(hb.avisos[0]),
+    `build con la cabeza adjunta: valida y avisa que no hay color (${((performance.now() - t4) / 1000).toFixed(1)} s, avisos: ${[...hb.avisos]})`);
 
   // Silueta automática (`_fill_silhouettes` → `afm.gui.session`, módulo del motor sin GTK): miembros creados en el visor con
   // 3 puntos llegan sin polígono. Pierna: el motor la propone y construye; brazo del muñeco: no tiene tramo libre → error legible.

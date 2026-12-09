@@ -158,6 +158,7 @@ Además, la página no tiene editor de rodilla y codo (funcionan si el `.proyect
 
 - **D1 (0,5 día [I]):** al abrir el proyecto, decir en la página qué no admite la versión web, con un caso en `test_webapi.py` por fila. **Aceptación:** ningún caso termina en un mensaje de línea de comandos ni ignora el color en silencio.
 - **D2 (3–6 días [I], solo si el alcance lo pide):** adjuntar los archivos referidos (un ZIP con el proyecto y sus recursos) y reescribir las rutas en memoria.
+- **Estado (2026-12-09, rama `web_archivos_ref`): D1 y D2 hechos.** Elegido el alcance «flujo completo». En vez de un ZIP, la página tiene un selector «Archivos que cita el proyecto» y adjunta por nombre de archivo (`EngineSession.add_files`, `project_files`; espejo en `web/refs.js`). Cubre `head.replacement_path`, `hand.path` y `foot.path` (con su `.mano.json`, opcional). `parts` y `accesorios` **bloquean** con un mensaje (cambiarían la figura y la web no tiene el catálogo); el color (`color`, `replacement_color_path`) se quita y **avisa**. Sucre con su cabeza adjunta: 241 s en Pyodide/Node. Falta medir en Firefox.
 
 ### E. Primera carga y versiones (P1, 0,5–1 día **[I]**)
 

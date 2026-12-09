@@ -1,6 +1,7 @@
 """EngineSession: la API de bytes que usa el navegador (Pyodide). Corre con la figura sintética."""
 import io
 import json
+import os
 import zipfile
 
 import pytest
@@ -355,4 +356,97 @@ def test_load_stl_rejects_files_over_the_browser_limits(monkeypatch):
     with pytest.raises(ValueError, match="triángulos"):
         s.load_stl(buf.getvalue())
     assert s._stl_path is None                      # el rechazo no deja un STL a medio cargar
+    s.close()
+
+
+# --- D2: archivos que el proyecto cita por ruta (cabeza de reemplazo, mano, pie) ------------------------------------
+def _project_with_head(path="/home/sa/Desktop/proyectos/sucre/sucre_cabeza.stl", **extra):
+    from afm.project import demo_project
+
+    d = demo_project().to_dict()
+    d["head"]["replacement_path"] = path
+    d.update(extra)
+    return d
+
+
+def _sphere_stl(radius=7.0) -> bytes:
+    import trimesh
+
+    buf = io.BytesIO()
+    trimesh.creation.icosphere(subdivisions=2, radius=radius).export(buf, file_type="stl")
+    return buf.getvalue()
+
+
+def test_project_files_lists_what_the_project_cites_and_whether_it_is_attached():
+    s = EngineSession()
+    d = _project_with_head()
+    r = s.project_files(json.dumps(d))
+    assert [(a["archivo"], a["adjunto"]) for a in r["archivos"]] == [("sucre_cabeza.stl", False)]
+    assert r["bloqueos"] == [] and r["avisos"] == []
+    s.add_files({"sucre_cabeza.stl": b"x"})
+    assert s.project_files(d)["archivos"][0]["adjunto"] is True
+    s.close()
+
+
+def test_project_files_sees_windows_paths_and_the_hand_measures_file():
+    s = EngineSession()
+    d = _project_with_head(path="C:\\figuras\\sucre\\cabeza.stl")
+    d["hand"] = {"path": "C:\\manos\\mano_std.stl"}
+    nombres = [(a["archivo"], a["opcional"]) for a in s.project_files(d)["archivos"]]
+    assert nombres == [("cabeza.stl", False), ("mano_std.stl", False), ("mano_std.mano.json", True)]
+    s.close()
+
+
+def test_add_files_keeps_only_the_basename_and_refuses_oversize(monkeypatch):
+    import afm.webapi as webapi
+
+    s = EngineSession()
+    r = s.add_files({"../../etc/passwd.stl": b"abc", "C:\\x\\cabeza.stl": b"def"})
+    assert r["adjuntos"] == ["cabeza.stl", "passwd.stl"]
+    assert all(p.startswith(s._adj) for p in (os.path.join(s._adj, n) for n in r["adjuntos"]))
+    with pytest.raises(ValueError):
+        s.add_files({"": b"x"})
+    monkeypatch.setattr(webapi, "MAX_STL_BYTES", 10)
+    with pytest.raises(ValueError, match="pesa"):
+        s.add_files({"grande.stl": b"x" * 11})
+    with pytest.raises(ValueError, match="suman demasiado"):
+        s.add_files({"a.stl": b"x" * 9, "b.stl": b"x" * 9, "c.stl": b"x" * 9})
+    s.close()
+
+
+def test_build_tells_which_file_to_attach_before_doing_any_work():
+    s = EngineSession()
+    buf = io.BytesIO()
+    make_doll().export(buf, file_type="stl")
+    s.load_stl(buf.getvalue())
+    with pytest.raises(ValueError, match=r"adjuntar.*«sucre_cabeza\.stl»"):
+        s.build(_project_with_head())
+    s.close()
+
+
+def test_build_refuses_what_changes_the_figure_and_warns_about_color():
+    s = EngineSession()
+    s.add_files({"sucre_cabeza.stl": _sphere_stl()})
+    buf = io.BytesIO()
+    make_doll().export(buf, file_type="stl")
+    s.load_stl(buf.getvalue())
+    with pytest.raises(ValueError, match="catálogo"):
+        s.build(_project_with_head(parts={"brazo_izq": {"ref": "x", "linea": "y"}}))
+    with pytest.raises(ValueError, match="accesorios"):
+        s.build(_project_with_head(accesorios=[{"ref": "espada"}]))
+    d, avisos = s._attach_paths(_project_with_head(color={"source_path": "/home/sa/sucre.fbx", "roles": "/home/sa/sucre.color.npz"}))
+    assert any("color" in a for a in avisos) and "color" not in d
+    assert d["head"]["replacement_path"] == os.path.join(s._adj, "sucre_cabeza.stl")
+    s.close()
+
+
+def test_build_with_an_attached_replacement_head_uses_the_attached_copy():
+    s = EngineSession()
+    s.add_files({"sucre_cabeza.stl": _sphere_stl()})
+    buf = io.BytesIO()
+    make_doll().export(buf, file_type="stl")
+    s.load_stl(buf.getvalue())
+    r = s.build(_project_with_head())
+    assert r["informe"]["validacion"]["ok"] is True
+    assert any("cabeza" in n for n in r["archivos"]) and r["avisos"] == []
     s.close()

@@ -36,12 +36,59 @@ MAX_STL_TRIANGLES = 1_500_000
 MAX_STL_BYTES = 75 * 1024 * 1024
 
 
+# Campos del proyecto que citan un archivo del escritorio: (ruta dentro del dict, descripción, ¿se puede omitir?).
+_FILE_FIELDS = (("head.replacement_path", "cabeza de reemplazo", False), ("hand.path", "mano estándar", False),
+                ("foot.path", "pie estándar", False))
+_FIELD_OF = {desc: campo for campo, desc, _ in _FILE_FIELDS}
+
+
+def _field_holder(d: dict, campo: str):
+    *parents, key = campo.split(".")
+    for k in parents:
+        d = d[k]
+    return d, key
+
+
+def _referenced_files(data: dict) -> list:
+    """[(descripción del campo, nombre del archivo, opcional)] de lo que el proyecto cita; la mano suma su `.mano.json`."""
+    out = []
+    for campo, desc, opcional in _FILE_FIELDS:
+        try:
+            holder, key = _field_holder(data, campo)
+        except (KeyError, TypeError):
+            continue
+        ruta = holder.get(key) if isinstance(holder, dict) else None
+        if not ruta:
+            continue
+        nombre = os.path.basename(str(ruta).replace("\\", "/"))
+        out.append((desc, nombre, opcional))
+        if campo in ("hand.path", "foot.path"):
+            out.append((desc + " (medidas)", os.path.splitext(nombre)[0] + ".mano.json", True))
+    return out
+
+
+def _unsupported(data: dict) -> tuple[list, list]:
+    """(bloqueos, avisos) de lo que el proyecto pide y la web no tiene. Un bloqueo cambiaría la figura (hay que generarla en el
+    escritorio); un aviso solo quita el color, que la web no hornea."""
+    bloqueos, avisos = [], []
+    if data.get("parts"):
+        bloqueos.append("piezas de catálogo (parts): la web no tiene el catálogo; sin ellas la figura sería otra")
+    if data.get("accesorios"):
+        bloqueos.append("accesorios del catálogo: la web no tiene el catálogo")
+    if data.get("color"):
+        avisos.append("el proyecto tiene color (FBX o roles): la web genera solo la geometría, sin color")
+    if (data.get("head") or {}).get("replacement_color_path"):
+        avisos.append("la cabeza de reemplazo trae su FBX de color: la web no lo usa")
+    return bloqueos, avisos
+
+
 class EngineSession:
     def __init__(self) -> None:
         self._dir = tempfile.mkdtemp(prefix="afm_")
         self._stl_path: str | None = None
         self._z_up = True
         self._last: dict | None = None
+        self._adj = os.path.join(self._dir, "adjuntos")     # archivos que el proyecto referencia (cabeza, mano, pie)
 
     # ------------------------------------------------------------------ entrada
     def load_stl(self, data: bytes) -> dict:
@@ -188,6 +235,59 @@ class EngineSession:
         waist_plane(spec)
         return spec.to_dict()
 
+    # ------------------------------------------------------------------ archivos que el proyecto referencia
+    def add_files(self, files: dict) -> dict:
+        """Guarda archivos adjuntos ({nombre: bytes}) para los proyectos que los citan por ruta (cabeza de reemplazo, mano,
+        pie). Se identifican por el nombre del archivo; la ruta del escritorio del proyecto no se usa."""
+        os.makedirs(self._adj, exist_ok=True)
+        total = sum(os.path.getsize(os.path.join(self._adj, f)) for f in os.listdir(self._adj))
+        guardados = []
+        for raw, data in files.items():
+            nombre = os.path.basename(str(raw).replace("\\", "/"))
+            if not nombre or nombre in (".", ".."):
+                raise ValueError(f"nombre de archivo no válido: {raw!r}")
+            data = bytes(data)
+            if len(data) > MAX_STL_BYTES:
+                raise ValueError(f"«{nombre}» pesa {len(data) / 1048576:.0f} MB (el máximo es {MAX_STL_BYTES // 1048576} MB)")
+            total += len(data)
+            if total > 2 * MAX_STL_BYTES:
+                raise ValueError("los archivos adjuntos suman demasiado para el navegador")
+            with open(os.path.join(self._adj, nombre), "wb") as f:
+                f.write(data)
+            guardados.append(nombre)
+        return {"adjuntos": sorted(os.listdir(self._adj)), "guardados": sorted(guardados)}
+
+    def project_files(self, project: str | dict) -> dict:
+        """Qué archivos externos cita el proyecto y cuáles ya están adjuntos: [{campo, archivo, adjunto, opcional}]."""
+        data = json.loads(project) if isinstance(project, (str, bytes)) else project
+        have = set(os.listdir(self._adj)) if os.path.isdir(self._adj) else set()
+        bloqueos, avisos = _unsupported(data)
+        return {"archivos": [{"campo": campo, "archivo": nombre, "adjunto": nombre in have, "opcional": opcional}
+                             for campo, nombre, opcional in _referenced_files(data)], "bloqueos": bloqueos, "avisos": avisos}
+
+    def _attach_paths(self, data: dict) -> tuple[dict, list]:
+        """(copia del proyecto lista para la web, avisos): rutas de archivos externos apuntando a los adjuntos y sin el color.
+        Si el proyecto pide algo que la web no tiene o falta un archivo, `ValueError` dice qué."""
+        bloqueos, avisos = _unsupported(data)
+        if bloqueos:
+            raise ValueError("el proyecto usa algo que la web no soporta: " + "; ".join(bloqueos))
+        have = set(os.listdir(self._adj)) if os.path.isdir(self._adj) else set()
+        out = json.loads(json.dumps(data))
+        faltan = []
+        for campo, nombre, opcional in _referenced_files(data):
+            if nombre in have:
+                if not campo.endswith("(medidas)"):
+                    holder, key = _field_holder(out, _FIELD_OF[campo])
+                    holder[key] = os.path.join(self._adj, nombre)
+            elif not opcional:
+                faltan.append(f"«{nombre}» ({campo})")
+        if faltan:
+            raise ValueError("el proyecto usa archivos que hay que adjuntar en la página: " + ", ".join(faltan))
+        out.pop("color", None)
+        if isinstance(out.get("head"), dict):
+            out["head"].pop("replacement_color_path", None)
+        return out, avisos
+
     # ------------------------------------------------------------------ salida
     def build(self, project: str | dict, progress_cb: ProgressCb | None = None, name: str = "figura",
               orient: bool | str = False) -> dict:
@@ -198,9 +298,12 @@ class EngineSession:
         if self._stl_path is None:
             raise RuntimeError("primero hay que cargar un STL (load_stl)")
         data = json.loads(project) if isinstance(project, (str, bytes)) else project
+        data, avisos = self._attach_paths(data)
         proj = Project.from_dict(data)
         self._fill_silhouettes(proj, _progress(progress_cb))
-        return self._run(self._stl_path, proj, name, progress_cb, orient, cli)
+        res = self._run(self._stl_path, proj, name, progress_cb, orient, cli)
+        res["avisos"] = avisos
+        return res
 
     def _fill_silhouettes(self, proj, progress) -> None:
         """Miembros sin polígono (creados en el visor con 3 puntos): la silueta la propone `autosil`, igual que

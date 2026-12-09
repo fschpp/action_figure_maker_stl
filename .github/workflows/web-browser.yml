@@ -19,6 +19,7 @@ jobs:
       - run: npm install --no-save --no-package-lock playwright-core three@0.186.1 jsdom
       - run: node web/tests/version_node.mjs
       - run: node web/tests/profiles_node.mjs
+      - run: node web/tests/refs_node.mjs
       - name: Galería de catálogos en línea (lógica y interfaz con jsdom)
         run: node web/tests/galeria_node.mjs
       - run: node web/tests/polygon_node.mjs

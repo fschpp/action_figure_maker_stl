@@ -39,6 +39,7 @@ const PROJECT = JSON.stringify({ version: 1, symmetry: null, crown_z: null, fron
 
 // Worker de mentira: misma interfaz que web/worker.js. `build` devuelve el proyecto recibido dentro del informe.
 const STUB_WORKER = `
+const adjuntos = [];   // nombres recibidos con add_file (el build los devuelve en «avisos» para poder comprobarlos)
 self.onmessage = (ev) => {
   const { id, type } = ev.data;
   const post = (value, transfer = []) => self.postMessage({ id, type: "result", value }, transfer);
@@ -47,6 +48,7 @@ self.onmessage = (ev) => {
     const heavy = ev.data.bytes.length > 5000;
     return setTimeout(() => post({ triangulos: heavy ? 20000 : 12, alto_mm: 100, estanca: true, avisos: [], z_arriba: true, pesado: heavy }), heavy ? 600 : 0);
   }
+  if (type === "add_file") { adjuntos.push(ev.data.name + ":" + ev.data.bytes.length); return post({ adjuntos: [ev.data.name], guardados: [ev.data.name] }); }
   if (type === "decimate_stl") return post({ info: { triangulos: 10000, triangulos_antes: 20000, reducido: true, alto_mm: 100, estanca: true, avisos: [], z_arriba: true, pesado: false }, stl: new TextEncoder().encode("solid t\\nfacet normal 0 0 0\\nouter loop\\nvertex 0 0 0\\nvertex 10 0 0\\nvertex 0 0 10\\nendloop\\nendfacet\\nendsolid t\\n") });
   if (type === "make_test_coupons") return post({ zip: new Uint8Array([80, 75, 5, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]), archivos: ["probetas.stl", "probetas.txt"], informe: { texto: "tipo=" + ev.data.opts.tipo + " b=" + ev.data.opts.boquilla } });
   if (type === "frame") return post({ k: 1, offset: [0, 0, 0], ref_height: 100 });
@@ -66,7 +68,8 @@ self.onmessage = (ev) => {
   if (type === "build" || type === "demo") {
     self.postMessage({ type: "progress", stage: "Separando la cabeza…", pct: null });
     const zip = new Uint8Array([80, 75, 5, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
-    return post({ zip, archivos: ["torso.stl", "brazo_izq.stl"], informe: { validacion: { ok: true, proyecto: ev.data.project ?? null } } }, [zip.buffer]);
+    return post({ zip, archivos: ["torso.stl", "brazo_izq.stl"], informe: { validacion: { ok: true, proyecto: ev.data.project ?? null } },
+      avisos: adjuntos.length ? ["recibidos: " + adjuntos.join(",")] : [] }, [zip.buffer]);
   }
   self.postMessage({ id, type: "error", message: "mensaje desconocido: " + type });
 };`;
@@ -661,6 +664,38 @@ try {
     } finally { fs.rmSync(big, { force: true }); }
     assert.equal(await pg.locator("#stlinfo").innerText(), "");
     assert.equal(await pg.locator("#demo").isDisabled(), false);
+    await pg.close();
+  });
+
+  await step("un proyecto que cita archivos del escritorio: lista lo que falta, bloquea Generar y manda lo adjuntado al motor", async () => {
+    const pg = await pageWith(STUB_WORKER);
+    const proj = (extra) => ({ name: "sucre.proyecto", mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify({ version: 1, limbs: [], head: { replacement_path: "/home/sa/Desktop/sucre/sucre_cabeza.stl" }, ...extra })) });
+    await pg.locator("#stl").setInputFiles({ name: "caja.stl", mimeType: "model/stl", buffer: boxStl() });
+    await pg.waitForFunction(() => document.querySelector("#stlinfo").textContent.includes("12 triángulos"));
+    assert.equal(await pg.locator("#refs").isHidden(), true, "sin proyecto no hay nada que adjuntar");
+    await pg.locator("#proj").setInputFiles(proj({}));
+    await pg.locator("#refs").waitFor({ state: "visible" });
+    assert.match(await pg.locator("#reflist").innerText(), /✗ sucre_cabeza\.stl \(cabeza de reemplazo\)/);
+    assert.equal(await pg.locator("#build").isDisabled(), true);
+    assert.match(await pg.locator("#buildhint").innerText(), /falta adjuntar «sucre_cabeza\.stl»/);
+    await pg.locator("#refsel").setInputFiles({ name: "otra.stl", mimeType: "model/stl", buffer: boxStl() });   // otro nombre: no sirve
+    assert.equal(await pg.locator("#build").isDisabled(), true);
+    await pg.locator("#refsel").setInputFiles({ name: "sucre_cabeza.stl", mimeType: "model/stl", buffer: boxStl() });
+    await pg.waitForFunction(() => !document.querySelector("#build").disabled);
+    assert.match(await pg.locator("#reflist").innerText(), /✓ sucre_cabeza\.stl/);
+    await pg.click("#build");
+    await pg.waitForFunction(() => !document.querySelector("#result").hidden);
+    const log = await pg.locator("#log").innerText();
+    assert.match(log, /Aviso: recibidos: .*sucre_cabeza\.stl:\d+/, "el adjunto llegó al motor antes de generar");
+    assert.match(log, /otra\.stl:/, "los adjuntos sobrantes también se mandan (no estorban)");
+    // Lo que la web no soporta: el catálogo bloquea; el color solo avisa.
+    await pg.locator("#proj").setInputFiles(proj({ parts: { brazo_izq: { ref: "x" } } }));
+    await pg.waitForFunction(() => document.querySelector("#buildhint").textContent.includes("no soporta"));
+    assert.equal(await pg.locator("#build").isDisabled(), true);
+    await pg.locator("#proj").setInputFiles(proj({ color: { source_path: "/home/sa/sucre.fbx" } }));
+    await pg.waitForFunction(() => document.querySelector("#reflist").innerText.includes("Aviso: el proyecto tiene color"));
+    assert.equal(await pg.locator("#build").isDisabled(), false, "el color solo avisa");
     await pg.close();
   });
 

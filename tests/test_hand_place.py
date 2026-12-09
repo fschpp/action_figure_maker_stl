@@ -457,3 +457,27 @@ def test_cli_build_with_swivel_hand(tmp_path, std_hand):
     assert Project.load(str(tmp_path / "o" / "fig.proyecto")).hand.join == "giro"
     names = {f.name for f in (tmp_path / "o" / "piezas").iterdir()}
     assert any("mano_izq" in n for n in names) and any("mano_der" in n for n in names)           # la mano sale como pieza aparte
+
+
+def test_web_session_builds_with_the_attached_standard_hand_and_its_measures(std_hand, params):
+    """D2: el proyecto cita la mano por una ruta del escritorio; la página adjunta `mano.stl` y `mano.mano.json` por nombre."""
+    import io
+
+    from afm.webapi import EngineSession
+
+    s = EngineSession()
+    buf = io.BytesIO()
+    S.to_trimesh(_armed(3.5)).export(buf, file_type="stl")
+    s.load_stl(buf.getvalue())
+    d = Project(params=params, symmetry=SYM, limbs=[_arm(40.0)], hand=HandSpec("/home/sa/figuras/estandar/mano.stl", tuple(ARM_PTS))).to_dict()
+    pf = s.project_files(d)
+    assert [(a["archivo"], a["adjunto"], a["opcional"]) for a in pf["archivos"]] == [("mano.stl", False, False), ("mano.mano.json", False, True)]
+    with pytest.raises(ValueError, match="adjuntar.*«mano.stl»"):
+        s.build(d)
+    s.add_files({"mano.stl": open(std_hand, "rb").read(), "mano.mano.json": open(std_hand.replace(".stl", ".mano.json"), "rb").read()})
+    assert all(a["adjunto"] for a in s.project_files(d)["archivos"])
+    r = s.build(d)
+    assert r["informe"]["validacion"]["ok"], r["informe"]["validacion"]["problems"]
+    rep = r["informe"]["construccion"]["hand"]
+    assert rep["miembro"] == "brazo" and rep["cobertura"] == pytest.approx(1.0, abs=1e-3)
+    s.close()
