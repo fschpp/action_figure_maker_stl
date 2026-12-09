@@ -1,3 +1,22 @@
+## Current Focus — Port web: estado comprobado y plan v3 (2026-12-08, sobre main 32eed41, rama `web_plan_v3`)
+**Objetivo inmediato.** Terminar el port web: con `docs/PLAN_port_pyodide.md` v3, empezar por la fase A (que no se publique nada sin probar el motor en Pyodide). Esta rama solo cambia documentación.
+
+### Todo List
+- [x] Done: revisar el port en `main` 32eed41 (pruebas, motor en Pyodide sobre Node, cinco figuras de `examples/`)
+- [x] Done: plan v3 (fases A–F con criterios de aceptación; puertas G2b y G4 nuevas)
+- [/] In Progress: aplicar el parche y contestar las preguntas del plan §7 (alcance de la web, meta de tiempo, STL y `.proyecto` de Sucre)
+- [ ] Todo: fase A (el deploy depende de las pruebas del motor; corregir `engine_node.mjs`)
+- [ ] Todo: fase B (holgura: `solids.compact`)
+- [ ] Todo: fase C (G3: `joints.rod_extent`, botón «Cancelar», volver a medir Sucre)
+- [ ] Todo: fases D1 (mensajes para proyectos de escritorio) y E (primera carga, versiones fijas)
+
+### Latest Blockers/Discoveries
+- `node web/tests/engine_node.mjs` falla 1 chequeo: `✗ make_test_coupons: ZIP de 92131 bytes con probetas.3mf, probetas.json, probetas.stl, probetas.txt` (desactualizada desde `0d421b7`).
+- Holgura (HEAD, nativo): Belgrano `brazo_der: holgura mínima 0.448 mm < 0.500 mm`; Egon `brazo_izq … 0.447 mm` y `cabeza … 0.443 mm`. Sin `S.compact` pasan, pero Azurduy en Pyodide da `torso: 2 componentes`. La reproduce la re-soldadura (`to_manifold(to_trimesh(mf))`), no `simplify`.
+- Pruebas que fallan en `main`: 3 de color (dos desde `f0da0c5`), `test_golden[belgrano]` y `test_probes` (`ModuleNotFoundError: No module named 'lxml'`).
+- Pyodide en Node (contenedor de 2 CPU): Güemes 54,5 s; Belgrano 39,8 s; Mickey 40,3 s; Azurduy 60,4 s; Egon 190,6 s; montón WASM ≤ 464 MB.
+- No comprobado: el sitio publicado (sin acceso desde la sesión), Firefox, Safari, Sucre.
+
 ## Current Focus — Mango en T macizo en las probetas de pasador y de giro (2026-12-07, sobre main b6862a7, rama `mango_trapecio`)
 **Hecho.** El mango en T de las probetas imprimía la barra en el aire y el poste de Ø3,2 mm se rompía. Ahora es un macizo (`probes.t_handle`): de frente un trapecio (≈9,1 mm en la base → 13 mm en la barra, flancos ≈22° de la vertical) y de costado un empalme cóncavo (cuarto de elipse) del ancho del disco a los 3 mm de la barra; un cono con el radio del disco recorta las esquinas de la base. `HANDLE_FLARE=False` vuelve al poste fino. Pruebas: `tests/test_probes.py::test_t_handle_*`.
 
