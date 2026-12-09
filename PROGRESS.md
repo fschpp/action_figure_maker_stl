@@ -1,3 +1,22 @@
+## Current Focus — Fase B: la holgura que `solids.compact` hacía perder (2026-12-09, rama `web_holgura_compact`, sobre main a46217e)
+**Objetivo inmediato.** Que Belgrano, Egon y el `brazo_der` de Sucre vuelvan a pasar la validación de holgura sin aflojar el umbral. Después: más velocidad de Sucre (rodilla/codo, cabeza) y medir en el Firefox del dueño.
+
+### Todo List
+- [x] Done: causa aislada: `trimesh.merge_vertices` dentro de `to_manifold(to_trimesh(mf))` (pieza afectada: el **torso**, 127 844 triángulos; el brazo tiene 2 134). Uniendo vértices que coinciden en posición, el torso de Belgrano ganaba 0,024 mm³ y la holgura con el brazo bajaba 0,4772 → 0,4481 mm. No era `simplify` ni `float32`
+- [x] Done: `solids._rebuild_exact` (reconstruye desde `to_mesh()` sin unir ni mover vértices); `compact` devuelve la pieza original si cambia la cantidad de componentes (Egon: punta de 0,1 mm³ suelta)
+- [x] Done: `tests/test_compact.py` (3 pruebas nuevas), `tests/test_golden.py` (Belgrano deja de ser `xfail`; tolerancia de holgura 0,01 mm solo para él), `web-engine.yml` sin la mención del xfail, plan al día
+- [x] Done: verificado: golden completo (guemes, azurduy, mickey, belgrano) pasa; con la reconstrucción vieja Belgrano vuelve a fallar; Egon pasa (holguras ≥ 0,4772); 143 pruebas de pipeline/articulaciones/cabeza/export pasan; `engine_node.mjs` en Pyodide sin ✗
+- [ ] Todo: más velocidad de Sucre en Pyodide (rodilla 75 s, codo 81 s, cabeza 25 s); medir en el Firefox del dueño (log de la página) y con el sitio publicado
+- [ ] Todo: paredes del bulón de Sucre (codo 0,66 mm, rodilla 0,69 mm < 0,8 mm): decisión de diseño, ya no hay problema de holgura
+- [ ] Todo: decidir si `pyproject.toml` fija `manifold3d` (hoy `>=3.0`; con 4.0.0 las doradas no coinciden)
+
+### Latest Blockers/Discoveries
+- Sucre en nativo: `brazo_der` 0,4483 → 0,4675 mm (pasa); quedan solo las dos paredes de bulón. Tiempo nativo 49,4 s (igual que antes).
+- Sucre en Pyodide por el puente de la página (STL reducido a 10 000 triángulos, cabeza adjunta, CPU sin otra carga): **209,9 s** (antes 272 s y 241 s con carga). Sin el problema de holgura; quedan solo las dos paredes de bulón.
+- Belgrano con el arreglo: `ok=True`; sus holguras bajan hasta 0,0062 mm respecto de la dorada porque ahora el torso sí se decima (dentro del límite de 0,02 mm de `_decimate_keeping_clearance`).
+- La suite completa de `tests/` no cabe en una sesión (≈5 % en 15 min con 2 procesos); se corrió un subconjunto de 16 archivos (143 pruebas).
+- Un `git stash`/`pop` en medio de una corrida de pruebas la deja mezclada con código viejo: no hacerlo con pruebas en segundo plano.
+
 ## Current Focus — Fase A: no publicar el sitio si falla el motor en Pyodide (2026-12-09, rama `web_ci_antes_deploy`, sobre main 05deb76)
 **Objetivo inmediato.** Que `pages.yml` no despliegue sin las pruebas del motor en verde (gate G4). Después: fase B (holgura de `solids.compact`), más velocidad de Sucre y medir en el Firefox del dueño.
 

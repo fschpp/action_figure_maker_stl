@@ -20,7 +20,7 @@ jobs:
         with: { python-version: "3.14" }
       # manifold3d 3.5.5 = el de Pyodide. Sin fijarlo pip trae 4.0.0 y el torso del muñeco cambia 0,67 % de volumen (las doradas son de 3.5.5).
       - run: pip install -e ".[dev]" "manifold3d==3.5.5"
-      - name: Pruebas del motor web y figuras doradas reales (Belgrano es xfail estricto hasta la fase B)
+      - name: Pruebas del motor web y figuras doradas reales
         env: { AFM_GOLDEN_FULL: "1" }
         run: pytest -q tests/test_webapi.py tests/test_engine_portability.py tests/test_golden.py
   engine:

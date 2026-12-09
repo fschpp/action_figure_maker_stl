@@ -28,25 +28,48 @@ def to_manifold(mesh: trimesh.Trimesh) -> Manifold:
     return mf
 
 
+def _rebuild_exact(mf: Manifold) -> Manifold:
+    """Vuelve a armar el Manifold desde su propia malla, sin tocar un vértice.
+
+    La versión anterior hacía `to_manifold(to_trimesh(mf))`: `trimesh.merge_vertices` unía vértices coincidentes en posición
+    aunque fueran distintos en la malla (puntas donde dos hojas se tocan) y eso cambiaba la forma: el torso de Belgrano ganaba
+    0,024 mm³ y su holgura con el brazo bajaba de 0,4772 a 0,4481 mm. La malla que entrega `to_mesh()` ya viene soldada (los
+    vértices que `Manifold` considera el mismo se declaran en `merge_from_vert`/`merge_to_vert`), así que se la pasa tal cual."""
+    mm = mf.to_mesh()
+    kw = dict(vert_properties=np.array(mm.vert_properties, dtype=np.float32, order="C"),
+              tri_verts=np.array(mm.tri_verts, dtype=np.uint32, order="C"))
+    if len(mm.merge_from_vert):
+        kw.update(merge_from_vert=np.array(mm.merge_from_vert, dtype=np.uint32),
+                  merge_to_vert=np.array(mm.merge_to_vert, dtype=np.uint32))
+    out = Manifold(m3.Mesh(**kw))
+    if out.status() != m3.Error.NoError:
+        raise MeshNotManifold(f"La malla no es una variedad estanca: {out.status()}")
+    return out
+
+
 def compact(mf: Manifold, tol: float = 1e-3, min_tris: int = 20_000) -> Manifold:
-    """La misma pieza con muchos menos triángulos: suelda los vértices duplicados, reconstruye el Manifold y simplifica.
+    """La misma pieza con muchos menos triángulos: reconstruye el Manifold desde su propia malla (sin mover vértices) y simplifica.
 
     Las booleanas, el barrido por marching cubes y las holguras Minkowski dejan mallas con 100 veces más triángulos de los
     que la forma necesita (un brazo de Güemes: 353 732 → 6 078; un muslo: 377 512 → 7 542, volumen igual a 0,1 mm³, en
     ~1 s). `Manifold.simplify` sobre la malla cruda casi no avanza (353 732 → 349 296) porque los vértices duplicados le
     impiden colapsar caras coplanares; soldándolos antes sí. Todo lo que viene después (validar, exportar) trabaja sobre
-    mallas 50 veces más chicas. Devuelve la pieza original si es chica, si no se puede reconstruir como variedad o si el
-    volumen cambia más de 0,2 %."""
+    mallas 50 veces más chicas. Devuelve la pieza original si es chica, si no se puede reconstruir como variedad, si el
+    volumen cambia más de 0,2 % o si cambia la cantidad de componentes."""
     n = mf.num_tri()
     if n < min_tris:
         return mf
     try:
-        m2 = to_manifold(to_trimesh(mf))
+        m2 = _rebuild_exact(mf)
     except MeshNotManifold:
         return mf
     m3 = m2.simplify(tol)
     v0 = mf.volume()
     if m3.is_empty() or m3.num_tri() >= n or abs(m3.volume() - v0) > 2e-3 * max(abs(v0), 1e-9):
+        return mf
+    # Una punta donde dos hojas se tocan en un solo vértice cuenta como una pieza en la malla original; al reconstruir, Manifold
+    # separa ese vértice y aparece una pieza suelta (el torso de Egon: «2 componentes», 0,1 mm³). No cambiar la topología.
+    if len(m3.decompose()) != len(mf.decompose()):
         return mf
     return m3
 

@@ -44,9 +44,7 @@ def test_doll_matches_golden(tmp_path):
 
 
 @pytest.mark.skipif(not FULL, reason="figuras reales: minutos cada una; correr con AFM_GOLDEN_FULL=1")
-@pytest.mark.parametrize("name", [pytest.param(n, marks=pytest.mark.xfail(
-    reason="holgura 0,4481 mm contra 0,4772 de la dorada: la re-soldadura de solids.compact (plan del port, fase B)", strict=True))
-    if n == "belgrano" else n for n in golden.FIGURES if n not in ("muneco", "guemes_fbx")])
+@pytest.mark.parametrize("name", [n for n in golden.FIGURES if n not in ("muneco", "guemes_fbx")])
 def test_real_figure_matches_golden(name, tmp_path):
     if not os.path.exists(golden.golden_path(name)):
         pytest.skip(f"falta tests/golden/{name}.json (python tools/golden.py guardar {name})")
@@ -59,6 +57,11 @@ def _tolerancia_holgura(name):
     las ruedas de PyPI. Aceptado el 2026-12-03: docs/PLAN_windows_msys2.md §5, Fase 1."""
     if sys.platform == "win32" and name in ("guemes", "mickey"):
         return 0.015
+    if name == "belgrano":
+        # `S.compact` hace que el torso (127 844 triángulos) se pueda decimar: `_decimate_keeping_clearance` ya lo acepta cuando
+        # ninguna holgura baja más de 0,02 mm, y bajan hasta 0,0062 (brazo_der 0,4772 → 0,4717). Con 0,01 igual se detecta la
+        # pérdida de 0,029 mm que causaba `trimesh.merge_vertices` en la reconstrucción (0,4772 → 0,4481).
+        return 0.01
     return golden.GAP_TOL_MM
 
 

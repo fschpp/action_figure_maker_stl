@@ -17,7 +17,7 @@ El motor corre bajo Pyodide y la demo sale idéntica a la de escritorio. Falta c
 | Prioridad | Problema | Efecto hoy | Fase |
 |---|---|---|---|
 | P0 | El sitio se publica sin probar el motor | Un cambio que rompa la web llega al sitio sin aviso | A |
-| P0 | Hay figuras que no pasan la validación de holgura (Belgrano y Egon, también en escritorio) | La figura se informa con problemas | B |
+| P0 | Hay figuras que no pasan la validación de holgura (Belgrano y Egon, también en escritorio) | La figura se informa con problemas | B (✔ en la rama `web_holgura_compact`) |
 | P0 | Tiempo con articulaciones (G3) | Sucre tardó 1307 s en el navegador (16/11) **[R]** | C |
 | P1 | Proyectos de escritorio que usan archivos externos | Error con texto de la línea de comandos, o color ignorado sin aviso | D |
 | P1 | Primera carga pesada y versiones sin fijar | ≈54 MB de Pyodide y paquetes; `trimesh` sin versión | E |
@@ -91,7 +91,7 @@ Va primero porque protege los cambios de B y C.
 1. Corregir la expectativa de `engine_node.mjs`.
 2. Mover el job `verify` a un workflow reutilizable (`web-engine.yml`: `workflow_call`, `pull_request` y push) que se active con cambios en `src/`, `web/`, `scripts/` y `pyproject.toml`.
 3. En `pages.yml`, que `deploy` dependa de ese job.
-4. Un job Linux en Python 3.14 con las versiones de Pyodide: `test_webapi`, `test_engine_portability` y `test_golden` con `AFM_GOLDEN_FULL=1` (Belgrano como `xfail` hasta la fase B). Agregar `lxml` al extra `dev`.
+4. Un job Linux en Python 3.14 con las versiones de Pyodide: `test_webapi`, `test_engine_portability` y `test_golden` con `AFM_GOLDEN_FULL=1` (Belgrano ya no es `xfail`: arreglado en la fase B). Agregar `lxml` al extra `dev`.
 5. Borrar el comentario viejo de `pages.yml` («Pages todavía no está habilitado»).
 
 **Aceptación:** un commit que rompa el motor en Pyodide no llega a Pages; `engine_node.mjs` en verde en `main`.
@@ -113,6 +113,10 @@ Va primero porque protege los cambios de B y C.
 3. Probar la ida y vuelta en doble precisión: no se separó si pesa la unión de vértices o el redondeo a `float32`.
 
 No conviene aflojar el umbral: Egon obligaría a bajarlo de 0,45 a unos 0,42 mm.
+
+**Resultado (2026-12-09, rama `web_holgura_compact`) [V]:** la causa real era `trimesh.merge_vertices` dentro de `to_manifold(to_trimesh(mf))`, y la pieza afectada era el **torso** (el brazo mide 2 134 triángulos): unía vértices que coinciden en posición pero son distintos en la malla, y el torso de Belgrano ganaba 0,024 mm³ y su holgura con el brazo bajaba de 0,4772 a 0,4481 mm (no era `simplify`, ni `float32`). Arreglo: `solids._rebuild_exact` vuelve a armar el Manifold desde su propia malla (`to_mesh()`), sin unir ni mover vértices; con `simplify(1e-3)` la holgura queda idéntica (0,47722) y el torso baja igual a ~51 650 triángulos. `compact` además devuelve la pieza original si cambia la cantidad de componentes (Egon: una punta de 0,1 mm³ quedaba suelta). No hizo falta la propuesta 2 (volver a restar la cavidad) ni aflojar el umbral.
+- Belgrano pasa (la dorada ya no es `xfail`; su tolerancia de holgura es 0,01 mm porque ahora el torso sí se decima dentro del límite de 0,02 mm de `_decimate_keeping_clearance`: baja hasta 0,0062 mm). Con la reconstrucción vieja la prueba dorada vuelve a fallar.
+- Egon pasa en nativo: holguras ≥ 0,4772 mm. Sucre: `brazo_der` 0,4483 → 0,4675. Sigue sin validar por las paredes del bulón de codo (0,66 mm) y rodilla (0,69 mm) < 0,8 mm, que es un tema de diseño. En Pyodide, Sucre completa en 209,9 s (por el puente de la página, cabeza adjunta, CPU sin otra carga).
 
 **Aceptación:** las cinco figuras pasan en nativo y en Pyodide; `test_golden` completo en verde (una dorada se regenera solo si la diferencia queda explicada).
 
