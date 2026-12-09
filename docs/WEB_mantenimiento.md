@@ -9,10 +9,12 @@ Guía para quien tenga que reconstruir los wheels, actualizar Pyodide o entender
 | Pyodide (runtime, numpy, scipy, shapely, scikit-image, networkx, pillow, micropip) | CDN jsDelivr | `web/config.js` → `PYODIDE_VERSION` (hoy 314.0.8, Python 3.14) |
 | `trimesh`, `python-i18n` (Python puro) | PyPI, con micropip | `web/config.js` → `MICROPIP_PACKAGES` |
 | `manifold3d` para Pyodide | wheel propio, Release `manifold3d-pyodide-3.5.5` | `pages.yml`, `manifold-wheel.yml` |
-| `fast-simplification` para Pyodide | wheel propio, Release `fast-simplification-pyodide-0.2.0` | `pages.yml`, `manifold-wheel.yml` (job `verify`), `fastsimp-wheel.yml` |
+| `fast-simplification` para Pyodide | wheel propio, Release `fast-simplification-pyodide-0.2.0` | `pages.yml`, `web-engine.yml`, `manifold-wheel.yml` (job `verify`), `fastsimp-wheel.yml` |
 | Motor `afm` | wheel construido en cada deploy (`scripts/build_web.sh`) | `pyproject.toml` |
 
 `pages.yml` corre en cada push a `main`: baja los dos wheels de sus Releases, ejecuta `scripts/build_web.sh extra` (genera `web/wheels/`, `manifest.json`, `build-info.js`, `version.json`) y publica `web/`. Los wheels propios llevan la versión en el nombre, así que la caché del navegador no los deja viejos.
+
+**Antes de publicar:** `pages.yml` llama a `web-engine.yml` y `deploy` espera su resultado (G4). Ese workflow corre `pytest` (webapi, portabilidad, doradas reales) y el motor completo bajo Pyodide con `engine_node.mjs` más la paridad con el motor nativo; también se activa en cada pull request que toque `src/`, `web/`, `scripts/`, `tools/`, `tests/` o `pyproject.toml`. Usa manifold3d **3.5.5** (el de Pyodide): con 4.0.0 las doradas no coinciden.
 
 ## Reconstruir el wheel de manifold3d
 
@@ -65,4 +67,4 @@ Página estática (D27 de `PLAN_catalogos_online.md`) que lee el `data/index.jso
 
 ## Verificación mínima antes de mergear algo web
 
-`node --check web/*.js web/tests/*.mjs`; `pytest tests/test_webapi.py`; `node web/tests/browser_dom.mjs` (Chrome headless; necesita acceso al CDN de three.js o `THREE_DIR`); `engine_node.mjs` lo corre CI. Navegadores: se probó Chrome y Firefox de escritorio; Safari y móviles no.
+`node --check web/*.js web/tests/*.mjs`; `pytest tests/test_webapi.py`; `node web/tests/browser_dom.mjs` (Chrome headless; necesita acceso al CDN de three.js o `THREE_DIR`); `engine_node.mjs` lo corre `web-engine.yml`. Navegadores: se probó Chrome y Firefox de escritorio; Safari y móviles no.

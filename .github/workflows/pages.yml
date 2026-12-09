@@ -1,6 +1,5 @@
 # Publica web/ en GitHub Pages (plan §9). Requiere: Settings → Pages → Source: GitHub Actions.
 # El wheel de manifold3d para Pyodide sale del Release `manifold3d-pyodide-<ver>` (lo publica el workflow manifold-wheel).
-# Pages todavía no está habilitado en el repo (deploy da 404): Settings → Pages → Source: GitHub Actions.
 name: pages
 on:
   push: { branches: [main] }
@@ -8,6 +7,8 @@ on:
 permissions: { contents: read, pages: write, id-token: write }
 concurrency: { group: pages, cancel-in-progress: true }
 jobs:
+  engine:                      # G4: sin las pruebas del motor en verde no se publica (web-engine.yml)
+    uses: ./.github/workflows/web-engine.yml
   build:
     runs-on: ubuntu-latest
     steps:
@@ -29,7 +30,7 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with: { path: web }
   deploy:
-    needs: build
+    needs: [build, engine]
     runs-on: ubuntu-latest
     environment: { name: github-pages, url: "${{ steps.d.outputs.page_url }}" }
     steps:

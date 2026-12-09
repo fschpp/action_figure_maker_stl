@@ -1,3 +1,20 @@
+## Current Focus — Fase A: no publicar el sitio si falla el motor en Pyodide (2026-12-09, rama `web_ci_antes_deploy`, sobre main 05deb76)
+**Objetivo inmediato.** Que `pages.yml` no despliegue sin las pruebas del motor en verde (gate G4). Después: fase B (holgura de `solids.compact`), más velocidad de Sucre y medir en el Firefox del dueño.
+
+### Todo List
+- [x] Done: `web-engine.yml` (reutilizable con `workflow_call`, también en pull requests): job `pytest` (webapi, portabilidad, doradas reales con `AFM_GOLDEN_FULL=1`) y job `engine` (Pyodide 314.0.8 + `engine_node.mjs` + paridad con el motor nativo)
+- [x] Done: `pages.yml`: `deploy` depende de `engine`; borrado el comentario viejo de «Pages no está habilitado»
+- [x] Done: `tests/test_golden.py`: Belgrano pasa a `xfail(strict=True)` (si la fase B lo arregla, el XPASS avisa para quitar la marca)
+- [x] Done: `pyproject.toml`: `lxml` en los extras `dev` y `all`; `docs/WEB_mantenimiento.md` y el plan (G4) al día
+- [ ] Todo: **ver correr `web-engine.yml` en GitHub** (aquí solo se validó el YAML y cada paso por separado)
+- [ ] Todo: fase B (Belgrano, Egon y holgura de Sucre `brazo_der` 0,448 mm), más velocidad de Sucre, Firefox del dueño
+- [ ] Todo: decidir si `pyproject.toml` fija `manifold3d` (hoy `>=3.0`)
+
+### Latest Blockers/Discoveries
+- Las doradas son de **manifold3d 3.5.5**. Con 4.0.0 (lo que `pip install` trae hoy, porque `pyproject.toml` pide `>=3.0`) `test_doll_matches_golden` falla: el volumen del torso del muñeco pasa de 13661,38 a 13752,73 mm³ (+0,67 %). La CI fija 3.5.5, igual que el wheel de Pyodide.
+- Con 3.5.5 y `AFM_GOLDEN_FULL=1`: guemes, azurduy y mickey pasan; Belgrano falla como estaba anotado (xfail estricto).
+- Fusión de `main`: 05deb76 trae el parche D1/D2 ya mergeado.
+
 ## Current Focus — La web acepta los archivos que el proyecto cita (plan D1 + D2) (2026-12-09, rama `web_archivos_ref`, sobre main b99dc72)
 **Objetivo inmediato.** Que un `.proyecto` de escritorio (cabeza de reemplazo, mano, pie) se pueda generar en la web adjuntando esos archivos, y que lo que la web no soporta se diga en vez de fallar o ignorarse en silencio. Después: fase A (CI antes de publicar) y fase B (holgura).
 

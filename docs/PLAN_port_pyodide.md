@@ -184,7 +184,7 @@ Editor de rodilla y codo, impresión sin soportes, color, catálogo, i18n de la 
 | G2 | demo: Pyodide = nativo | ✔ |
 | **G2b** (nueva) | cinco figuras reales: mismo veredicto en Pyodide y en nativo, Δ volumen ≤ 0,1 % y Δ holgura ≤ 0,015 mm (la tolerancia ya aceptada para Windows) | ✘ (Azurduy) |
 | G3a / G3b | fase C | [P] / ✘ |
-| **G4** (nueva) | no se publica sin las pruebas del motor en verde | ✘ (fase A) |
+| **G4** (nueva) | no se publica sin las pruebas del motor en verde | ✔ en la rama `web_ci_antes_deploy` (`web-engine.yml`); falta verlo correr en GitHub |
 
 ---
 

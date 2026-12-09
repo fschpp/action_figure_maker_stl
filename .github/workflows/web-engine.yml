@@ -1,0 +1,50 @@
+# Red de seguridad del port web (plan §5, fase A): lo que tiene que estar en verde antes de publicar el sitio.
+#  - `pytest`: la parte del motor que usa la web (webapi, portabilidad a Pyodide, figuras doradas), en Linux con Python 3.14.
+#  - `engine`: el motor completo bajo Pyodide 314.0.8 sobre Node (web/tests/engine_node.mjs) y su paridad con el motor nativo.
+# `pages.yml` lo llama con `uses:` y `deploy` espera a que termine: un cambio que rompa el motor en Pyodide no llega a Pages.
+# En los push a `main` no se activa solo: ya lo corre `pages.yml` (si no, correría dos veces).
+name: web-engine
+on:
+  workflow_call: {}
+  pull_request: { paths: ["src/**", "web/**", "scripts/**", "tools/**", "tests/**", "pyproject.toml", ".github/workflows/web-engine.yml"] }
+  workflow_dispatch: {}
+permissions: { contents: read }
+concurrency: { group: "web-engine-${{ github.ref }}-${{ github.workflow }}", cancel-in-progress: true }
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.14" }
+      # manifold3d 3.5.5 = el de Pyodide. Sin fijarlo pip trae 4.0.0 y el torso del muñeco cambia 0,67 % de volumen (las doradas son de 3.5.5).
+      - run: pip install -e ".[dev]" "manifold3d==3.5.5"
+      - name: Pruebas del motor web y figuras doradas reales (Belgrano es xfail estricto hasta la fase B)
+        env: { AFM_GOLDEN_FULL: "1" }
+        run: pytest -q tests/test_webapi.py tests/test_engine_portability.py tests/test_golden.py
+  engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.14" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - name: Wheels de manifold3d y fast-simplification para Pyodide (Releases)
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release download manifold3d-pyodide-3.5.5 --pattern '*.whl' --dir extra
+          gh release download fast-simplification-pyodide-0.2.0 --pattern '*.whl' --dir extra
+      - run: pip install setuptools wheel
+      - run: scripts/build_web.sh extra
+      - name: Pyodide 314.0.8 (release oficial) y prueba del motor completo
+        run: |
+          curl -sSL -o pyodide.tar.bz2 https://github.com/pyodide/pyodide/releases/download/314.0.8/pyodide-314.0.8.tar.bz2
+          tar xjf pyodide.tar.bz2
+          pip install -q . "manifold3d==3.5.5" && python -c "from afm.testfigure import make_doll; make_doll().export('muneco.stl')"
+          /usr/bin/time -v node --max-old-space-size=4096 web/tests/engine_node.mjs pyodide muneco.stl wasm.zip 2>&1 | tee verify.log | grep -E "✓|✗|informe|etapas|^    |Maximum resident|Elapsed"
+          ! grep -q "✗" verify.log
+      - name: G2 - paridad con el motor nativo (afm demo)
+        run: python tools/parity_wasm_native.py wasm.zip
