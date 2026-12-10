@@ -101,6 +101,138 @@ def _meshfix(mesh: trimesh.Trimesh) -> trimesh.Trimesh | None:
     return fixed
 
 
+PYFIX_MAX_LOOP = 128             # lazos de borde más largos no se cierran en Python (la programación dinámica es cúbica): voxelización
+
+
+def _drop_extra_faces(mesh: trimesh.Trimesh) -> trimesh.Trimesh:
+    """En cada arista con 3 caras quita la que sobra: la de menor área entre las de la orientación mayoritaria (dos láminas
+    que se recorren igual en esa arista no pueden ser vecinas). Las de 4 o más caras no se tocan (`separate_pinches`)."""
+    faces = np.asarray(mesh.faces)
+    verts = np.asarray(mesh.vertices)
+    area = mesh.area_faces
+    alive = np.ones(len(faces), bool)
+    for _ in range(20):
+        idx = np.flatnonzero(alive)
+        he = faces[idx][:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2)
+        fid = np.repeat(idx, 3)
+        fwd = he[:, 0] < he[:, 1]
+        key = np.minimum(he[:, 0], he[:, 1]).astype(np.int64) * len(verts) + np.maximum(he[:, 0], he[:, 1])
+        order = np.argsort(key, kind="stable")
+        key, fid, fwd = key[order], fid[order], fwd[order]
+        changed = False
+        for grp in np.split(np.arange(len(key)), np.flatnonzero(np.diff(key)) + 1):
+            if len(grp) != 3:
+                continue
+            fs, d = fid[grp], fwd[grp]
+            major = d.sum() >= 2
+            cand = fs[d == major] if (d == major).sum() == 2 else fs
+            alive[cand[np.argmin(area[cand])]] = False
+            changed = True
+        if not changed:
+            break
+    return trimesh.Trimesh(verts, faces[alive], process=False)
+
+
+def _boundary_loops(mesh: trimesh.Trimesh) -> list[list[int]] | None:
+    """Lazos de borde, con los vértices en el sentido de las aristas de borde; un lazo que pasa dos veces por un vértice se parte
+    en dos. None si algún borde no se cierra."""
+    faces = np.asarray(mesh.faces)
+    directed = set(map(tuple, faces[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2).tolist()))
+    nxt: dict[int, list[int]] = {}
+    for a, b in directed:
+        if (b, a) not in directed:
+            nxt.setdefault(a, []).append(b)
+    out: list[list[int]] = []
+    while nxt:
+        start = next(iter(nxt))
+        path, pos, cur = [start], {start: 0}, start
+        while True:
+            outs = nxt.get(cur)
+            if not outs:
+                return None
+            b = outs.pop()
+            if not outs:
+                del nxt[cur]
+            if b in pos:
+                i = pos[b]
+                out.append(path[i:])
+                for x in path[i + 1:]:
+                    del pos[x]
+                path, cur = path[:i + 1], b
+                if len(path) == 1 and b not in nxt:
+                    break
+            else:
+                path.append(b)
+                pos[b] = len(path) - 1
+                cur = b
+    return out
+
+
+def _fill_loops_min_area(mesh: trimesh.Trimesh, max_loop: int = PYFIX_MAX_LOOP) -> trimesh.Trimesh | None:
+    """Cierra cada lazo de borde con la triangulación de menor área (programación dinámica sobre las diagonales del polígono),
+    sin crear diagonales que ya sean aristas de la malla (darían aristas de 4 caras). None si algún lazo no se puede cerrar."""
+    verts = np.asarray(mesh.vertices, float)
+    faces = np.asarray(mesh.faces)
+    loops = _boundary_loops(mesh)
+    if loops is None:
+        return None
+    existing = set(map(tuple, np.sort(faces[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2), axis=1).tolist()))
+    new: list[tuple[int, int, int]] = []
+    for lp in loops:
+        n = len(lp)
+        if n < 3 or n > max_loop:
+            return None
+        pts = verts[lp]
+        cost = np.zeros((n, n))
+        split = np.zeros((n, n), dtype=int)
+        for span in range(2, n):
+            for i in range(n - span):
+                j = i + span
+                if not (i == 0 and j == n - 1) and tuple(sorted((lp[i], lp[j]))) in existing:
+                    cost[i, j] = np.inf
+                    continue
+                ks = np.arange(i + 1, j)
+                tri = 0.5 * np.linalg.norm(np.cross(pts[ks] - pts[i], pts[j] - pts[i]), axis=1)
+                c = cost[i, ks] + cost[ks, j] + tri
+                k = int(np.argmin(c))
+                cost[i, j], split[i, j] = c[k], ks[k]
+        if not np.isfinite(cost[0, n - 1]):
+            return None
+        stack = [(0, n - 1)]
+        while stack:
+            i, j = stack.pop()
+            if j - i < 2:
+                continue
+            k = int(split[i, j])
+            new.append((lp[i], lp[j], lp[k]))              # la cara nueva recorre cada arista de borde al revés
+            stack += [(i, k), (k, j)]
+    return trimesh.Trimesh(verts, np.vstack([faces, np.asarray(new, dtype=faces.dtype)]), process=False)
+
+
+def _pyfix(mesh: trimesh.Trimesh) -> trimesh.Trimesh | None:
+    """Lo que `_meshfix` hace para los defectos chicos, en Python (numpy + trimesh): sirve donde no hay pymeshfix (Pyodide).
+
+    Quita las caras que sobran en aristas de 3 caras, separa los pellizcos (aristas de 4 caras) y cierra los bordes abiertos con
+    la triangulación de menor área. Devuelve None si no queda estanca y coherente o si el volumen cambia más de 2 % (mismo
+    criterio que `_meshfix`: señal de que «reparó» borrando o inventando partes)."""
+    fixed = _drop_extra_faces(mesh)
+    _, cnt = np.unique(fixed.edges_sorted, axis=0, return_counts=True)
+    if (cnt > 2).any():
+        fixed = separate_pinches(fixed)
+        if fixed is None:
+            return None
+    if not fixed.is_watertight:
+        fixed = _fill_loops_min_area(fixed)
+        if fixed is None:
+            return None
+    if not (fixed.is_watertight and fixed.is_winding_consistent):
+        return None
+    ref = abs(mesh.volume) if mesh.is_volume else 0.0
+    if ref > 0 and abs(abs(fixed.volume) - ref) / ref > 0.02:
+        return None
+    return fixed
+
+
 PINCH_SEPARATION_MM = 0.01       # cuánto se corre cada lámina hacia su propio interior (muy por debajo de la resolución de impresión)
 PINCH_MAX_EDGES = 500
 
@@ -276,6 +408,13 @@ def repair(mesh: trimesh.Trimesh, report: LoadReport | None = None, voxel_res: i
         if fixed is not None and _closed_manifold(fixed):
             report.repaired = True
             report.warnings.append("La malla tenía agujeros o aristas no-variedad: se reparó con pymeshfix.")
+            return fixed
+    say("sin pymeshfix: cerrando los agujeros en Python…")
+    for cand in (mesh, _drop_loose(raw, report)):
+        fixed = _pyfix(cand)
+        if fixed is not None and _closed_manifold(fixed):
+            report.repaired = True
+            report.warnings.append("La malla tenía agujeros o aristas no-variedad: se reparó cerrando los agujeros (sin pymeshfix).")
             return fixed
     say(f"no se pudo reparar: remallando por voxelización (resolución {voxel_res}; puede tardar y usar mucha memoria)…")
     pitch = max(mesh.extents.max() / float(voxel_res), 1e-6)

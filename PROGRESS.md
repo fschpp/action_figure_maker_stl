@@ -1,3 +1,20 @@
+## Current Focus — La cabeza de Sucre en la web no coincidía con la del motor nativo (2026-12-10, rama `web_reparar_sin_meshfix`, sobre `web_velocidad_dilatar`)
+**Objetivo inmediato.** Que Pyodide repare los STL con agujeros como el motor nativo, sin caer en la voxelización (que dejaba la cabeza de Sucre desalineada, pesada y lenta). Después: volver a medir en el Firefox del dueño.
+
+### Todo List
+- [x] Done: causa: el segundo log del dueño (versión `aa2451f`) dio 508,6 s con la base de la cabeza al «0 %» (escala ×57) y la cabeza flotando; Pyodide no tiene `pymeshfix`, y `meshio.repair` caía a la voxelización (cabeza de 130 312 triángulos, 3410 mm³; nativo 16 000 y 2735 mm³, 73 %). Reproducido en nativo con `meshio._meshfix = lambda m: None`
+- [x] Done: `meshio._pyfix` (+ `_drop_extra_faces`, `_boundary_loops`, `_fill_loops_min_area`): quita la cara que sobra en aristas de 3 caras, separa pellizcos (`separate_pinches`) y cierra los bordes con la triangulación de menor área; None si el lazo pasa de 128 aristas o el volumen cambia más de 2 %. `repair()` lo prueba entre `pymeshfix` y la voxelización
+- [x] Done: `tests/test_repair_sin_meshfix.py` (5 pruebas); con el código sin `_pyfix` fallan 4
+- [x] Done: Sucre por el puente en Pyodide: cabeza 2733,49 mm³ (nativo sin `pymeshfix`: 2733,49), 73 %, torso 8153,85 mm³ (nativo 8153,83; antes en la web 8314), `ok=true`, **164,6 s**
+- [ ] Todo: volver a medir en el Firefox del dueño; el segundo log tiene etapas 1,2 a 6 veces más lentas que el primero incluso donde nada cambió (cabeza 50 s contra 23 s, exportar 20 s contra 2,5 s): la máquina iba cargada o sin memoria, no sirve para comparar
+- [ ] Todo: decidir `tongue_t` 2,0 en el proyecto de Sucre; «Cancelar» con Pyodide real; fijar `manifold3d`; fase F
+
+### Latest Blockers/Discoveries
+- Sin `pymeshfix` en Pyodide, toda figura con una malla abierta o con aristas de 3 caras se remallaba por voxelización: otra forma, otro volumen, y mucho más lenta. Ninguna figura de las pruebas lo ejercitaba, por eso no saltó en la CI.
+- Aristas no variedad del torso al soldar: nativo 62, Pyodide 63 (aviso «el slicer puede avisar de non-manifold edge»). Es del STL de Sucre y ya estaba; conviene mirarlo antes de imprimir.
+- La reparación en Python no es idéntica a `pymeshfix` (cabeza: 20 244 contra 19 974 triángulos); el volumen difiere 0,1 %.
+- Las dos pruebas que fallan en main limpio siguen igual.
+
 ## Current Focus — Velocidad de las articulaciones en Pyodide (2026-12-10, rama `web_velocidad_dilatar`, sobre main 83ecb0f)
 **Objetivo inmediato.** Bajar el tiempo de Sucre en el Firefox del dueño (373,6 s medidos, meta 300 s) quitando el costo de las articulaciones, sin cambiar el resultado. Después: volver a medir en su Firefox y, si hace falta, cabeza (25 s) y validación (20 s).
 
