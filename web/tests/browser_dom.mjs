@@ -67,6 +67,7 @@ self.onmessage = (ev) => {
     return post({ angulo: a, colisiones: a > 92 ? { pierna_izq: 1.5 } : {}, piezas },
       Object.values(piezas).flatMap((p) => [p.v.buffer, p.i.buffer]));
   }
+  if (type === "bench") return post({ numpy_ms: 41, python_ms: 18, heap_mb: 120 });
   if (type === "build" || type === "demo") {
     self.postMessage({ type: "progress", stage: "Separando la cabeza…", pct: null });
     if (String(ev.data.project).includes("__colgar__")) return;   // una generación que nunca termina: para probar «Cancelar»
@@ -215,6 +216,9 @@ try {
     const lg = await text("#log");
     assert.match(lg, /^\+[\d.]+ s {2}Separando la cabeza/m, "faltan las marcas de etapa en el log de «Generar»");
     assert.equal(lg.match(/Listo en/g).length, 1, "una sola acción en el log");
+    assert.match(lg, /Calibración antes: numpy 41 ms, Python 18 ms .*memoria WASM 120 MB/, "falta la calibración previa en el log");
+    assert.match(lg, /Calibración después: numpy 41 ms/, "falta la calibración posterior en el log");
+    assert.ok(lg.indexOf("Calibración antes") < lg.indexOf("Separando la cabeza") && lg.indexOf("Separando la cabeza") < lg.indexOf("Calibración después"), "la calibración va antes y después de las etapas");
     await page.locator("#stl").setInputFiles({ name: "caja.stl", mimeType: "model/stl", buffer: boxStl() });   // vuelve al estado normal
     await page.waitForFunction(() => document.querySelector("#stlinfo").textContent.includes("12 triángulos"));
     await page.waitForFunction(() => !document.querySelector("#build").disabled);

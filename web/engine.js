@@ -25,6 +25,17 @@ def _pack_stl(r):
     stl = r.pop("stl")
     return to_js({"info": json.dumps(r), "stl": to_js(stl) if stl is not None else None},
                  dict_converter=__import__("js").Object.fromEntries)
+def _bench():
+    import time
+    import numpy as np
+    a = np.random.RandomState(0).rand(250, 250)
+    a @ a                                                    # la primera pasada paga la carga de las rutinas
+    t = time.perf_counter()
+    for _ in range(4): a @ a
+    m = (time.perf_counter() - t) * 1000
+    t = time.perf_counter(); s = 0
+    for i in range(200000): s += i * i
+    return json.dumps({"numpy_ms": round(m), "python_ms": round((time.perf_counter() - t) * 1000)})
 def _pack_pose(r):
     return to_js({"angulo": r["angulo"], "colisiones": json.dumps(r["colisiones"]),
                   "piezas": {k: {"v": to_js(v["v"]), "i": to_js(v["i"])} for k, v in r["piezas"].items()}},
@@ -36,6 +47,13 @@ def _pack_pose(r):
   const withProgress = (cb) => { g.set("_pcb", cb ?? (() => {})); };
   return {
     py,
+    // Calibración: cuánto tarda hoy una cuenta fija (numpy y un bucle de Python) y cuánta memoria WASM tiene el motor. Va al log de la
+    // página: así un tiempo largo se puede leer (¿iba lenta la máquina? la calibración también) sin adivinar.
+    bench() {
+      const r = JSON.parse(py.runPython("_bench()"));
+      try { r.heap_mb = Math.round(py._module.HEAP8.length / 1048576); } catch { r.heap_mb = null; }
+      return r;
+    },
     loadStl(bytes) {
       g.set("_data", bytes);
       return JSON.parse(py.runPython("json.dumps(_s.load_stl(_data.to_py().tobytes()))"));

@@ -1,5 +1,5 @@
 // Web Worker: carga Pyodide y atiende mensajes {id, type, ...}.
-// Protocolo: init, load_stl, add_file, project_files, decimate_stl, frame, new_limb, new_head, new_waist, limb_editor, trim_editor, preview_pose, make_test_coupons, build, demo → progress / result / error.
+// Protocolo: init, bench, load_stl, add_file, project_files, decimate_stl, frame, new_limb, new_head, new_waist, limb_editor, trim_editor, preview_pose, make_test_coupons, build, demo → progress / result / error.
 import { PYODIDE_BASE, PYODIDE_PACKAGES, MICROPIP_PACKAGES, WHEELS_MANIFEST } from "./config.js";
 import { createEngine } from "./engine.js";
 
@@ -31,6 +31,7 @@ self.onmessage = async (ev) => {
   const { id, type } = ev.data;
   try {
     if (type === "init") { await init(); post({ id, type: "result", value: "ok" }); }
+    else if (type === "bench") { post({ id, type: "result", value: engine.bench() }); }
     else if (type === "load_stl") { post({ id, type: "result", value: engine.loadStl(ev.data.bytes) }); }
     else if (type === "add_file") { post({ id, type: "result", value: engine.addFile(ev.data.name, ev.data.bytes) }); }
     else if (type === "project_files") { post({ id, type: "result", value: engine.projectFiles(ev.data.project) }); }

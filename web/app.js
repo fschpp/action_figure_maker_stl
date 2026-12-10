@@ -218,6 +218,17 @@ function cancelRun() {
 }
 $("#cancel").addEventListener("click", cancelRun);
 
+// Calibración del motor para el log de las generaciones: cuánto tardan hoy una cuenta fija con numpy y un bucle de Python, y cuánta
+// memoria WASM lleva el motor. Una generación lenta con la calibración lenta es la máquina (otro programa, ahorro de energía,
+// herramientas del navegador abiertas); lenta con la calibración normal es el código. Referencia: Node con Pyodide en un contenedor.
+const BENCH_REF = "referencia en Node: numpy ≈ 40 ms, Python ≈ 18 ms";
+async function logBench(cuando) {
+  try {
+    const b = await call("bench");
+    log(`Calibración ${cuando}: numpy ${b.numpy_ms} ms, Python ${b.python_ms} ms (${BENCH_REF}); memoria WASM ${b.heap_mb ?? "?"} MB; ${navigator.hardwareConcurrency ?? "?"} hilos`);
+  } catch (e) { if (e.cancelled) throw e; }          // un fallo de la calibración no debe tumbar la generación
+}
+
 async function run(fn) {
   if (running) return;                 // defensa: no se superponen acciones (ver `busy`)
   busy(true); $("#result").hidden = true; $("#log").textContent = "";
@@ -243,7 +254,12 @@ $("#pb-gen").addEventListener("click", () => run(async () => {
   $("#pb-txt").textContent = r.informe.texto;
 }));
 
-$("#demo").addEventListener("click", () => run(async () => showResult(await call("demo"))));
+$("#demo").addEventListener("click", () => run(async () => {
+  await logBench("antes");
+  const r = await call("demo");
+  await logBench("después");
+  showResult(r);
+}));
 
 $("#stl").addEventListener("change", async (ev) => {
   const f = ev.target.files[0]; if (!f) return;
@@ -302,7 +318,9 @@ window.addEventListener("pageshow", restoreFiles);
 if (document.readyState === "complete") restoreFiles(); else window.addEventListener("load", restoreFiles);
 $("#build").addEventListener("click", () => run(async () => {
   await sendRefs();
+  await logBench("antes");
   const r = await call("build", { project: await projectWithPicks(), name: "figura" });
+  await logBench("después");
   for (const a of r.avisos ?? []) log("Aviso: " + a);
   showResult(r);
 }));

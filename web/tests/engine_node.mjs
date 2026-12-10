@@ -31,6 +31,10 @@ const stl = new Uint8Array(readFileSync(resolve(stlPath)));
 const r = eng.loadStl(stl);
 check(r.triangulos > 100 && r.alto_mm > 90 && r.alto_mm < 110, `load_stl: ${r.triangulos} triángulos, alto ${r.alto_mm.toFixed(1)} mm, estanca=${r.estanca}`);
 
+// Calibración del motor (la página la pone en el log de «Generar»): milisegundos de una cuenta fija y memoria WASM.
+const bn = eng.bench();
+check(bn.numpy_ms > 0 && bn.python_ms > 0 && bn.heap_mb > 16, `bench: numpy ${bn.numpy_ms} ms, Python ${bn.python_ms} ms, memoria WASM ${bn.heap_mb} MB`);
+
 // Puente de planos (los usa web/app.js al generar): marco archivo→figura y miembros / cabeza / cintura por 3 puntos.
 const fr = eng.figureFrame(null, 100);
 check(Math.abs(fr.k - 1) < 1e-6 && fr.offset.length === 3 && fr.offset.every(Number.isFinite), `figure_frame: k = ${fr.k.toFixed(4)} (la figura ya mide 100 mm), offset = ${fr.offset.map((x) => x.toFixed(2))}`);

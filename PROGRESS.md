@@ -1,3 +1,18 @@
+## Current Focus — Calibración del motor en el log de «Generar» (2026-12-10, rama `web_calibracion`, sobre `web_reparar_sin_meshfix`)
+**Objetivo inmediato.** Poder leer un log de la web sin adivinar si un tiempo largo es de la máquina o del código. Después: volver a medir Sucre en el Firefox del dueño con una pestaña nueva y el log completo.
+
+### Todo List
+- [x] Done: el tercer log del dueño (cabeza ya bien: 72 %, 16 044 triángulos, bien asentada) dio **583,4 s**; con la versión anterior 508,6 s y con la primera 373,6 s. En Node, tres generaciones seguidas en el mismo Pyodide: 157,4 / 150,6 / 145,3 s, sin degradación (heap WASM 557 → 756 → 853 MB, unos 200 MB por generación). El primer paso trivial del log del dueño tardó 7,6 s (en Node 0,2 s)
+- [x] Done: `engine.bench()` (numpy 250×250 ×4 y un bucle de Python de 200 000 pasos, más el heap WASM), mensaje `bench` del worker, `logBench` en `web/app.js`: «Calibración antes/después» en el log de «Generar» y de la demo, con la referencia en Node (numpy ≈ 40 ms, Python ≈ 18 ms) y los hilos del navegador
+- [x] Done: `browser_dom.mjs` (calibración antes y después de las etapas; sin el cambio en `app.js` el paso falla), `engine_node.mjs` (`bench`: numpy 41 ms, Python 18 ms, 130 MB), 38 pasos en verde, Pyodide sin ✗
+- [ ] Todo: el dueño genera Sucre en una pestaña nueva (herramientas del navegador cerradas, equipo enchufado) y pega el log completo: con la calibración se sabe si la máquina iba lenta
+- [ ] Todo: decidir `tongue_t` 2,0 en el proyecto de Sucre; «Cancelar» con Pyodide real; fijar `manifold3d`; fase F
+
+### Latest Blockers/Discoveries
+- Tiempos del dueño en Firefox (Dell Latitude 5320): 373,6 s (código viejo), 508,6 s y 583,4 s (con las mejoras). Etapas que no cambiaron salieron 3 a 6 veces más lentas en los últimos logs: la causa más probable es la máquina (carga, ahorro de energía, herramientas del navegador abiertas), no el código; con el motor de Node no hay tendencia a empeorar.
+- La memoria WASM crece unos 200 MB por generación en la misma pestaña (Node: 557 → 853 MB en tres). Si en el navegador del dueño se acerca a 2 GB convendría reiniciar el worker antes de cada generación.
+- Con la cabeza reparada (parche anterior) Sucre en la vista previa ya queda bien armado.
+
 ## Current Focus — La cabeza de Sucre en la web no coincidía con la del motor nativo (2026-12-10, rama `web_reparar_sin_meshfix`, sobre `web_velocidad_dilatar`)
 **Objetivo inmediato.** Que Pyodide repare los STL con agujeros como el motor nativo, sin caer en la voxelización (que dejaba la cabeza de Sucre desalineada, pesada y lenta). Después: volver a medir en el Firefox del dueño.
 
