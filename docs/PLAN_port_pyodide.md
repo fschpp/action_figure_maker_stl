@@ -137,7 +137,7 @@ El criterio único de la v2 («≤ 60 s con una figura real») mezcla casos muy 
 
 **Hacer, en este orden:**
 1. **`rod_extent`.** Hoy hace un booleano cada 0,25 mm (hasta 30 mm por lado). Un prototipo con un booleano largo por lado, que confirma desde la primera rodaja dudosa, dio los mismos valores y bajó de 1,4–1,5 s a 0,01–0,03 s por llamada en nativo **[V, solo 2 llamadas]**. Falta probar el caso que devuelve `None` y el parámetro `above`.
-2. **Botón «Cancelar».** La página no lo tiene (estaba previsto en la v2, §5): terminar el worker y recrearlo. Con generaciones de 20 minutos hace falta.
+2. **Botón «Cancelar».** ✔ hecho en la rama `web_cancelar` (2026-12-10): termina el worker, rechaza lo pendiente y crea uno nuevo; la acción siguiente vuelve a iniciar el motor y a cargarle el STL y los adjuntos. Cubierto por `browser_dom.mjs` (con motor simulado; falta probarlo con Pyodide real en un navegador).
 3. **Volver a medir Sucre** con el sitio actual: el último log es anterior a la compactación y a los plugins de articulación.
 4. **Minkowski.** Los operandos son chicos (380–1 000 triángulos), pero cada llamada cuesta 0,5–1,8 s en nativo. Probar menos segmentos de esfera u otra forma de dilatar esos sólidos, comparando con las doradas **[P]**.
 5. **Validación y exportación de Sucre** (559 s y 321 s **[R]**): perfilar chequeo por chequeo y buscar de dónde salen las piezas de cientos de miles de triángulos antes del tope de exportación.

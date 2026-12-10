@@ -6,7 +6,7 @@ const $ = (s) => document.querySelector(s);
 const log = (t) => { $("#log").textContent += t + "\n"; };
 
 // Worker de tipo module (import dinámico de pyodide.mjs); sin bundler, ver plan §9.
-const worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
+let worker = spawnWorker();
 let nextId = 1;
 const pending = new Map();
 let ready = null;          // promesa de init (se inicia con el primer uso)
@@ -15,20 +15,6 @@ let stlBytes = null, projText = null;
 const refFiles = new Map();   // archivos que cita el proyecto (cabeza, mano, pie): nombre → { bytes, sent }; `sent` = ya está en el motor
 let runT0 = null;          // inicio de la acción en curso (tras cargar Pyodide), para cronometrar etapas
 
-worker.onmessage = ({ data }) => {
-  if (data.type === "progress") {
-    $("#bar").hidden = false;
-    if (data.pct != null) $("#bar").value = data.pct;
-    $("#stage").textContent = data.stage;
-    // Mensajes del motor (pct == null): se anota el instante de cada etapa para ver dónde se va el tiempo (G3).
-    if (data.pct == null && runT0 != null) log(`+${((performance.now() - runT0) / 1000).toFixed(1)} s  ${data.stage}`);
-    return;
-  }
-  const p = pending.get(data.id);
-  if (!p) return;
-  pending.delete(data.id);
-  data.type === "error" ? p.reject(new Error(data.message)) : p.resolve(data.value);
-};
 // Si el worker muere (no se pudo cargar el script o Pyodide, excepción sin capturar), las promesas pendientes no se
 // resolverían nunca: `running` quedaba en true y la página «ocupada» para siempre, con el error solo en la consola.
 // Se rechaza todo lo pendiente, se muestra el motivo en un aviso fijo (el log lo limpia cada acción) y las acciones
@@ -43,17 +29,49 @@ function failWorker(detail) {
   box.textContent = "⚠ " + workerFatal; box.hidden = false;
   $("#bar").hidden = true; $("#stage").textContent = "";
 }
-worker.onerror = (e) => { e.preventDefault?.(); failWorker(e.message || "no se pudo cargar el worker"); };
-worker.onmessageerror = () => failWorker("el worker mandó un mensaje que la página no pudo leer");
+function spawnWorker() {
+  const w = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
+  w.onmessage = onWorkerMessage;
+  w.onerror = (e) => { e.preventDefault?.(); if (w === worker) failWorker(e.message || "no se pudo cargar el worker"); };
+  w.onmessageerror = () => { if (w === worker) failWorker("el worker mandó un mensaje que la página no pudo leer"); };
+  return w;
+}
 
-const call = (type, extra = {}, transfer = []) => new Promise((resolve, reject) => {
+function onWorkerMessage({ data }) {
+  if (data.type === "progress") {
+    $("#bar").hidden = false;
+    if (data.pct != null) $("#bar").value = data.pct;
+    $("#stage").textContent = data.stage;
+    // Mensajes del motor (pct == null): se anota el instante de cada etapa para ver dónde se va el tiempo (G3).
+    if (data.pct == null && runT0 != null) log(`+${((performance.now() - runT0) / 1000).toFixed(1)} s  ${data.stage}`);
+    return;
+  }
+  const p = pending.get(data.id);
+  if (!p) return;
+  pending.delete(data.id);
+  data.type === "error" ? p.reject(new Error(data.message)) : p.resolve(data.value);
+}
+
+const send = (type, extra = {}, transfer = []) => new Promise((resolve, reject) => {
   if (workerFatal) return reject(new Error(workerFatal));
   const id = nextId++;
   pending.set(id, { resolve, reject });
   worker.postMessage({ id, type, ...extra }, transfer);
 });
+// Tras «Cancelar» el worker nuevo arranca vacío: antes de la primera acción que necesita el STL se vuelve a cargar el que tiene
+// la página (`stlBytes`, que ya incluye una reducción si se hizo). Los adjuntos se reenvían al generar (`sendRefs`).
+const NEEDS_STL = new Set(["build", "decimate_stl", "preview_pose", "frame", "new_limb", "new_head", "new_waist", "limb_editor", "trim_editor"]);
+let stlStale = false;
+const call = async (type, extra = {}, transfer = []) => {
+  if (stlStale && stlBytes && NEEDS_STL.has(type)) {
+    await init();
+    stlStale = false;
+    try { await send("load_stl", { bytes: stlBytes.slice() }); } catch (e) { stlStale = true; throw e; }
+  }
+  return send(type, extra, transfer);
+};
 // Un `init` que falla con un error normal (p. ej. se cortó la red al bajar un paquete) no se memoriza: el próximo intento reintenta.
-const init = () => (ready ??= call("init").catch((e) => { ready = null; throw e; }));
+const init = () => (ready ??= send("init").catch((e) => { ready = null; throw e; }));
 
 // Una sola acción a la vez (carga del STL, reducir, generar). «Generar» depende SOLO de los datos cargados y de si hay una
 // acción en curso, y dice por qué está deshabilitado. Los selectores de archivo no se bloquean (el proyecto solo guarda datos);
@@ -64,9 +82,10 @@ let running = false;
 // apagado la única salida era Shift+F5, que además borra los archivos elegidos. Además Firefox conserva el estado `disabled`
 // de los botones al recargar: si se recargaba con una acción en curso, la página nueva arrancaba con los botones apagados y
 // `busy(false)` nunca llegaba a rehabilitarlos. Por eso `applyBusy()` también corre al cargar y en `pageshow`.
-const ALWAYS_ON = new Set(["check-update"]);
+const ALWAYS_ON = new Set(["check-update", "cancel"]);
 function applyBusy() {
   for (const b of document.querySelectorAll("button")) b.disabled = ALWAYS_ON.has(b.id) ? false : running;
+  $("#cancel").hidden = !running;
   sync();
 }
 function busy(on) { running = on; applyBusy(); }
@@ -183,6 +202,22 @@ function showResult(r) {
   showPose();
 }
 
+// «Cancelar»: una generación puede durar varios minutos y el motor (Python en WebAssembly) no se puede interrumpir desde adentro;
+// se termina el worker (libera también su memoria), se rechaza lo pendiente y se crea uno nuevo. La próxima acción vuelve a
+// iniciar el motor (los paquetes quedan en la caché del navegador) y a cargarle el STL y los adjuntos.
+function cancelRun() {
+  if (!running) return;
+  const err = new Error("cancelado"); err.cancelled = true;
+  worker.terminate();
+  const hanging = [...pending.values()]; pending.clear();
+  worker = spawnWorker();
+  workerFatal = null; ready = null; stlStale = true;
+  for (const r of refFiles.values()) r.sent = false;
+  $("#bar").hidden = true; $("#stage").textContent = ""; $("#workererror").hidden = true;
+  for (const p of hanging) p.reject(err);
+}
+$("#cancel").addEventListener("click", cancelRun);
+
 async function run(fn) {
   if (running) return;                 // defensa: no se superponen acciones (ver `busy`)
   busy(true); $("#result").hidden = true; $("#log").textContent = "";
@@ -192,7 +227,7 @@ async function run(fn) {
     runT0 = performance.now();      // las etapas se miden desde aquí; «Listo en» sigue incluyendo la carga de Pyodide
     await fn(); log(`Listo en ${((performance.now() - t0) / 1000).toFixed(1)} s`);
   }
-  catch (e) { log("Error: " + e.message); }
+  catch (e) { log(e.cancelled ? "Cancelado. La próxima acción vuelve a iniciar el motor." : "Error: " + e.message); }
   finally { runT0 = null; busy(false); sync(); }
 }
 
@@ -221,6 +256,7 @@ $("#stl").addEventListener("change", async (ev) => {
   showInViewer(stlBytes);
   await run(async () => {
     const info = stlInfo = await call("load_stl", { bytes: stlBytes.slice() });   // copia: la original queda disponible en la página
+    stlStale = false;          // el motor (nuevo, si hubo «Cancelar») ya tiene este STL
     for (const a of info.avisos ?? []) log("Aviso: " + a);
     // Muchos STL vienen en otras unidades (p. ej. ~1,1 de alto): no son mm, el motor los escala a 100 mm pies→coronilla.
     const h = info.alto_mm, alto = (h < 20 || h > 500) ? `${h.toPrecision(3)} unidades de alto (se escala a 100 mm)` : `${h.toFixed(1)} mm de alto`;

@@ -39,11 +39,13 @@ const PROJECT = JSON.stringify({ version: 1, symmetry: null, crown_z: null, fron
 
 // Worker de mentira: misma interfaz que web/worker.js. `build` devuelve el proyecto recibido dentro del informe.
 const STUB_WORKER = `
+let stlCargado = false;   // ¿este worker ya recibió un STL? (un worker nuevo, tras «Cancelar», arranca vacío)
 const adjuntos = [];   // nombres recibidos con add_file (el build los devuelve en «avisos» para poder comprobarlos)
 self.onmessage = (ev) => {
   const { id, type } = ev.data;
   const post = (value, transfer = []) => self.postMessage({ id, type: "result", value }, transfer);
   if (type === "init") return post("ok");
+  if (type === "load_stl") stlCargado = true;
   if (type === "load_stl") {   // el STL «pesado» tarda 600 ms, como un STL real: da tiempo a intentar otras acciones mientras carga
     const heavy = ev.data.bytes.length > 5000;
     return setTimeout(() => post({ triangulos: heavy ? 20000 : 12, alto_mm: 100, estanca: true, avisos: [], z_arriba: true, pesado: heavy }), heavy ? 600 : 0);
@@ -67,9 +69,12 @@ self.onmessage = (ev) => {
   }
   if (type === "build" || type === "demo") {
     self.postMessage({ type: "progress", stage: "Separando la cabeza…", pct: null });
+    if (String(ev.data.project).includes("__colgar__")) return;   // una generación que nunca termina: para probar «Cancelar»
+    if (type === "build" && !stlCargado) return self.postMessage({ id, type: "error", message: "el motor no tiene STL cargado" });
     const zip = new Uint8Array([80, 75, 5, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
     return post({ zip, archivos: ["torso.stl", "brazo_izq.stl"], informe: { validacion: { ok: true, proyecto: ev.data.project ?? null } },
-      avisos: adjuntos.length ? ["recibidos: " + adjuntos.join(",")] : [] }, [zip.buffer]);
+      avisos: String(ev.data.project).includes("__estado__") ? ["estado: stl=" + stlCargado + " adjuntos=" + adjuntos.length]
+        : adjuntos.length ? ["recibidos: " + adjuntos.join(",")] : [] }, [zip.buffer]);
   }
   self.postMessage({ id, type: "error", message: "mensaje desconocido: " + type });
 };`;
@@ -696,6 +701,37 @@ try {
     await pg.locator("#proj").setInputFiles(proj({ color: { source_path: "/home/sa/sucre.fbx" } }));
     await pg.waitForFunction(() => document.querySelector("#reflist").innerText.includes("Aviso: el proyecto tiene color"));
     assert.equal(await pg.locator("#build").isDisabled(), false, "el color solo avisa");
+    await pg.close();
+  });
+
+  await step("«Cancelar»: corta una generación colgada, la página queda libre y el motor nuevo recibe de nuevo el STL y los adjuntos", async () => {
+    const pg = await pageWith(STUB_WORKER);
+    const proj = (extra) => ({ name: "p.proyecto", mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify({ version: 1, limbs: [], head: { replacement_path: "/home/sa/sucre_cabeza.stl" }, ...extra })) });
+    assert.equal(await pg.locator("#cancel").isHidden(), true, "sin acción en curso no hay nada que cancelar");
+    await pg.locator("#stl").setInputFiles({ name: "caja.stl", mimeType: "model/stl", buffer: boxStl() });
+    await pg.waitForFunction(() => document.querySelector("#stlinfo").textContent.includes("12 triángulos"));
+    await pg.locator("#refsel").setInputFiles({ name: "sucre_cabeza.stl", mimeType: "model/stl", buffer: boxStl() });
+    await pg.locator("#proj").setInputFiles(proj({ marca: "__colgar__" }));
+    await pg.waitForFunction(() => !document.querySelector("#build").disabled);
+    await pg.click("#build");
+    await pg.locator("#cancel").waitFor({ state: "visible" });
+    await pg.waitForFunction(() => document.querySelector("#stage").textContent.includes("Separando la cabeza"));
+    assert.equal(await pg.locator("#build").isDisabled(), true, "mientras corre, lo demás sigue deshabilitado");
+    await pg.click("#cancel");
+    await pg.waitForFunction(() => document.querySelector("#log").textContent.includes("Cancelado"));
+    assert.equal(await pg.locator("#cancel").isHidden(), true);
+    assert.equal(await pg.locator("#bar").isHidden(), true, "la barra de progreso se apaga");
+    assert.equal(await pg.locator("#stage").innerText(), "");
+    assert.equal(await pg.locator("#workererror").isHidden(), true, "cancelar no es un fallo del motor");
+    await pg.waitForFunction(() => !document.querySelector("#build").disabled);
+    // El worker nuevo está vacío: generar otra vez tiene que recargarle el STL y los adjuntos solo.
+    await pg.locator("#proj").setInputFiles(proj({ marca: "__estado__" }));
+    await pg.click("#build");
+    await pg.waitForFunction(() => !document.querySelector("#result").hidden);
+    assert.match(await pg.locator("#log").innerText(), /Aviso: estado: stl=true adjuntos=1/);
+    assert.equal(await pg.locator("#cancel").isHidden(), true);
+    assert.deepEqual(pg.errs, []);
     await pg.close();
   });
 

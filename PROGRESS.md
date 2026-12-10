@@ -1,3 +1,19 @@
+## Current Focus — Botón «Cancelar» para las generaciones largas (2026-12-10, rama `web_cancelar`, sobre main 573014b)
+**Objetivo inmediato.** Que una generación de varios minutos se pueda cortar sin recargar la página (y sin perder el STL ni los adjuntos). Después: medir Sucre en el Firefox del dueño y decidir si hace falta más velocidad.
+
+### Todo List
+- [x] Done: `web/app.js`: el worker es reiniciable (`spawnWorker`), `cancelRun()` lo termina, rechaza lo pendiente y crea otro; `call()` recarga el STL en el worker nuevo antes de la primera acción que lo necesita (`NEEDS_STL`, `stlStale`) y los adjuntos se reenvían al generar; botón `#cancel` visible solo mientras corre algo y nunca deshabilitado
+- [x] Done: `web/tests/browser_dom.mjs`: paso nuevo (generación colgada → cancelar → página libre, sin aviso de «motor caído» → generar otra vez recibe STL y adjuntos); con la recarga del STL desactivada el paso falla; 38 pasos en verde
+- [x] Done: plan §C.2 al día
+- [ ] Todo: probar «Cancelar» con Pyodide real en un navegador (aquí solo con el motor simulado): terminar un worker en plena carga o en medio de una generación y volver a generar
+- [ ] Todo: medir Sucre en el Firefox del dueño (log de la página) y con el sitio publicado
+- [ ] Todo: más velocidad de Sucre (rodilla 75 s, codo 81 s, cabeza 25 s) solo si el Firefox da cerca de 300 s; paredes del bulón de Sucre (decisión de diseño); fijar `manifold3d`; mano y pie adjuntos bajo Pyodide; color y catálogo (fase F)
+
+### Latest Blockers/Discoveries
+- Fase B mergeada (main 573014b). Sucre en Pyodide con la CPU libre: 209,9 s.
+- El motor Python en WebAssembly no se puede interrumpir desde adentro: la única forma de cancelar es terminar el worker. Eso libera la memoria de WASM, pero el motor nuevo vuelve a cargar Pyodide (los paquetes quedan en la caché del navegador).
+- Tras cancelar, el STL que tiene la página (`stlBytes`, con la reducción aplicada si se hizo) es la fuente de verdad: el motor se la vuelve a pedir; no se guarda estado del motor en la página.
+
 ## Current Focus — Fase B: la holgura que `solids.compact` hacía perder (2026-12-09, rama `web_holgura_compact`, sobre main a46217e)
 **Objetivo inmediato.** Que Belgrano, Egon y el `brazo_der` de Sucre vuelvan a pasar la validación de holgura sin aflojar el umbral. Después: más velocidad de Sucre (rodilla/codo, cabeza) y medir en el Firefox del dueño.
 
