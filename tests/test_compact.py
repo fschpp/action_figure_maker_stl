@@ -64,3 +64,35 @@ def test_compact_keeps_the_original_if_the_component_count_changes(monkeypatch):
     assert S.compact(mf, min_tris=1000) is mf
     monkeypatch.setattr(S, "_rebuild_exact", real)
     assert S.compact(mf, min_tris=1000) is not mf                              # sin eso, sí compacta
+
+
+def _hollow_limb():
+    """Un tubo con un tope (cóncavo, con superficies curvas): como un miembro de la figura."""
+    tube = S.Manifold.cylinder(30.0, 7.0, 7.0, 48) - S.Manifold.cylinder(30.0, 3.0, 3.0, 32)
+    return tube + S.Manifold.cube((16, 4, 6), center=True).translate((0, 6, 20))
+
+
+def test_dilate_drops_redundant_vertices_without_moving_the_shape():
+    """La suma de Minkowski deja muchos más triángulos de los que la forma pide; `dilate` y `dilate_anisotropic` los quitan
+    (la unión de ~20 copias rotadas del barrido de una articulación es lo más caro de la web) sin cambiar el sólido."""
+    import numpy as np
+    from afm import joints as J
+
+    limb = _hollow_limb()
+    r = 0.35
+    raw = limb.minkowski_sum(S.Manifold.sphere(r / np.cos(np.pi / 12), 12))
+    got = S.dilate(limb, r)
+    assert got.num_tri() < 0.9 * raw.num_tri()
+    assert abs(got.volume() - raw.volume()) < 1e-3 * raw.volume() * 1e-1
+    assert (raw - got).volume() < 1e-2 and (got - raw).volume() < 1e-2           # mismo sólido, no solo el mismo volumen
+    assert np.allclose(got.bounding_box(), raw.bounding_box(), atol=1e-4)
+
+    ell = J.dilate_anisotropic(limb, 0.35, 0.2, (1.0, 0.0, 0.0))
+    assert ell.status() == S.m3.Error.NoError and ell.num_tri() > 0
+    assert abs(ell.volume() - limb.volume()) > 0                                 # sí dilató
+    k = 1.0 / np.cos(np.pi / 12)
+    rot = J.Plane.from_normal((0, 0, 0), (1.0, 0.0, 0.0)).matrix()[:3, :]
+    rot[:, 3] = 0
+    raw_a = limb.minkowski_sum(S.Manifold.sphere(1.0, 12).scale((0.35 * k, 0.35 * k, 0.2 * k)).transform(rot))
+    assert ell.num_tri() < 0.9 * raw_a.num_tri()
+    assert (raw_a - ell).volume() < 1e-2 and (ell - raw_a).volume() < 1e-2

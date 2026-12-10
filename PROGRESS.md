@@ -1,3 +1,23 @@
+## Current Focus — Velocidad de las articulaciones en Pyodide (2026-12-10, rama `web_velocidad_dilatar`, sobre main 83ecb0f)
+**Objetivo inmediato.** Bajar el tiempo de Sucre en el Firefox del dueño (373,6 s medidos, meta 300 s) quitando el costo de las articulaciones, sin cambiar el resultado. Después: volver a medir en su Firefox y, si hace falta, cabeza (25 s) y validación (20 s).
+
+### Todo List
+- [x] Done: perfil nativo y en Pyodide: el costo está en `build_joint` (unión de ~20 copias rotadas de `dilate_anisotropic(...)`: 10 s de 17 s nativos), no en `rod_extent`
+- [x] Done: `Manifold.simplify()` sin tolerancia al final de `joints.dilate_anisotropic` y `solids.dilate`: unión del barrido 500 000 → 170 000 triángulos, 9,7 s → 2,9 s nativos; misma pared y holgura (0,855/0,886 mm; 0,3502 mm); volúmenes por pieza iguales a 0,001 mm³ salvo torso y pelvis (0,3 mm³, ruido de triangulación)
+- [x] Done: `tests/test_compact.py`: prueba nueva (mismo sólido que el Minkowski crudo, menos triángulos); con el código viejo falla
+- [x] Done: verificado: doradas completas (`AFM_GOLDEN_FULL=1`) + webapi + portabilidad + compact + mano: 75 pasan, 3 omitidas; 29 archivos de articulaciones/cabeza/cintura/sondas: 391 pasan, 2 omitidas, 2 fallan **también en main limpio** (`test_joint_swivel::test_offer_lists_only…`, `test_params_joints::test_default_params_do_not_write_joints…`); `engine_node.mjs` en Pyodide: sin ✗
+- [x] Done: Sucre con `tongue_t` 2,0 por el puente en Pyodide: 255,3 s → **175,7 s**, `ok=true`, sin problemas
+- [ ] Todo: volver a medir en el Firefox del dueño (log de la página); estimo ~270 s
+- [ ] Todo: elegir si el proyecto de Sucre usa `hinge_pin.tongue_t` 2,0 (con 2,4 las paredes del bulón miden 0,66/0,69 mm < 0,8 mm); con 2,2 siguen fallando por poco (0,76/0,79 mm)
+- [ ] Todo: probar «Cancelar» con Pyodide real; fijar `manifold3d`; mano y pie adjuntos bajo Pyodide; fase F
+
+### Latest Blockers/Discoveries
+- Log del Firefox del dueño (sitio publicado, tongue 2,4): **373,6 s**. Etapas: cabeza 23 s, brazo 31 s, pierna 20 s, rodilla 106 s, codo 119 s, cuello→pose 0,8 s, compactar 24 s, cintura 14 s, validar 24 s, exportar 3 s. Firefox es ~1,8 veces más lento que Node en esta máquina.
+- Tiempo por etapa en Pyodide/Node tras el cambio: cabeza 25 s, brazo 18 s, pierna 15 s, rodilla 32 s, codo 38 s.
+- `simplify(0.01)` baja otro 60 % la unión pero mueve la holgura (0,3502 → 0,3463 mm): descartado; el sin-tolerancia no la mueve.
+- El log del dueño avisa «la base de la cabeza importada coincide solo un 0 % con la del cuello (escala ×57,252)», y en nativo con la cabeza adjunta da 73 %: puede que la web haya usado otro giro o que la cabeza no esté bien orientada; no investigado.
+- Las dos pruebas que fallan en main limpio no son de este cambio.
+
 ## Current Focus — Botón «Cancelar» para las generaciones largas (2026-12-10, rama `web_cancelar`, sobre main 573014b)
 **Objetivo inmediato.** Que una generación de varios minutos se pueda cortar sin recargar la página (y sin perder el STL ni los adjuntos). Después: medir Sucre en el Firefox del dueño y decidir si hace falta más velocidad.
 

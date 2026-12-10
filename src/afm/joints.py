@@ -216,7 +216,10 @@ def dilate_anisotropic(mf: S.Manifold, radial: float, axial: float, axis, segmen
     ell = S.Manifold.sphere(1.0, segments).scale((max(radial, 1e-3) * k, max(radial, 1e-3) * k, max(axial, 1e-3) * k))
     rot = Plane.from_normal((0, 0, 0), axis).matrix()[:3, :]
     rot[:, 3] = 0
-    return mf.minkowski_sum(ell.transform(rot))
+    # `simplify()` sin tolerancia: solo quita los vértices redundantes (la suma de Minkowski deja 5 veces más triángulos de los que
+    # la forma necesita) y no mueve la forma. Las ~20 copias rotadas que se unen después pasan de 500 000 a 170 000 triángulos: la
+    # unión del barrido, lo más caro de la articulación, tarda un tercio (en Pyodide, minutos).
+    return mf.minkowski_sum(ell.transform(rot)).simplify()
 
 
 @dataclass

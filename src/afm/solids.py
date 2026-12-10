@@ -215,7 +215,7 @@ def dilate(mf: Manifold, r: float, segments: int = 12) -> Manifold:
     if r <= 0:
         return mf
     rr = r / np.cos(np.pi / segments)
-    return mf.minkowski_sum(Manifold.sphere(rr, segments))
+    return mf.minkowski_sum(Manifold.sphere(rr, segments)).simplify()      # simplify() sin tolerancia: solo quita los vértices redundantes, no mueve la forma
 
 
 def swept_offset(parts: list, center, axis, angle_deg: float, radius: float, pitch: float = 0.2,
