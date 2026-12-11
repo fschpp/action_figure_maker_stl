@@ -1,3 +1,19 @@
+## Current Focus — Mano y pie estándar adjuntos bajo Pyodide (2026-12-11, rama `web_h`, sobre origin/main f07a3bd)
+**Objetivo inmediato.** Cerrar el pendiente «mano y pie adjuntos bajo Pyodide (hoy solo nativo)». Después: ver correr en GitHub los jobs no bloqueantes (`figuras`, «Cancelar» real) y decidir con el dueño el alcance de la fase F (color y catálogo).
+
+### Todo List
+- [x] Done: origin/main = f07a3bd: ya incluye la puerta G2b (job `figuras`)
+- [x] Done: `web/tests/engine_node.mjs`: pie estándar extraído bajo Pyodide (922,1 mm³), adjunto con su `.mano.json`, muñeco con unión «solape» (45,1 s) y «giro» (74,1 s): valida, 1 componente por pieza, Δ volumen 0,00 % contra nativo; el pie «giro» libre y cautivo; sin adjuntar → error que dice cuál adjuntar; `project_files` coincide con `web/refs.js`
+- [x] Done: mano estándar bajo Pyodide con `apply_hand` y la figura de brazos horizontales de `tests/test_hand_place.py`: mano 554,5 mm³, cuerpo 20 067,9 mm³, x máx. 46,50 (iguales al nativo), estanca y soldada
+- [x] Done: `docs/PLAN_port_pyodide.md` (§D) con el resultado
+- [ ] Todo: ver en GitHub los jobs `figuras` y «Cancelar» real; quitar `continue-on-error` cuando salgan estables
+- [ ] Todo: una figura real con mano estándar de punta a punta en la página; fase F (color y catálogo); Sucre como dorada si el dueño quiere
+
+### Latest Blockers/Discoveries
+- En el muñeco no se puede cortar la mano con un plano de muñeca: el brazo cuelga pegado al torso y el plano horizontal parte el cuerpo (92 % / 66 %). Por eso la mano se prueba con la figura de brazos horizontales de `test_hand_place.py`; el pie sí se corta bien en la pierna.
+- `engine_node.mjs` bajo Pyodide: 37 ✓, ningún ✗, 5 min 7 s en total (la prueba del motor en CI suma unos 2 min con esto; el job tiene 40 min).
+- El Stop hook pide push; no se hace (el dueño recibe parches `git am`).
+
 ## Current Focus — Puerta G2b: cinco figuras reales, Pyodide contra nativo (2026-12-11, rama `web_g`, sobre origin/main fd8d63e)
 **Objetivo inmediato.** Que la CI compare el motor bajo Pyodide con el nativo en cinco figuras reales (lo que habría atrapado la cabeza de Sucre). Después: mano y pie adjuntos bajo Pyodide, y la fase F (color y catálogo) según lo que decida el dueño.
 

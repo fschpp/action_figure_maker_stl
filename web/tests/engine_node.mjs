@@ -164,6 +164,61 @@ _b = io.BytesIO(); trimesh.creation.icosphere(subdivisions=2, radius=7.0).export
   check(JSON.parse(hb.informe).validacion.ok === true && Array.isArray(hb.avisos) && hb.avisos.length === 1 && /color/.test(hb.avisos[0]),
     `build con la cabeza adjunta: valida y avisa que no hay color (${((performance.now() - t4) / 1000).toFixed(1)} s, avisos: ${[...hb.avisos]})`);
 
+  // Pie y mano estándar (fase D): se extraen dentro de Pyodide, se adjuntan por nombre y el motor los pega. Referencias: el mismo
+  // escenario en nativo (manifold3d 3.5.5, Python 3.14). Pie: «solape» y «giro» del muñeco con el pie adjunto a la pierna.
+  eng.loadStl(stl);
+  const footStd = JSON.parse(eng.py.runPython(`
+import json
+from afm import solids as S
+from afm.hand import extract_standard_hand, hand_meta, save_standard_hand
+from afm.testfigure import make_doll
+_ANKLE = [(12.0, 0.0, 6.0), (7.0, 2.0, 6.0), (7.0, -2.0, 6.0)]
+_foot, _sp = extract_standard_hand(S.to_manifold(make_doll()).trim_by_plane((1, 0, 0), 0.0), _ANKLE)
+save_standard_hand("/tmp/pie_std.stl", _foot, hand_meta(_sp, height_mm=100.0, source="muneco"))
+json.dumps({"vol": float(_foot.volume())})`));
+  const readFs = (f) => new Uint8Array(eng.py.FS.readFile(f));
+  const footProj = (union) => { const q = JSON.parse(eng.py.runPython("import json\nfrom afm.project import demo_project\njson.dumps(demo_project().to_dict())"));
+    q.foot = { path: "C:\\pies\\pie_std.stl", points: [[12, 0, 6], [7, 2, 6], [7, -2, 6]], yaw: 0, invert: false, join: union, overlap: 0.5, kind: "pie" }; q.version = 2; return JSON.stringify(q); };
+  check(Math.abs(footStd.vol - 922.145) < 1, `pie estándar extraído bajo Pyodide: ${footStd.vol.toFixed(1)} mm³ (nativo 922,1)`);
+  check(rejects(() => eng.build(footProj("solape"), {}), /adjuntar.*pie_std\.stl/), "build con pie estándar sin adjuntar → error legible (dice cuál adjuntar)");
+  eng.addFile("pie_std.stl", readFs("/tmp/pie_std.stl")); eng.addFile("pie_std.mano.json", readFs("/tmp/pie_std.mano.json"));
+  const pfs = eng.projectFiles(footProj("giro"));
+  check(pfs.archivos.length === 2 && pfs.archivos.every((a) => a.adjunto) && JSON.stringify(pfs.archivos.map((a) => [a.archivo, a.opcional])) === JSON.stringify(referencedFiles(JSON.parse(footProj("giro"))).archivos.map((a) => [a.archivo, a.opcional])),
+    "project_files: el pie estándar y su .mano.json quedan adjuntos y coinciden con web/refs.js");
+  const REF = { solape: { pierna_izq: 7724.27, torso: 13752.75 }, giro: { pierna_izq: 6734.18, pie_izq: 1011.22, torso: 13661.66 } };
+  for (const union of ["solape", "giro"]) {
+    const tf = performance.now();
+    const fb = JSON.parse(eng.build(footProj(union), {}).informe).validacion;
+    const dv = Object.entries(REF[union]).map(([k, v]) => [k, Math.abs(fb.pieces[k]?.volumen - v) / v]);
+    check(fb.ok === true && fb.problems.length === 0 && dv.every(([, d]) => d < 0.01) && Object.values(fb.pieces).every((x) => x.componentes === 1)
+      && (union === "solape" ? !("pie_izq" in fb.pieces) : fb.pie.giro_libre && fb.pie.cautiva),
+      `pie estándar «${union}» bajo Pyodide: valida y coincide con nativo (${((performance.now() - tf) / 1000).toFixed(1)} s; Δ volumen ${dv.map(([k, d]) => `${k} ${(d * 100).toFixed(2)} %`).join(", ")})`);
+  }
+  // Mano: el muñeco no deja cortar la muñeca (el brazo cuelga pegado al torso), así que se prueba `apply_hand` con la figura de brazos
+  // horizontales de tests/test_hand_place.py: extraer, guardar con su .mano.json, pegar en otro modelo, estanca y soldada.
+  const hs = JSON.parse(eng.py.runPython(`
+import json, os, tempfile
+from afm import solids as S
+from afm.hand import HandSpec, apply_hand, extract_standard_hand, hand_meta, save_standard_hand
+_M = S.Manifold
+_PTS = [(36.0, 0.0, 72.0), (36.0, -2.5, 68.5), (36.0, 2.5, 68.5)]
+def _fig(arm_r, hand_r):
+    parts = [_M.cube((30, 16, 50), center=True).translate((0, 0, 55)), _M.cube((24, 14, 30), center=True).translate((0, 0, 15)), _M.sphere(10, 48).translate((0, 0, 90))]
+    for sx in (+1, -1):
+        arm = _M.cylinder(30.0, arm_r, arm_r, 32).rotate((0, 90, 0)).translate((15, 0, 70))
+        parts.append(arm.mirror((1, 0, 0)) if sx < 0 else arm)
+        parts.append(_M.sphere(hand_r, 32).translate((sx * 42.0, 0, 70)))
+    return S.union(*parts)
+_hand, _split = extract_standard_hand(_fig(3.0, 5.0), _PTS)
+_path = os.path.join(tempfile.mkdtemp(), "estandar.stl")
+save_standard_hand(_path, _hand, hand_meta(_split, height_mm=130.0, source="origen.stl"))
+_half = _fig(2.5, 3.5).trim_by_plane((1.0, 0.0, 0.0), 0.0)
+_hb = apply_hand(_half, HandSpec(_path, tuple(_PTS)))
+json.dumps({"mano_std": float(_hand.volume()), "cuerpo": float(_hb.body.volume()), "xmax": float(_hb.body.bounding_box()[3]),
+            "estanca": bool(S.to_trimesh(_hb.body).is_watertight), "soldada": len(_hb.body.decompose()) == len(_half.decompose())})`));
+  check(Math.abs(hs.mano_std - 554.538) / 554.538 < 0.005 && Math.abs(hs.cuerpo - 20067.903) / 20067.903 < 0.005 && Math.abs(hs.xmax - 46.5) < 0.2 && hs.estanca && hs.soldada,
+    `mano estándar bajo Pyodide: extraer, guardar y pegar en otro modelo (mano ${hs.mano_std.toFixed(1)} mm³, cuerpo ${hs.cuerpo.toFixed(1)} mm³, x máx. ${hs.xmax.toFixed(2)}; estanca y soldada; nativo 554,5 / 20067,9 / 46,50)`);
+
   // Silueta automática (`_fill_silhouettes` → `afm.gui.session`, módulo del motor sin GTK): miembros creados en el visor con
   // 3 puntos llegan sin polígono. Pierna: el motor la propone y construye; brazo del muñeco: no tiene tramo libre → error legible.
   eng.loadStl(stl);
