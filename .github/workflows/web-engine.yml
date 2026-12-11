@@ -57,3 +57,36 @@ jobs:
           npm install --no-save --no-package-lock playwright-core three@0.186.1
           python -c "import json; from afm.project import demo_project; open('muneco.proyecto','w').write(json.dumps(demo_project().to_dict()))"
           node web/tests/browser_cancel_real.mjs muneco.stl muneco.proyecto
+
+  # Puerta G2b del plan: cinco figuras reales (Güemes, Belgrano, Mickey, Azurduy, Egon), mismo veredicto en Pyodide y en nativo.
+  # En paralelo con `engine` para no alargar el despliegue. `continue-on-error` mientras no se vea estable en GitHub: quitarlo para que frene.
+  figuras:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.14" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - name: Wheels de manifold3d y fast-simplification para Pyodide (Releases)
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release download manifold3d-pyodide-3.5.5 --pattern '*.whl' --dir extra
+          gh release download fast-simplification-pyodide-0.2.0 --pattern '*.whl' --dir extra
+      - run: pip install setuptools wheel
+      - run: scripts/build_web.sh extra
+      - run: |
+          curl -sSL -o pyodide.tar.bz2 https://github.com/pyodide/pyodide/releases/download/314.0.8/pyodide-314.0.8.tar.bz2
+          tar xjf pyodide.tar.bz2
+      - run: pip install -q . "manifold3d==3.5.5"
+      - name: Nativo (las cinco figuras)
+        run: python tools/g2b_figuras.py preparar g2b
+      - name: Pyodide (una figura por proceso)
+        run: |
+          for f in guemes belgrano mickey azurduy egon; do
+            node --max-old-space-size=4096 tools/g2b_figuras.mjs pyodide g2b "$f"
+          done
+      - name: Comparar
+        run: python tools/g2b_figuras.py comparar g2b

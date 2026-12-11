@@ -1,3 +1,20 @@
+## Current Focus — Puerta G2b: cinco figuras reales, Pyodide contra nativo (2026-12-11, rama `web_g`, sobre origin/main fd8d63e)
+**Objetivo inmediato.** Que la CI compare el motor bajo Pyodide con el nativo en cinco figuras reales (lo que habría atrapado la cabeza de Sucre). Después: mano y pie adjuntos bajo Pyodide, y la fase F (color y catálogo) según lo que decida el dueño.
+
+### Todo List
+- [x] Done: origin/main = fd8d63e: ya incluye las versiones fijas (03ca850) y «Cancelar» real en la CI (fd8d63e)
+- [x] Done: `tools/g2b_figuras.py` (`preparar` corre las cinco figuras en nativo y guarda `.proyecto` y `_nativo.json`; `comparar` revisa veredicto, piezas, componentes, Δ volumen ≤ 0,2 % y Δ holgura ≤ 0,015 mm) y `tools/g2b_figuras.mjs` (corre una figura bajo Pyodide en Node y guarda `_wasm.json`)
+- [x] Done: `web-engine.yml`: job `figuras` (paralelo a `engine`, `continue-on-error: true`, 40 min)
+- [x] Done: resultado local, las cinco ✓: Güemes 0,000 %, Belgrano 0,029 %, Mickey 0,000 %, Azurduy 0,000 %, Egon 0,140 %; Δ holgura ≤ 0,0102 mm. Tiempos Pyodide: 55,8 / 49,2 / 39,1 / 51,0 / 191,2 s
+- [x] Done: `docs/PLAN_port_pyodide.md`: G2b ✔ y la nota del criterio
+- [ ] Todo: ver el job `figuras` correr en GitHub; quitar `continue-on-error` (de `figuras` y del paso de «Cancelar») cuando salgan estables
+- [ ] Todo: mano y pie adjuntos bajo Pyodide (hoy solo nativo); fase F (color y catálogo); Sucre como dorada si el dueño quiere
+
+### Latest Blockers/Discoveries
+- El criterio de volumen era 0,1 % y fallaba solo en Egon (0,140 %): el torso se decimó distinto (103 778 triángulos nativo, 42 374 Pyodide) porque `compact` y `cap_export_triangles` aceptan hasta 0,2 % y cada plataforma decide por separado. Se pasó a 0,2 %, el presupuesto del motor.
+- El job `figuras` no corrió todavía en GitHub; el entorno local lo probó con manifold3d 3.5.5 y Pyodide 314.0.8.
+- El Stop hook pide push; no se hace (el dueño recibe parches `git am`).
+
 ## Current Focus — Fase E: versiones fijas de PyPI, y «Cancelar» real en la CI (2026-12-10, rama `web_f`, sobre origin/main 6157321)
 **Objetivo inmediato.** Que el sitio no cambie sin un commit nuestro y que la prueba de «Cancelar» con Pyodide real corra sola. Después: decidir con datos qué parte del color (FBX) entra en la web.
 

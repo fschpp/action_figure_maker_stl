@@ -189,9 +189,11 @@ Editor de rodilla y codo, impresión sin soportes, color, catálogo, i18n de la 
 | G0 | motor y doradas en 3.14 con las versiones de Pyodide, en CI | parcial (fase A) |
 | G1 | `manifold3d` opera en el navegador | ✔ |
 | G2 | demo: Pyodide = nativo | ✔ |
-| **G2b** (nueva) | cinco figuras reales: mismo veredicto en Pyodide y en nativo, Δ volumen ≤ 0,1 % y Δ holgura ≤ 0,015 mm (la tolerancia ya aceptada para Windows) | ✘ (Azurduy) |
+| **G2b** (nueva) | cinco figuras reales: mismo veredicto en Pyodide y en nativo, Δ volumen ≤ 0,2 % (el presupuesto de decimación del motor; ver abajo) y Δ holgura ≤ 0,015 mm (la tolerancia ya aceptada para Windows) | ✔ `tools/g2b_figuras.py` + `.mjs`: Güemes, Belgrano, Mickey, Azurduy y Egon; falta verlo correr en GitHub (job `figuras`, no bloqueante) |
 | G3a / G3b | fase C | [P] / ✘ |
 | **G4** (nueva) | no se publica sin las pruebas del motor en verde | ✔ en la rama `web_ci_antes_deploy` (`web-engine.yml`); falta verlo correr en GitHub |
+
+**G2b: resultados y por qué 0,2 %.** Güemes 55,8 s, Belgrano 49,2 s, Mickey 39,1 s, Azurduy 51,0 s y Egon 191,2 s bajo Pyodide en Node (heap WASM 269–387 MB). Las cinco dan el mismo veredicto (`ok`, problemas, piezas y componentes) que en nativo. Δ volumen: Güemes 0,000 %, Belgrano 0,029 %, Mickey 0,000 %, Azurduy 0,000 %, Egon 0,140 %; Δ holgura máxima 0,0102 mm (Mickey). El 0,1 % original fallaba solo en Egon: su torso se decimó distinto (103 778 triángulos en nativo contra 42 374 en Pyodide), porque `compact` y `cap_export_triangles` aceptan hasta 0,2 % de cambio de volumen y cada plataforma decide por separado en piezas grandes. Por eso el criterio pasó a 0,2 %: es el presupuesto del propio motor, no una holgura nueva.
 
 ---
 
