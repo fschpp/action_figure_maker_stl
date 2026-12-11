@@ -48,3 +48,12 @@ jobs:
           ! grep -q "✗" verify.log
       - name: G2 - paridad con el motor nativo (afm demo)
         run: python tools/parity_wasm_native.py wasm.zip
+      # «Cancelar» con el motor de verdad en Chrome (browser_dom.mjs lo prueba con un motor simulado). No frena el despliegue mientras no
+      # se vea estable en GitHub: si falla, el paso queda en rojo pero `deploy` sigue. Para que frene, quitar `continue-on-error`.
+      - name: «Cancelar» con Pyodide real en Chrome
+        continue-on-error: true
+        env: { PYODIDE_DIR: pyodide, WHEELS_DIR: web/wheels, THREE_DIR: node_modules/three }
+        run: |
+          npm install --no-save --no-package-lock playwright-core three@0.186.1
+          python -c "import json; from afm.project import demo_project; open('muneco.proyecto','w').write(json.dumps(demo_project().to_dict()))"
+          node web/tests/browser_cancel_real.mjs muneco.stl muneco.proyecto

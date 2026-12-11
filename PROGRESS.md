@@ -1,3 +1,16 @@
+## Current Focus — Fase E: versiones fijas de PyPI, y «Cancelar» real en la CI (2026-12-10, rama `web_f`, sobre origin/main 6157321)
+**Objetivo inmediato.** Que el sitio no cambie sin un commit nuestro y que la prueba de «Cancelar» con Pyodide real corra sola. Después: decidir con datos qué parte del color (FBX) entra en la web.
+
+### Todo List
+- [x] Done: `web/config.js`: `trimesh==5.2.4` y `python-i18n==0.3.9` (las versiones con las que se probó todo; `python-i18n` coincide con `windows-*.yml` y `THIRD_PARTY.md`). `engine_node.mjs` usa esas mismas listas de `config.js` y comprueba que bajo Pyodide queden esas versiones (31 ✓, sin ✗); `docs/WEB_mantenimiento.md` actualizado
+- [x] Done: `web-engine.yml`: paso «Cancelar con Pyodide real en Chrome» con `continue-on-error: true` (no frena el despliegue hasta verlo estable en GitHub; quitar esa línea para que frene)
+- [ ] Todo: medir si el color (FBX, roles) corre bajo Pyodide: tiempo, memoria y tamaño del FBX; con eso el dueño decide el alcance de la fase F
+- [ ] Todo: mano y pie adjuntos bajo Pyodide (hoy solo nativo); sacar el aviso de `continue-on-error` cuando la prueba de Chrome salga estable en GitHub; Sucre como dorada si el dueño quiere
+
+### Latest Blockers/Discoveries
+- El dueño no tiene Chrome instalado (usa Firefox): la prueba de «Cancelar» real corre solo en la CI de GitHub, que sí lo trae. En Firefox la comprobación sigue siendo manual.
+- Versiones bajo Pyodide en esta fecha: trimesh 5.2.4, python-i18n 0.3.9, numpy 2.4.6, scipy 1.18.0, shapely 2.1.2, networkx 3.6.1, pillow 12.2.0, scikit-image 0.26.0 (los de Pyodide 314.0.8 no se mueven sin cambiar `PYODIDE_VERSION`).
+
 ## Current Focus — «Cancelar» probado con Pyodide real en Chrome (2026-12-10, rama `web_cancelar_real`, sobre origin/main 9b7a314)
 **Objetivo inmediato.** Cerrar el pendiente de «Cancelar»: hasta ahora solo estaba probado con un motor simulado. Después: fase F (color y catálogo en la web) o la medida que el dueño prefiera.
 
