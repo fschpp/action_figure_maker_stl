@@ -14,7 +14,7 @@ dependencies = [
     "numpy",
     "scipy",
     "trimesh",
-    "manifold3d>=3.0",
+    "manifold3d>=3.0,<4",
     "shapely",
     "mapbox_earcut",
     "networkx",

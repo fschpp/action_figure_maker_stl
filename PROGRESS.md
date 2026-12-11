@@ -1,3 +1,18 @@
+## Current Focus — Guardas contra regresiones de paridad web/nativo (2026-12-10, rama `web_guardas`, sobre origin/main 80359e6)
+**Objetivo inmediato.** Que la CI atrape lo que se nos escapó con la cabeza de Sucre y que `manifold3d` no salte a una versión con otras doradas. Después: probar «Cancelar» con Pyodide real y color/catálogo en la web (fase F).
+
+### Todo List
+- [x] Done: origin/main = 80359e6: ya incluye velocidad (aa2451f), reparación sin pymeshfix (4bd8e65) y calibración (80359e6); en el Firefox del dueño Sucre generó en **246,6 s** (calibración al empezar: numpy 59 ms, Python 19 ms; al terminar 208 y 66 ms: el CPU baja la velocidad con el calor, lo que explica los logs de 508 y 583 s)
+- [x] Done: `web/tests/engine_node.mjs`: «reparar una malla abierta» bajo Pyodide (sin pymeshfix): reparada, sin voxelizar, estanca, volumen ±2 %. Pasa (99,74 %, 4936 triángulos); con el wheel anterior al arreglo falla (voxeliza: 2 931 312 triángulos, volumen 1,84 %). Corre en la CI (`web-engine.yml`) y frena el despliegue
+- [x] Done: `pyproject.toml`: `manifold3d>=3.0,<4` (las doradas son de 3.5.5; con 4.0.0 `test_doll_matches_golden` falla por +0,67 % de volumen en el torso)
+- [ ] Todo: decidir `tongue_t` 2,0 en el proyecto de Sucre (`sucre_tongue20.proyecto` ya enviado; pasa la validación en nativo)
+- [ ] Todo: probar «Cancelar» con Pyodide real; mano y pie adjuntos bajo Pyodide; fase F (color y catálogo)
+- [ ] Todo (si el dueño quiere): Sucre como dorada; hoy ninguna dorada tiene una malla abierta
+
+### Latest Blockers/Discoveries
+- El Stop hook pide hacer push de las ramas; no se hace (el dueño recibe parches `git am`).
+- La CI de `engine_node.mjs` usaba una muñeca estanca, por eso la falta de `pymeshfix` en Pyodide no se vio: ahora hay una malla abierta en la prueba.
+
 ## Current Focus — Calibración del motor en el log de «Generar» (2026-12-10, rama `web_calibracion`, sobre `web_reparar_sin_meshfix`)
 **Objetivo inmediato.** Poder leer un log de la web sin adivinar si un tiempo largo es de la máquina o del código. Después: volver a medir Sucre en el Firefox del dueño con una pestaña nueva y el log completo.
 

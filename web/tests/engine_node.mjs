@@ -35,6 +35,21 @@ check(r.triangulos > 100 && r.alto_mm > 90 && r.alto_mm < 110, `load_stl: ${r.tr
 const bn = eng.bench();
 check(bn.numpy_ms > 0 && bn.python_ms > 0 && bn.heap_mb > 16, `bench: numpy ${bn.numpy_ms} ms, Python ${bn.python_ms} ms, memoria WASM ${bn.heap_mb} MB`);
 
+// Reparar una malla abierta SIN pymeshfix (Pyodide no lo tiene): debe cerrarse en Python, no caer en la voxelización. La cabeza de
+// Sucre (4 bordes abiertos y aristas de 3 caras) salía deformada, al 0 % contra el cuello, y esta prueba habría saltado.
+const rp = JSON.parse(eng.py.runPython(`
+import json, importlib.util, trimesh
+from afm import meshio
+_sph = trimesh.creation.icosphere(subdivisions=4, radius=10.0)
+_c = _sph.triangles_center / 10.0
+_m = trimesh.Trimesh(_sph.vertices, _sph.faces[~((_c[:, 2] > 0.93) | (_c[:, 0] > 0.97))], process=False)
+_rep = meshio.LoadReport(); _out = meshio.repair(_m, _rep)
+json.dumps({"meshfix": importlib.util.find_spec("pymeshfix") is not None, "repaired": _rep.repaired, "remeshed": _rep.remeshed,
+            "watertight": bool(_out.is_watertight), "vol": abs(_out.volume) / abs(_sph.volume), "tris": len(_out.faces)})
+`));
+check(rp.repaired && !rp.remeshed && rp.watertight && Math.abs(rp.vol - 1) < 0.02,
+  `reparar una malla abierta (pymeshfix ${rp.meshfix ? "sí" : "no"}): reparada=${rp.repaired}, voxelizada=${rp.remeshed}, estanca=${rp.watertight}, volumen ${(rp.vol * 100).toFixed(2)} %, ${rp.tris} triángulos`);
+
 // Puente de planos (los usa web/app.js al generar): marco archivo→figura y miembros / cabeza / cintura por 3 puntos.
 const fr = eng.figureFrame(null, 100);
 check(Math.abs(fr.k - 1) < 1e-6 && fr.offset.length === 3 && fr.offset.every(Number.isFinite), `figure_frame: k = ${fr.k.toFixed(4)} (la figura ya mide 100 mm), offset = ${fr.offset.map((x) => x.toFixed(2))}`);
