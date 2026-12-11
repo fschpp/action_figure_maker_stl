@@ -188,7 +188,9 @@ json.dumps({"vol": float(_foot.volume())})`));
   const REF = { solape: { pierna_izq: 7724.27, torso: 13752.75 }, giro: { pierna_izq: 6734.18, pie_izq: 1011.22, torso: 13661.66 } };
   for (const union of ["solape", "giro"]) {
     const tf = performance.now();
-    const fb = JSON.parse(eng.build(footProj(union), {}).informe).validacion;
+    const mm = [];
+    const fb = JSON.parse(eng.build(footProj(union), { onMessage: (m) => mm.push(String(m)) }).informe).validacion;
+    if (union === "giro") check(mm.some((m) => /^Calibración a mitad: numpy \d+ ms, Python \d+ ms$/.test(m)), `calibración a mitad de la generación: ${mm.filter((m) => /Calibración a mitad/.test(m)).join(" | ") || "(ninguna)"}`);
     const dv = Object.entries(REF[union]).map(([k, v]) => [k, Math.abs(fb.pieces[k]?.volumen - v) / v]);
     check(fb.ok === true && fb.problems.length === 0 && dv.every(([, d]) => d < 0.01) && Object.values(fb.pieces).every((x) => x.componentes === 1)
       && (union === "solape" ? !("pie_izq" in fb.pieces) : fb.pie.giro_libre && fb.pie.cautiva),

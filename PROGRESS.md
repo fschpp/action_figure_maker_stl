@@ -1,3 +1,18 @@
+## Current Focus — Calibración del CPU también a mitad de la generación (2026-12-11, rama `web_i`, sobre origin/main 5dcb61b)
+**Objetivo inmediato.** Que el log de «Generar» muestre si el CPU se limita por calor durante la corrida (la calibración del principio es una ráfaga corta y no lo ve). Después: ver correr en GitHub los jobs no bloqueantes y decidir la fase F (color y catálogo).
+
+### Todo List
+- [x] Done: origin/main = 5dcb61b: ya incluye pie y mano estándar bajo Pyodide
+- [x] Done: `web/engine.js`: `_build` (Python) envuelve el progreso del motor y, cada 40 s de generación y solo cuando llega un mensaje de etapa, mide numpy y Python (~0,15 s) y anota «Calibración a mitad: numpy N ms, Python N ms»; la página lo muestra con su marca de tiempo como el resto de los mensajes
+- [x] Done: `engine_node.mjs`: la generación «giro» de 68 s trae la línea (numpy 51 ms, Python 20 ms, Pyodide/Node); 38 ✓, ningún ✗. `browser_dom.mjs` 38 pasos OK y `browser_cancel_real.mjs` 4 pasos OK
+- [ ] Todo: ver en GitHub los jobs `figuras` y «Cancelar» real (desde acá solo hay lectura de git); quitar `continue-on-error` cuando salgan estables
+- [ ] Todo: una figura real con mano estándar de punta a punta (ninguna de las del repo tiene; hace falta una del dueño); fase F (color y catálogo); Sucre como dorada si el dueño quiere
+
+### Latest Blockers/Discoveries
+- Sin acceso a la API de Actions: `gh run list` da 403 y WebFetch no admite api.github.com. Solo se pueden leer los commits.
+- Un detalle del puente: el texto de Python de `engine.js` vive en una plantilla de JS; no puede llevar comillas invertidas (rompe el módulo entero).
+- El Stop hook pide push; no se hace (el dueño recibe parches `git am`).
+
 ## Current Focus — Mano y pie estándar adjuntos bajo Pyodide (2026-12-11, rama `web_h`, sobre origin/main f07a3bd)
 **Objetivo inmediato.** Cerrar el pendiente «mano y pie adjuntos bajo Pyodide (hoy solo nativo)». Después: ver correr en GitHub los jobs no bloqueantes (`figuras`, «Cancelar» real) y decidir con el dueño el alcance de la fase F (color y catálogo).
 

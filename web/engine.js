@@ -36,6 +36,18 @@ def _bench():
     t = time.perf_counter(); s = 0
     for i in range(200000): s += i * i
     return json.dumps({"numpy_ms": round(m), "python_ms": round((time.perf_counter() - t) * 1000)})
+def _build(proj, cb, name, every=40.0):
+    """Genera y, cada «every» s de generación, mide la velocidad del CPU y la anota en el log (el CPU baja la velocidad con el calor al
+    encadenar corridas: la calibración del principio es una ráfaga corta y no lo ve). Se mide solo al llegar un mensaje de etapa."""
+    import time
+    last = [time.perf_counter()]
+    def pcb(msg):
+        cb(msg)
+        if time.perf_counter() - last[0] >= every:
+            b = json.loads(_bench())
+            last[0] = time.perf_counter()
+            cb(f"Calibración a mitad: numpy {b['numpy_ms']} ms, Python {b['python_ms']} ms")
+    return _pack(_s.build(proj, progress_cb=pcb, name=name))
 def _pack_pose(r):
     return to_js({"angulo": r["angulo"], "colisiones": json.dumps(r["colisiones"]),
                   "piezas": {k: {"v": to_js(v["v"]), "i": to_js(v["i"])} for k, v in r["piezas"].items()}},
@@ -76,7 +88,7 @@ def _pack_pose(r):
     },
     build(projectText, { onMessage, name = "figura" } = {}) {
       g.set("_proj", projectText); g.set("_name", name); withProgress(onMessage);
-      return py.runPython("_pack(_s.build(_proj, progress_cb=_pcb, name=_name))");
+      return py.runPython("_build(_proj, _pcb, _name)");
     },
     // Transformación del STL crudo al marco de la figura: figura = k·archivo + offset (afm.webapi.figure_frame).
     figureFrame(crownZ, refHeight) {
