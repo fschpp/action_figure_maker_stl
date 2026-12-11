@@ -8,6 +8,7 @@ import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { createEngine } from "../engine.js";
 import { planeFromPoints, planeToJson, toFigure } from "../planes.js";
 import { referencedFiles } from "../refs.js";
+import { PYODIDE_PACKAGES, MICROPIP_PACKAGES } from "../config.js";           // las mismas listas (y versiones fijas) que usa el sitio
 
 const [dir, stlPath, zipOut] = process.argv.slice(2);
 const base = resolve(dir);
@@ -18,8 +19,8 @@ const files = [...man.extra, man.engine];
 // micropip dentro de Node no lee rutas del disco anfitrión: se copian al FS virtual y se instalan con emfs:
 const eng = await createEngine({
   loadPyodide, indexURL: base + "/",
-  pyodidePackages: ["numpy", "scipy", "shapely", "scikit-image", "networkx", "pillow", "micropip"],
-  pypiPackages: ["trimesh", "python-i18n"],
+  pyodidePackages: PYODIDE_PACKAGES,
+  pypiPackages: MICROPIP_PACKAGES,
   wheelUrls: files.map((f) => `emfs:/tmp/${f}`),
   prepare: (py) => files.forEach((f) => py.FS.writeFile(`/tmp/${f}`, readFileSync(resolve(wheelsDir, f)))),
   progress: (s, p) => console.log(`  [${p}%] ${s}`),
@@ -30,6 +31,11 @@ const check = (ok, msg) => { console.log(`${ok ? "✓" : "✗"} ${msg}`); if (!o
 const stl = new Uint8Array(readFileSync(resolve(stlPath)));
 const r = eng.loadStl(stl);
 check(r.triangulos > 100 && r.alto_mm > 90 && r.alto_mm < 110, `load_stl: ${r.triangulos} triángulos, alto ${r.alto_mm.toFixed(1)} mm, estanca=${r.estanca}`);
+
+// Las versiones de PyPI son las fijadas en web/config.js (el sitio no cambia sin un commit).
+const vers = JSON.parse(eng.py.runPython(`import json, importlib.metadata as m\njson.dumps({d: m.version(d) for d in ("trimesh", "python-i18n")})`));
+check(MICROPIP_PACKAGES.every((spec) => { const [name, v] = spec.split("=="); return vers[name] === v; }),
+  `versiones de PyPI fijas: ${Object.entries(vers).map(([k, v]) => `${k} ${v}`).join(", ")}`);
 
 // Calibración del motor (la página la pone en el log de «Generar»): milisegundos de una cuenta fija y memoria WASM.
 const bn = eng.bench();
