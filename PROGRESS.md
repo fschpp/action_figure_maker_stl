@@ -1,3 +1,18 @@
+## Current Focus — «Cancelar» probado con Pyodide real en Chrome (2026-12-10, rama `web_cancelar_real`, sobre origin/main 9b7a314)
+**Objetivo inmediato.** Cerrar el pendiente de «Cancelar»: hasta ahora solo estaba probado con un motor simulado. Después: fase F (color y catálogo en la web) o la medida que el dueño prefiera.
+
+### Todo List
+- [x] Done: `web/tests/browser_cancel_real.mjs`: Chrome headless con el `worker.js` de verdad, Pyodide 314.0.8 y los wheels reales. «Generar» la figura sintética → «Cancelar» en la primera etapa → la página queda libre en 0,2 a 0,3 s → «Generar» otra vez: el worker nuevo reinicia el motor, recibe de nuevo el STL y termina (52,8 s) con ZIP para descargar y sin errores de consola ni HTTP. Con `stlStale = false` en `cancelRun` falla (el motor nuevo no tiene STL)
+- [x] Done: el dueño genera Sucre con `sucre_tongue20.proyecto` (`tongue_t` 2,0): **validación ✓** (`ok: true`); paredes del bulón 0,85 mm (codo) y 0,90 mm (rodilla), avisos «< 1,2 mm» que no bloquean; holgura rodilla 0,3452 mm. Tiempo 448,7 s en su Firefox: la calibración al empezar fue normal (numpy 63 ms) y al terminar 272 ms (4 a 7 veces más lento): el CPU baja la velocidad con el calor al repetir corridas seguidas. La etapa «Cavidad de brazo» tardó 95 s contra 31 s en la corrida fría de 246,6 s
+- [ ] Todo: la calibración inicial es una ráfaga corta y no ve la limitación térmica sostenida; si se quiere distinguir antes, calibrar también a mitad de la corrida o medir CPU sostenida
+- [ ] Todo: sumar `browser_cancel_real.mjs` a la CI (hace falta Chrome, Pyodide y los wheels en el mismo job; ~2 min)
+- [ ] Todo: mano y pie adjuntos bajo Pyodide; fase F (color y catálogo); Sucre como dorada si el dueño quiere
+
+### Latest Blockers/Discoveries
+- Sucre ya valida en la web (con `tongue_t` 2,0). Tiempos del dueño: 246,6 s con el equipo frío, 448,7 s encadenando una corrida tras otra.
+- Para correr el nuevo test sin red directa: `PYODIDE_DIR`, `WHEELS_DIR`, `THREE_DIR` y PyPI por Node (ver el encabezado del script).
+- El Stop hook pide push; no se hace (el dueño recibe parches `git am`).
+
 ## Current Focus — Guardas contra regresiones de paridad web/nativo (2026-12-10, rama `web_guardas`, sobre origin/main 80359e6)
 **Objetivo inmediato.** Que la CI atrape lo que se nos escapó con la cabeza de Sucre y que `manifold3d` no salte a una versión con otras doradas. Después: probar «Cancelar» con Pyodide real y color/catálogo en la web (fase F).
 
