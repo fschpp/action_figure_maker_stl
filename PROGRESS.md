@@ -1,3 +1,18 @@
+## Current Focus — «Cancelar» con el motor real también en Firefox, en la CI (2026-12-11, rama `web_j`, sobre origin/main ff7c098)
+**Objetivo inmediato.** El dueño usa Firefox y «Cancelar» con Pyodide real solo se había visto en Chrome. Se prepara la misma prueba en Firefox para la CI (no bloqueante), porque en este entorno no hay Firefox.
+
+### Todo List
+- [x] Done: origin/main = ff7c098: ya incluye la calibración del CPU a mitad de la generación
+- [x] Done: `web/tests/browser_cancel_real.mjs` acepta `BROWSER=firefox` (usa `firefox.launch`, sin los argumentos de Chrome) e imprime el navegador y su versión; con Chrome sigue pasando (4 pasos, libre a los 0,2 s)
+- [x] Done: `web-engine.yml`: paso «Cancelar» con Pyodide real en Firefox (`npx playwright-core install --with-deps firefox`, `continue-on-error: true`); YAML válido
+- [ ] Todo: **sin probar en Firefox**: aquí no hay Firefox ni se puede bajar (con `BROWSER=firefox` el lanzamiento falla). Ver el resultado en GitHub
+- [ ] Todo: ver en GitHub `figuras`, «Cancelar» en Chrome y en Firefox; quitar `continue-on-error` cuando salgan estables
+- [ ] Todo: una figura real con mano estándar de punta a punta (hace falta una del dueño); fase F (color y catálogo); Sucre como dorada si el dueño quiere
+
+### Latest Blockers/Discoveries
+- Firefox no está en este entorno: el paso de la CI es código sin ejecutar. Si falla en GitHub, el primer sospechoso es el arranque (`install --with-deps`) y no la lógica de «Cancelar».
+- El Stop hook pide push; no se hace (el dueño recibe parches `git am`).
+
 ## Current Focus — Calibración del CPU también a mitad de la generación (2026-12-11, rama `web_i`, sobre origin/main 5dcb61b)
 **Objetivo inmediato.** Que el log de «Generar» muestre si el CPU se limita por calor durante la corrida (la calibración del principio es una ráfaga corta y no lo ve). Después: ver correr en GitHub los jobs no bloqueantes y decidir la fase F (color y catálogo).
 

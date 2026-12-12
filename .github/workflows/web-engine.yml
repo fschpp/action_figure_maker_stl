@@ -57,6 +57,13 @@ jobs:
           npm install --no-save --no-package-lock playwright-core three@0.186.1
           python -c "import json; from afm.project import demo_project; open('muneco.proyecto','w').write(json.dumps(demo_project().to_dict()))"
           node web/tests/browser_cancel_real.mjs muneco.stl muneco.proyecto
+      # Lo mismo en Firefox (el navegador del dueño): hasta ahora «Cancelar» con el motor real solo se había visto en Chrome.
+      - name: «Cancelar» con Pyodide real en Firefox
+        continue-on-error: true
+        env: { PYODIDE_DIR: pyodide, WHEELS_DIR: web/wheels, THREE_DIR: node_modules/three, BROWSER: firefox }
+        run: |
+          npx playwright-core install --with-deps firefox
+          node web/tests/browser_cancel_real.mjs muneco.stl muneco.proyecto
 
   # Puerta G2b del plan: cinco figuras reales (Güemes, Belgrano, Mickey, Azurduy, Egon), mismo veredicto en Pyodide y en nativo.
   # En paralelo con `engine` para no alargar el despliegue. `continue-on-error` mientras no se vea estable en GitHub: quitarlo para que frene.

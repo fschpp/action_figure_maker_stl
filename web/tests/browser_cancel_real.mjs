@@ -5,6 +5,7 @@
 // Uso:   node web/tests/browser_cancel_real.mjs <muneco.stl> <muneco.proyecto>
 // Env:   PW_DIR       carpeta con node_modules/playwright-core (por defecto, la raíz del repo)
 //        THREE_DIR    carpeta de `three` (node_modules/three); sin ella se usa el CDN
+//        BROWSER      «chromium» (por defecto, Chrome) o «firefox» (el navegador del dueño; hay que instalarlo: npx playwright-core install firefox)
 //        CHROME       ejecutable de Chrome (por defecto /usr/bin/google-chrome o el canal «chrome»)
 //        PYODIDE_DIR  distribución local de Pyodide (la carpeta con pyodide.mjs); sin ella se usa el CDN
 //        WHEELS_DIR   carpeta con manifest.json y los wheels (por defecto web/wheels)
@@ -20,7 +21,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const webDir = path.resolve(here, "..");
 const [stlPath, projPath] = process.argv.slice(2);
 if (!stlPath || !projPath) { console.error("uso: node browser_cancel_real.mjs <figura.stl> <proyecto>"); process.exit(2); }
-const { chromium } = createRequire(path.join(process.env.PW_DIR ?? path.resolve(webDir, ".."), "x.js"))("playwright-core");
+const { chromium, firefox } = createRequire(path.join(process.env.PW_DIR ?? path.resolve(webDir, ".."), "x.js"))("playwright-core");
 const wheelsDir = process.env.WHEELS_DIR ? path.resolve(process.env.WHEELS_DIR) : path.join(webDir, "wheels");
 const pyodideDir = process.env.PYODIDE_DIR ? path.resolve(process.env.PYODIDE_DIR) : null;
 
@@ -35,13 +36,17 @@ const server = http.createServer((req, res) => {
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const base = `http://127.0.0.1:${server.address().port}/`;
 
+const useFirefox = (process.env.BROWSER ?? "chromium") === "firefox";
 const exe = process.env.CHROME ?? (fs.existsSync("/usr/bin/google-chrome") ? "/usr/bin/google-chrome" : undefined);
-const browser = await chromium.launch({
-  headless: true, ...(exe ? { executablePath: exe } : { channel: "chrome" }),
-  args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--no-sandbox",
-    "--disable-background-networking", "--proxy-server=direct://", "--proxy-bypass-list=*"],
-  timeout: 30000,
-});
+const browser = useFirefox
+  ? await firefox.launch({ headless: true, timeout: 60000 })
+  : await chromium.launch({
+    headless: true, ...(exe ? { executablePath: exe } : { channel: "chrome" }),
+    args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--no-sandbox",
+      "--disable-background-networking", "--proxy-server=direct://", "--proxy-bypass-list=*"],
+    timeout: 30000,
+  });
+console.log(`navegador: ${useFirefox ? "Firefox" : "Chrome"} ${browser.version()}`);
 const page = await (await browser.newContext({ viewport: { width: 1000, height: 1400 } })).newPage();
 page.setDefaultTimeout(30000);
 const errors = [];
