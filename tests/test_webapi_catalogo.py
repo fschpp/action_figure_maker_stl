@@ -78,3 +78,14 @@ def test_armar_with_a_piece_missing_names_it():
     receta["lugares"]["cabeza"] = "no-existe@1"
     with pytest.raises(ValueError, match="no-existe@1"):
         s.armar(receta)
+
+
+def test_catalog_info_lists_the_palette_roles():
+    s = EngineSession()
+    files = _files("ejemplo/")
+    files["ejemplo/paleta.json"] = json.dumps({"formato": "afm-paleta-1", "roles": [
+        {"id": "piel", "nombre": "piel", "hex": "#EABF97"}, {"id": "rojo", "hex": "#E01B24"}, {"id": "roto"}]}).encode()
+    info = s.add_catalog(files)
+    assert info["paleta"] is True
+    assert info["roles"] == [{"id": "piel", "nombre": "piel", "hex": "#EABF97"}, {"id": "rojo", "nombre": "rojo", "hex": "#E01B24"}]
+    assert EngineSession().catalog_info()["roles"] == []

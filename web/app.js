@@ -1,6 +1,7 @@
 import { planeFromPoints, mergeProject, toFigure } from "./planes.js";
 import { referencedFiles, refsProblem, baseName } from "./refs.js";
 import { initVersionUI } from "./version.js";
+import { wantedFile, describeCatalog, baseColors, colorChanges, bambuOptions, batches, MAX_CATALOG_BYTES, MAX_FILE_BYTES } from "./armar.js";
 import { cleanName, extractProfile, applyProfile, loadProfiles, storeProfiles, exportProfiles, importProfiles } from "./profiles.js";
 const $ = (s) => document.querySelector(s);
 const log = (t) => { $("#log").textContent += t + "\n"; };
@@ -13,6 +14,8 @@ let ready = null;          // promesa de init (se inicia con el primer uso)
 const MAX_STL_BYTES = 75 * 1024 * 1024;   // = webapi.MAX_STL_BYTES
 let stlBytes = null, projText = null;
 const refFiles = new Map();   // archivos que cita el proyecto (cabeza, mano, pie): nombre → { bytes, sent }; `sent` = ya está en el motor
+const catFiles = new Map();   // carpeta del catálogo: ruta relativa → { bytes, sent } (como `refFiles`: `sent` = ya está en el motor)
+let cat = null;            // lo que describe `describeCatalog` de esa carpeta (línea, roles de color, figuras), o null
 let runT0 = null;          // inicio de la acción en curso (tras cargar Pyodide), para cronometrar etapas
 
 // Si el worker muere (no se pudo cargar el script o Pyodide, excepción sin capturar), las promesas pendientes no se
@@ -107,6 +110,7 @@ function sync() {
   $("#buildhint").textContent = falta ? `(${falta})` : "";
   renderRefs();
   renderProfiles();
+  $("#cat-build").disabled = running || !cat?.recetas.length;
 }
 
 // --- Perfiles de línea (plan §8.12): los `params` del proyecto, con nombre, en localStorage + exportar/importar ---
@@ -191,7 +195,7 @@ async function showPose() {
   } catch (e) { log("No se pudo abrir la vista de la pose: " + e.message); }
 }
 
-function showResult(r) {
+function showResult(r, { pose = true } = {}) {
   const url = URL.createObjectURL(new Blob([r.zip], { type: "application/zip" }));
   $("#download").href = url;
   $("#download").textContent = `Descargar ZIP (${r.archivos.length} archivos, ${(r.zip.byteLength / 1048576).toFixed(1)} MB)`;
@@ -199,7 +203,7 @@ function showResult(r) {
   const v = r.informe.validacion ?? {};
   $("#reph").hidden = $("#report").hidden = false;
   $("#report").textContent = (v.ok ? "✓ validación correcta\n" : "✗ la validación encontró problemas\n") + JSON.stringify(v, null, 2);
-  showPose();
+  if (pose) showPose();        // la pose se calcula sobre la figura del STL cargado: el armado desde catálogo no la tiene
 }
 
 // «Cancelar»: una generación puede durar varios minutos y el motor (Python en WebAssembly) no se puede interrumpir desde adentro;
@@ -213,6 +217,7 @@ function cancelRun() {
   worker = spawnWorker();
   workerFatal = null; ready = null; stlStale = true;
   for (const r of refFiles.values()) r.sent = false;
+  for (const f of catFiles.values()) f.sent = false;
   $("#bar").hidden = true; $("#stage").textContent = ""; $("#workererror").hidden = true;
   for (const p of hanging) p.reject(err);
 }
@@ -323,6 +328,69 @@ $("#build").addEventListener("click", () => run(async () => {
   await logBench("después");
   for (const a of r.avisos ?? []) log("Aviso: " + a);
   showResult(r);
+}));
+
+// --- Armar desde un catálogo (fase F): la carpeta se lee en la página y viaja al motor justo antes de armar ---
+const catInfo = (t) => { $("#cat-info").textContent = t; };
+function renderCatRoles() {
+  const box = $("#cat-roles"); box.textContent = "";
+  const r = cat?.recetas[+$("#cat-recipe").value];
+  $("#cat-colors").hidden = !r || !cat.roles.length;
+  if (!r) return;
+  const base = baseColors(cat.roles, r.receta);
+  for (const role of cat.roles) {
+    const input = Object.assign(document.createElement("input"), { type: "color", value: base[role.id].toLowerCase() });
+    input.dataset.role = role.id; input.dataset.base = base[role.id];
+    const label = document.createElement("label"); label.append(`${role.nombre} `, input); box.append(label);
+  }
+}
+$("#cat-recipe").addEventListener("change", renderCatRoles);
+$("#cat-reset").addEventListener("click", renderCatRoles);
+$("#cat-dir").addEventListener("change", async (ev) => {
+  const list = [...ev.target.files]; ev.target.value = "";
+  if (!list.length) return;
+  if (running) { catInfo("Hay otra acción en curso: esperá a que termine y volvé a elegir la carpeta."); return; }
+  catFiles.clear(); cat = null; $("#cat-opts").hidden = true; sync();
+  const relOf = (f) => f.webkitRelativePath || f.name;
+  const wanted = list.filter((f) => wantedFile(relOf(f)));
+  const big = wanted.filter((f) => f.size > MAX_FILE_BYTES);
+  for (const f of big) log(`Aviso: «${relOf(f)}» pesa ${(f.size / 1048576).toFixed(0)} MB (el máximo por archivo es ${MAX_FILE_BYTES / 1048576} MB) y no se usa.`);
+  const keep = wanted.filter((f) => f.size <= MAX_FILE_BYTES);
+  const total = keep.reduce((a, f) => a + f.size, 0);
+  if (total > MAX_CATALOG_BYTES) { catInfo(`La carpeta pesa ${(total / 1048576).toFixed(0)} MB de piezas (el máximo es ${MAX_CATALOG_BYTES / 1048576} MB): elegí la carpeta de una sola línea.`); return; }
+  catInfo(`Leyendo ${keep.length} archivos (${(total / 1048576).toFixed(1)} MB)…`);
+  try {
+    for (const f of keep) catFiles.set(relOf(f), { bytes: new Uint8Array(await f.arrayBuffer()), sent: false });
+    const td = new TextDecoder();
+    cat = await describeCatalog([...catFiles.keys()], async (p) => td.decode(catFiles.get(p).bytes));
+  } catch (e) { catFiles.clear(); cat = null; catInfo(e.message); sync(); return; }
+  for (const a of cat.avisos) log("Aviso: " + a);
+  $("#cat-recipe").replaceChildren(...cat.recetas.map((r, i) => new Option(`${r.personaje} (${r.archivo})`, String(i))));
+  const mb = (total / 1048576).toFixed(1);
+  catInfo(cat.recetas.length
+    ? `Línea «${cat.linea.nombre}»${cat.linea.altura_mm ? ` de ${cat.linea.altura_mm} mm` : ""}: ${cat.recetas.length} figuras, ${cat.roles.length} colores de paleta, ${catFiles.size} archivos (${mb} MB).`
+    : `Línea «${cat.linea.nombre}»: la carpeta no trae figuras (recetas) para armar; busqué en figuras/ y recetas/.`);
+  $("#cat-opts").hidden = !cat.recetas.length;
+  renderCatRoles(); sync();
+});
+async function sendCatalog() {
+  const todo = [...catFiles].filter(([, f]) => !f.sent);
+  for (const b of batches(todo.map(([n, f]) => [n, f.bytes]))) {
+    await call("add_catalog", { files: Object.fromEntries(b) });         // el worker recibe una copia: la de la página queda para reenviar tras «Cancelar»
+    for (const [n] of b) catFiles.get(n).sent = true;
+  }
+}
+$("#cat-build").addEventListener("click", () => run(async () => {
+  const rec = cat.recetas[+$("#cat-recipe").value];
+  const chosen = Object.fromEntries([...document.querySelectorAll("#cat-roles input")].map((i) => [i.dataset.role, i.value]));
+  const color_overrides = colorChanges(baseColors(cat.roles, rec.receta), chosen);
+  const bambu = bambuOptions($("#cat-bambu").checked, $("#cat-bambu-n").value, $("#cat-bambu-pct").value);
+  await sendCatalog();
+  await logBench("antes");
+  const r = await call("armar", { receta: rec.receta, name: rec.personaje, color_overrides, bambu });
+  await logBench("después");
+  for (const a of r.avisos ?? []) log("Aviso: " + a);
+  showResult(r, { pose: false });
 }));
 
 // Lo elegido en el visor está en coordenadas del STL crudo; los planos del proyecto, en el marco de la figura

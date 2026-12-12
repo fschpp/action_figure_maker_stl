@@ -31,6 +31,29 @@
       <button id="decimate" hidden>Reducir el STL a ~10 000 triángulos (más rápido)</button>
     </section>
 
+    <section id="armar">
+      <h2>Armar desde un catálogo</h2>
+      <p class="hint">Sin STL ni proyecto: elegí la carpeta de un catálogo (la que contiene <code>linea.json</code>, <code>piezas/</code> y <code>figuras/</code> o <code>recetas/</code>), una figura, y descargá las piezas con su color y, si querés, el 3MF para Bambu Studio. La carpeta se lee en tu navegador: no se sube a ningún lado. Con color es más lento y usa mucha memoria (~2 GB): cerrá otras pestañas.</p>
+      <label>Carpeta del catálogo <input id="cat-dir" type="file" webkitdirectory multiple></label>
+      <p id="cat-info" class="hint" aria-live="polite"></p>
+      <div id="cat-opts" hidden>
+        <div class="barra">
+          <label>Figura <select id="cat-recipe"></select></label>
+        </div>
+        <fieldset id="cat-colors" hidden>
+          <legend>Colores de esta figura (solo se pide lo que cambies)</legend>
+          <div id="cat-roles" class="barra"></div>
+          <button id="cat-reset" type="button">Volver a los colores de la receta</button>
+        </fieldset>
+        <div class="barra">
+          <label><input id="cat-bambu" type="checkbox" checked> 3MF para Bambu Studio</label>
+          <label>Colores como máximo <input id="cat-bambu-n" type="number" min="1" max="16" step="1" value="8"></label>
+          <label>Área mínima por color (%) <input id="cat-bambu-pct" type="number" min="0" max="99" step="0.1" value="0.5"></label>
+        </div>
+        <button id="cat-build">Armar la figura</button>
+      </div>
+    </section>
+
     <section id="probetas">
       <h2>Probetas de calibración</h2>
       <p class="hint">Placas chicas para imprimir antes de la figura y elegir la holgura que mejor funciona en tu impresora.</p>

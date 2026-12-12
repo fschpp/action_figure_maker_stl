@@ -20,6 +20,7 @@ jobs:
       - run: node web/tests/version_node.mjs
       - run: node web/tests/profiles_node.mjs
       - run: node web/tests/refs_node.mjs
+      - run: node web/tests/armar_node.mjs
       - name: Galería de catálogos en línea (lógica y interfaz con jsdom)
         run: node web/tests/galeria_node.mjs
       - run: node web/tests/polygon_node.mjs

@@ -1,3 +1,22 @@
+## Current Focus — Fase F2: pantalla «Armar desde un catálogo» (2026-12-12, rama `web_l`, sobre origin/main eaed9a6)
+**Objetivo inmediato.** Que el dueño elija la carpeta de su catálogo en el navegador, vea sus figuras, cambie colores por rol, configure el 3MF de Bambu y descargue el ZIP, todo con el motor de F1.
+
+### Todo List
+- [x] Done: origin/main = eaed9a6: ya incluye F1 y la puerta G2c (motor de catálogo y color)
+- [x] Done: `catalog_info` devuelve los roles de `paleta.json` (`tests/test_webapi_catalogo.py`: 14 ✓)
+- [x] Done: `web/armar.js` (lógica pura: archivos que se mandan, raíz del catálogo, recetas, colores base y cambios, opciones de Bambu, lotes) + `web/tests/armar_node.mjs` 8 ✓, registrado en `web-browser.yml`
+- [x] Done: `web/worker.js` (`add_catalog`, `armar`), `web/index.html` (sección nueva), `web/app.js` (carpeta, receta, colores por rol, Bambu, reenvío tras «Cancelar»)
+- [x] Done: `browser_dom.mjs` 39 pasos ✓ en Chrome (paso nuevo: carpeta, info, color base de la receta, solo el cambio viaja, Bambu por defecto y desactivado, opción inválida, cancelar y reenvío del catálogo, carpeta sin `linea.json`)
+- [x] Done: `browser_cancel_real.mjs` con Pyodide real en Chrome tras los cambios de la página: 4 pasos ✓ (libre a los 0,3 s). Una primera corrida dio timeout esperando «Generar» mientras corrían a la vez las pruebas de pytest; repetida sola pasó
+- [ ] Todo: probar la pantalla con el motor real (Pyodide) en un navegador con tu catálogo; medir memoria (~1,8 GB) y tiempo de Sucre con color en tu Firefox
+- [ ] Todo: F3 opcional (bajar el catálogo de `raw.githubusercontent.com`; los zips de Releases no tienen CORS); ver en GitHub los jobs `figuras`, `color` y «Cancelar»
+
+### Latest Blockers/Discoveries
+- Firefox no está en este entorno: `webkitdirectory` y el resto de la pantalla solo se vieron en Chrome. Es una API estándar y Firefox la soporta desde la 50, pero sin ver.
+- `showResult` ahora recibe `{ pose: false }` en el flujo del catálogo: `preview_pose` necesita el STL del flujo normal.
+- Las 10 pruebas de color de pytest siguen fallando igual en main limpio (ver entrada anterior).
+- El Stop hook pide push; no se hace (el dueño recibe parches `git am`).
+
 ## Current Focus — Fase F: catálogo y color en el motor de la web (2026-12-12, rama `web_k`, sobre origin/main c67b74e)
 **Objetivo inmediato.** El dueño necesita el color y el 3MF de Bambu, con su catálogo (`fschpp/action_figures`) leído de una carpeta del cliente. Esta unidad deja listo el motor y su puerta de paridad (F1 y G2c); la pantalla (F2) va en el parche siguiente.
 

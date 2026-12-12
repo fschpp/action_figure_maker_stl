@@ -297,7 +297,7 @@ class EngineSession:
         n = sum(len(fs) for _r, _d, fs in os.walk(self._cat)) if os.path.isdir(self._cat) else 0
         size = sum(os.path.getsize(os.path.join(r, f)) for r, _d, fs in os.walk(self._cat) for f in fs) if n else 0
         if root is None:
-            return {"linea": None, "recetas": [], "paleta": False, "archivos": n, "bytes": size}
+            return {"linea": None, "recetas": [], "paleta": False, "roles": [], "archivos": n, "bytes": size}
         with open(os.path.join(root, "linea.json"), encoding="utf-8") as f:
             linea = json.load(f)
         recetas = []
@@ -307,8 +307,14 @@ class EngineSession:
                 if fn.endswith(".receta.json"):
                     with open(os.path.join(d, fn), encoding="utf-8") as f:
                         recetas.append({"archivo": f"{carpeta}/{fn}", "personaje": fn[: -len(".receta.json")], "receta": json.load(f)})
+        roles = []
+        try:
+            with open(os.path.join(root, "paleta.json"), encoding="utf-8") as f:
+                roles = [{"id": r["id"], "nombre": r.get("nombre", r["id"]), "hex": r["hex"]} for r in json.load(f).get("roles", []) if r.get("id") and r.get("hex")]
+        except (OSError, ValueError, AttributeError):
+            pass                              # sin paleta (o ilegible): la figura sale con el color que traigan las piezas
         return {"linea": {"nombre": linea.get("nombre"), "altura_mm": linea.get("altura_mm")}, "recetas": recetas,
-                "paleta": os.path.isfile(os.path.join(root, "paleta.json")), "archivos": n, "bytes": size}
+                "paleta": os.path.isfile(os.path.join(root, "paleta.json")), "roles": roles, "archivos": n, "bytes": size}
 
     def armar(self, receta: str | dict, progress_cb: ProgressCb | None = None, name: str | None = None, color_overrides: dict | None = None,
               bambu: dict | None = None, orient: bool | str = False) -> dict:

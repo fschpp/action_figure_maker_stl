@@ -40,6 +40,7 @@ const PROJECT = JSON.stringify({ version: 1, symmetry: null, crown_z: null, fron
 // Worker de mentira: misma interfaz que web/worker.js. `build` devuelve el proyecto recibido dentro del informe.
 const STUB_WORKER = `
 let stlCargado = false;   // ¿este worker ya recibió un STL? (un worker nuevo, tras «Cancelar», arranca vacío)
+const catalogo = [];   // rutas recibidas con add_catalog (un worker nuevo, tras «Cancelar», arranca sin catálogo)
 const adjuntos = [];   // nombres recibidos con add_file (el build los devuelve en «avisos» para poder comprobarlos)
 self.onmessage = (ev) => {
   const { id, type } = ev.data;
@@ -68,6 +69,14 @@ self.onmessage = (ev) => {
       Object.values(piezas).flatMap((p) => [p.v.buffer, p.i.buffer]));
   }
   if (type === "bench") return post({ numpy_ms: 41, python_ms: 18, heap_mb: 120 });
+  if (type === "add_catalog") { catalogo.push(...Object.keys(ev.data.files)); return post({ archivos: catalogo.length }); }
+  if (type === "armar") {
+    self.postMessage({ type: "progress", stage: "Armando la figura…", pct: null });
+    if (JSON.stringify(ev.data.receta).includes("__colgar__")) return;            // una figura que nunca termina: para probar «Cancelar»
+    const zip = new Uint8Array([80, 75, 5, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    return post({ zip, archivos: ["piezas/torso.stl", "sucre_bambu.3mf"], informe: { validacion: { ok: true, armar: {
+      personaje: ev.data.name, color_overrides: ev.data.color_overrides, bambu: ev.data.bambu, catalogo: [...catalogo].sort() } } }, avisos: [] }, [zip.buffer]);
+  }
   if (type === "build" || type === "demo") {
     self.postMessage({ type: "progress", stage: "Separando la cabeza…", pct: null });
     if (String(ev.data.project).includes("__colgar__")) return;   // una generación que nunca termina: para probar «Cancelar»
@@ -737,6 +746,70 @@ try {
     assert.equal(await pg.locator("#cancel").isHidden(), true);
     assert.deepEqual(pg.errs, []);
     await pg.close();
+  });
+
+  await step("«Armar desde un catálogo»: elegir la carpeta, cambiar un color, 3MF de Bambu, errores y «Cancelar» con reenvío del catálogo", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "afm-cat-"));
+    const put = (rel, data) => { const f = path.join(dir, "mi-catalogo", rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, typeof data === "string" ? data : JSON.stringify(data)); };
+    put("linea.json", { nombre: "proceres-127", altura_mm: 127 });
+    put("paleta.json", { roles: [{ id: "piel", nombre: "piel", hex: "#EABF97" }, { id: "rojo", nombre: "rojo", hex: "#E01B24" }] });
+    put("figuras/belgrano.receta.json", { personaje: "belgrano" });
+    put("figuras/colgada.receta.json", { personaje: "colgada", marca: "__colgar__" });
+    put("figuras/sucre.receta.json", { personaje: "sucre", paleta_override: { rojo: "#112233" } });
+    put("piezas/cabeza/a@1.stl", "solid x\nendsolid x\n");
+    put("piezas/cabeza/a@1.colorrgb.npz", "npz");
+    put("previews/sucre.png", "png"); put("README.md", "x"); put(".git/HEAD", "ref");
+    const pg = await pageWith(STUB_WORKER);
+    assert.equal(await pg.locator("#cat-opts").isHidden(), true, "sin carpeta no hay opciones");
+    await pg.locator("#cat-dir").setInputFiles(path.join(dir, "mi-catalogo"));
+    await waitOn(pg, () => !document.querySelector("#cat-opts").hidden, "las opciones del catálogo");
+    assert.match(await pg.locator("#cat-info").innerText(), /Línea «proceres-127» de 127 mm: 3 figuras, 2 colores de paleta, 7 archivos/);
+    assert.deepEqual(await pg.locator("#cat-recipe option").allInnerTexts(), ["belgrano (figuras/belgrano.receta.json)", "colgada (figuras/colgada.receta.json)", "sucre (figuras/sucre.receta.json)"]);
+    // Sucre: el rojo de la receta (#112233) es el color base; cambiar solo la piel.
+    await pg.locator("#cat-recipe").selectOption({ label: "sucre (figuras/sucre.receta.json)" });
+    assert.deepEqual(await pg.locator("#cat-roles input").evaluateAll((l) => l.map((i) => [i.dataset.role, i.value])), [["piel", "#eabf97"], ["rojo", "#112233"]]);
+    await pg.locator('#cat-roles input[data-role="piel"]').fill("#00ff00");
+    await pg.click("#cat-build");
+    await waitOn(pg, () => !document.querySelector("#result").hidden, "el resultado del armado");
+    const rep = await pg.locator("#report").innerText();
+    const echo = JSON.parse(rep.slice(rep.indexOf("{"))).armar;
+    assert.equal(echo.personaje, "sucre");
+    assert.deepEqual(echo.color_overrides, { piel: "#00FF00" }, "solo viaja lo que se cambió");
+    assert.deepEqual(echo.bambu, { max_colors: 8, min_area_pct: 0.5 });
+    assert.deepEqual(echo.catalogo, ["mi-catalogo/figuras/belgrano.receta.json", "mi-catalogo/figuras/colgada.receta.json", "mi-catalogo/figuras/sucre.receta.json",
+      "mi-catalogo/linea.json", "mi-catalogo/paleta.json", "mi-catalogo/piezas/cabeza/a@1.colorrgb.npz", "mi-catalogo/piezas/cabeza/a@1.stl"].sort(), "se mandan solo piezas, fichas, recetas, paleta y color (nada de vistas previas, README ni .git)");
+    assert.equal(await pg.locator("#pose").isHidden(), true, "el armado desde catálogo no tiene la vista de pose");
+    assert.match(await pg.locator("#download").innerText(), /Descargar ZIP \(2 archivos/);
+    // Sin 3MF y con opciones de Bambu inválidas.
+    await pg.locator("#cat-bambu").uncheck();
+    await pg.click("#cat-build");
+    await waitOn(pg, () => document.querySelector("#log").textContent.includes("Listo en") && document.querySelector("#report").textContent.includes('"bambu": null'), "el armado sin 3MF");
+    await pg.locator("#cat-bambu").check(); await pg.locator("#cat-bambu-n").fill("0");
+    await pg.click("#cat-build");
+    await waitOn(pg, () => document.querySelector("#log").textContent.includes("Error: Bambu: la cantidad de colores"), "el aviso de opciones de Bambu inválidas");
+    await pg.locator("#cat-bambu-n").fill("8");
+    // «Cancelar» a mitad de un armado: el worker nuevo no tiene el catálogo y la página se lo vuelve a mandar.
+    await pg.locator("#cat-recipe").selectOption({ label: "colgada (figuras/colgada.receta.json)" });
+    await pg.click("#cat-build");
+    await pg.locator("#cancel").waitFor({ state: "visible" });
+    await waitOn(pg, () => document.querySelector("#stage").textContent.includes("Armando la figura"), "la etapa de armado");
+    await pg.click("#cancel");
+    await waitOn(pg, () => document.querySelector("#log").textContent.includes("Cancelado"), "la cancelación");
+    await waitOn(pg, () => !document.querySelector("#cat-build").disabled, "la página libre");
+    await pg.locator("#cat-recipe").selectOption({ label: "belgrano (figuras/belgrano.receta.json)" });
+    await pg.click("#cat-build");
+    await waitOn(pg, () => document.querySelector("#report").textContent.includes('"personaje": "belgrano"'), "el armado tras cancelar");
+    const rep2 = await pg.locator("#report").innerText();
+    assert.equal(JSON.parse(rep2.slice(rep2.indexOf("{"))).armar.catalogo.length, 7, "el worker nuevo recibió de nuevo todo el catálogo");
+    // Una carpeta sin linea.json no sirve y lo dice.
+    const vacia = path.join(dir, "otra"); fs.mkdirSync(vacia); fs.writeFileSync(path.join(vacia, "piezas.stl"), "x");
+    await pg.locator("#cat-dir").setInputFiles(vacia);
+    await waitOn(pg, () => document.querySelector("#cat-info").textContent.includes("linea.json"), "el aviso de la carpeta sin línea");
+    assert.equal(await pg.locator("#cat-opts").isHidden(), true);
+    assert.equal(await pg.locator("#cat-build").isDisabled(), true);
+    assert.deepEqual(pg.errs, []);
+    await pg.close();
+    fs.rmSync(dir, { recursive: true, force: true });
   });
 
   await step("ningún error de JavaScript ni de consola durante toda la prueba", async () => {
