@@ -52,7 +52,7 @@ def texel_points(unw) -> TexelGrid:
     y0 = np.clip(np.floor(y.min(axis=1)).astype(np.int64), 0, H - 1)
     y1 = np.clip(np.ceil(y.max(axis=1)).astype(np.int64), y0 + 1, H)
     nx, ny = x1 - x0, y1 - y0
-    cnt = nx * ny
+    cnt = (nx * ny).astype(np.intp)             # intp: `np.repeat` no acepta int64 en WebAssembly (32 bits)
     total = int(cnt.sum())
     t = np.repeat(np.arange(m, dtype=np.int64), cnt)
     start = np.cumsum(cnt) - cnt

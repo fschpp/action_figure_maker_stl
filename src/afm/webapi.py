@@ -7,6 +7,9 @@ en Pyodide es el sistema de archivos en memoria (nada toca el disco del usuario 
     s.load_stl(bytes_del_stl)                 # → {"triangulos", "alto_mm", "estanca", "avisos"}
     r = s.build(texto_del_proyecto_json)      # → {"zip": bytes, "archivos": [...], "informe": {...}}
     r = s.demo()                              # figura sintética + proyecto de ejemplo
+    s.add_catalog({"linea.json": b"...", "piezas/cabeza/x.stl": b"..."})   # carpeta de catálogo (rutas relativas)
+    s.catalog_info()                          # → {"linea", "recetas", "paleta", "archivos", "bytes"}
+    r = s.armar(texto_de_la_receta_json, bambu={"max_colors": 8, "min_area_pct": 0.5})   # figura desde piezas de catálogo, con color
 """
 from __future__ import annotations
 
@@ -34,6 +37,7 @@ HEAVY_STL_TRIANGLES = 15_000
 # holgura en la memoria de WebAssembly (Pyodide, ≤ 4 GB por pestaña, con el STL copiado varias veces) y se rechaza con un mensaje.
 MAX_STL_TRIANGLES = 1_500_000
 MAX_STL_BYTES = 75 * 1024 * 1024
+MAX_CATALOG_BYTES = 300 * 1024 * 1024        # lo que se copia de la carpeta del catálogo al disco en memoria (el publicado de la línea pesa ~16–25 MB)
 
 
 # Campos del proyecto que citan un archivo del escritorio: (ruta dentro del dict, descripción, ¿se puede omitir?).
@@ -89,6 +93,7 @@ class EngineSession:
         self._z_up = True
         self._last: dict | None = None
         self._adj = os.path.join(self._dir, "adjuntos")     # archivos que el proyecto referencia (cabeza, mano, pie)
+        self._cat = os.path.join(self._dir, "catalogo")     # carpeta del catálogo (linea.json, paleta.json, piezas/, recetas/), copiada de la página
 
     # ------------------------------------------------------------------ entrada
     def load_stl(self, data: bytes) -> dict:
@@ -257,6 +262,76 @@ class EngineSession:
             guardados.append(nombre)
         return {"adjuntos": sorted(os.listdir(self._adj)), "guardados": sorted(guardados)}
 
+    # ------------------------------------------------------------------ catálogo (piezas, recetas y color)
+    def add_catalog(self, files: dict) -> dict:
+        """Copia archivos de un catálogo ({ruta relativa: bytes}) al disco en memoria. La página manda lo que hay en la carpeta que elige la
+        persona (los nombres pueden traer la carpeta elegida como primer tramo: `catalog_info` encuentra la raíz). Se pueden mandar de a tandas."""
+        os.makedirs(self._cat, exist_ok=True)
+        total = sum(os.path.getsize(os.path.join(r, f)) for r, _d, fs in os.walk(self._cat) for f in fs)
+        for raw, data in files.items():
+            rel = "/".join(t for t in str(raw).replace("\\", "/").split("/") if t not in ("", "."))
+            if not rel or ".." in rel.split("/"):
+                raise ValueError(f"ruta de catálogo no válida: {raw!r}")
+            data = bytes(data)
+            total += len(data)
+            if total > MAX_CATALOG_BYTES:
+                raise ValueError(f"el catálogo pesa más de {MAX_CATALOG_BYTES // 1048576} MB: elegí la carpeta de una sola línea (con linea.json, piezas/ y recetas/ o figuras/)")
+            dest = os.path.join(self._cat, *rel.split("/"))
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            with open(dest, "wb") as f:
+                f.write(data)
+        return self.catalog_info()
+
+    def _catalog_root(self) -> str | None:
+        """La carpeta más cercana a la raíz que tiene `linea.json` (la persona puede haber elegido la carpeta de arriba)."""
+        best = None
+        for root, dirs, files in os.walk(self._cat):
+            dirs.sort()
+            if "linea.json" in files and (best is None or root.count(os.sep) < best.count(os.sep)):
+                best = root
+        return best
+
+    def catalog_info(self) -> dict:
+        """Qué hay en el catálogo copiado: la línea, las recetas (con su contenido, para elegir y editar en la página), si trae paleta."""
+        root = self._catalog_root()
+        n = sum(len(fs) for _r, _d, fs in os.walk(self._cat)) if os.path.isdir(self._cat) else 0
+        size = sum(os.path.getsize(os.path.join(r, f)) for r, _d, fs in os.walk(self._cat) for f in fs) if n else 0
+        if root is None:
+            return {"linea": None, "recetas": [], "paleta": False, "archivos": n, "bytes": size}
+        with open(os.path.join(root, "linea.json"), encoding="utf-8") as f:
+            linea = json.load(f)
+        recetas = []
+        for carpeta in ("figuras", "recetas"):
+            d = os.path.join(root, carpeta)
+            for fn in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+                if fn.endswith(".receta.json"):
+                    with open(os.path.join(d, fn), encoding="utf-8") as f:
+                        recetas.append({"archivo": f"{carpeta}/{fn}", "personaje": fn[: -len(".receta.json")], "receta": json.load(f)})
+        return {"linea": {"nombre": linea.get("nombre"), "altura_mm": linea.get("altura_mm")}, "recetas": recetas,
+                "paleta": os.path.isfile(os.path.join(root, "paleta.json")), "archivos": n, "bytes": size}
+
+    def armar(self, receta: str | dict, progress_cb: ProgressCb | None = None, name: str | None = None, color_overrides: dict | None = None,
+              bambu: dict | None = None, orient: bool | str = False) -> dict:
+        """`afm armar` en el navegador: arma la figura de la receta solo con piezas del catálogo copiado (`add_catalog`), la valida y exporta con
+        el color de las piezas y, si se pide, el 3MF de Bambu (`bambu` = {max_colors, min_area_pct}). `color_overrides` = {rol: "#RRGGBB"}.
+        Devuelve lo mismo que `build`: el ZIP, la lista de archivos y el informe."""
+        from . import cli
+
+        root = self._catalog_root()
+        if root is None:
+            raise RuntimeError("primero hay que copiar un catálogo (add_catalog) con su linea.json")
+        text = receta if isinstance(receta, str) else json.dumps(receta)
+        path = os.path.join(self._dir, "receta.json")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+        out = os.path.join(self._dir, "salida")
+        shutil.rmtree(out, ignore_errors=True)
+        info = cli.run_armar(path, out, name, root, progress=_progress(progress_cb), orient=orient, color_overrides=color_overrides or None, bambu=bambu)
+        self._last = None                  # `preview_pose` es del flujo con STL
+        res = self._zip_dir(out, progress_cb, info)
+        res["avisos"] = []
+        return res
+
     def project_files(self, project: str | dict) -> dict:
         """Qué archivos externos cita el proyecto y cuáles ya están adjuntos: [{campo, archivo, adjunto, opcional}]."""
         data = json.loads(project) if isinstance(project, (str, bytes)) else project
@@ -406,6 +481,9 @@ class EngineSession:
         keep: dict = {}
         info = cli.run(stl_path, project, out, name, progress=_progress(progress_cb), orient=orient, keep=keep)
         self._last = keep or None          # resultado en memoria para `preview_pose`
+        return self._zip_dir(out, progress_cb, info)
+
+    def _zip_dir(self, out: str, progress_cb, info: dict) -> dict:
         _progress(progress_cb)("Comprimiendo el ZIP…")
         buf = io.BytesIO()
         names: list[str] = []

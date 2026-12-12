@@ -66,6 +66,22 @@ def _pack_pose(r):
       try { r.heap_mb = Math.round(py._module.HEAP8.length / 1048576); } catch { r.heap_mb = null; }
       return r;
     },
+    // Catálogo de piezas (fase F): {ruta relativa: bytes} de la carpeta que elige la persona. Devuelve la línea, las recetas y si hay paleta.
+    addCatalog(files) {
+      let info = null;                   // un archivo por llamada: el puente ya sabe pasar bytes así (como `addFile`) y no junta copias de todo el catálogo
+      for (const [name, bytes] of Object.entries(files)) {
+        g.set("_arg", name); g.set("_data", bytes);
+        info = JSON.parse(py.runPython("json.dumps(_s.add_catalog({_arg: _data.to_py().tobytes()}))"));
+      }
+      return info ?? this.catalogInfo();
+    },
+    catalogInfo() { return JSON.parse(py.runPython("json.dumps(_s.catalog_info())")); },
+    // Arma la figura de una receta con piezas del catálogo (`afm armar`): color de las piezas y, con `bambu`, el 3MF. = mismo resultado que `build`.
+    armar(receta, { onMessage, name = null, colorOverrides = null, bambu = null } = {}) {
+      g.set("_rec", typeof receta === "string" ? receta : JSON.stringify(receta)); g.set("_name", name);
+      g.set("_opts", JSON.stringify({ color_overrides: colorOverrides, bambu })); withProgress(onMessage);
+      return py.runPython("_pack(_s.armar(_rec, progress_cb=_pcb, name=_name, **json.loads(_opts)))");
+    },
     loadStl(bytes) {
       g.set("_data", bytes);
       return JSON.parse(py.runPython("json.dumps(_s.load_stl(_data.to_py().tobytes()))"));

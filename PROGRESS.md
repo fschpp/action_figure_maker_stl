@@ -1,3 +1,22 @@
+## Current Focus — Fase F: catálogo y color en el motor de la web (2026-12-12, rama `web_k`, sobre origin/main c67b74e)
+**Objetivo inmediato.** El dueño necesita el color y el 3MF de Bambu, con su catálogo (`fschpp/action_figures`) leído de una carpeta del cliente. Esta unidad deja listo el motor y su puerta de paridad (F1 y G2c); la pantalla (F2) va en el parche siguiente.
+
+### Todo List
+- [x] Done: origin/main = c67b74e: ya incluye «Cancelar» real también en Firefox (CI)
+- [x] Done: reconocimiento: el catálogo es una carpeta (`linea.json`, `paleta.json`, `piezas/`, `figuras/`) y `afm armar` arma desde una receta con color y 3MF leyendo solo del disco; el color usa numpy, zlib y Pillow
+- [x] Done: Sucre de `fschpp/action_figures` bajo Pyodide en Node: **funcionaba salvo un error de 32 bits** (`np.repeat` con contadores int64 en `colorsrc.py`, `colorwarp.py`, `colorbake.py`; arreglado con `np.intp`)
+- [x] Done: `EngineSession.add_catalog / catalog_info / armar` (`src/afm/webapi.py`; el ZIP salió a `_zip_dir`) y el puente `addCatalog / catalogInfo / armar` (`web/engine.js`); `tests/test_webapi_catalogo.py` 13 pruebas ✓
+- [x] Done: `engine_node.mjs`: catálogo de ejemplo del repo bajo Pyodide (13 archivos, receta del muñeco valida, 75,9 s) y pieza que falta → error que la nombra
+- [x] Done: puerta G2c: `tools/g2c_color.py` + `tools/g2c_color.mjs` + job `color` en `web-engine.yml` (no bloqueante). Sucre: 58 archivos iguales, 8 colores del 3MF (Δ área ≤ 0,21 puntos), Δ volumen ≤ 0,028 %; 325 s y 1,8 GB de memoria WASM bajo Pyodide en Node (nativo 113 s); zip de 15,4 MB. Mutación (sin 3MF y volumen +1 %) hace fallar el comparador
+- [ ] Todo: F2, pantalla: carpeta del catálogo (`webkitdirectory`), lista de recetas, cambios de color por rol, opciones de Bambu, descarga; protocolo del worker y pruebas de DOM
+- [ ] Todo: medir en el Firefox del dueño la memoria (1,8 GB) y el tiempo de Sucre con color; si pesa, bajar `MAX_SAMPLES` o `texel_mm`
+- [ ] Todo: F3 opcional (bajar el catálogo de `raw.githubusercontent.com`; los zips de Releases no tienen CORS); ver en GitHub los jobs `figuras`, `color` y los de «Cancelar»
+
+### Latest Blockers/Discoveries
+- La receta de Sucre del catálogo no valida ni en nativo (caderas 0,90 mm < 1,00 mm, bulón del codo 0,65 mm, cintura interpenetrada); Pyodide da el mismo veredicto. Tema del catálogo o de la línea, no del port.
+- `tests/test_color_cases.py::test_catalog_piece_is_sin_origen_and_gray` y otras 9 pruebas de color (10 en total: `test_color_cases`, `test_color_cli`, `test_color_joints`, `test_colorbake_query`, `test_colorpiece`, `test_color_catalog_head`, `test_color_export_cuerpo_y_articulaciones`) ya fallan en main limpio; la corrida comparada (277 ✓, 22 omitidas) da exactamente las mismas 10 con y sin mis cambios.
+- El Stop hook pide push; no se hace (el dueño recibe parches `git am`).
+
 ## Current Focus — «Cancelar» con el motor real también en Firefox, en la CI (2026-12-11, rama `web_j`, sobre origin/main ff7c098)
 **Objetivo inmediato.** El dueño usa Firefox y «Cancelar» con Pyodide real solo se había visto en Chrome. Se prepara la misma prueba en Firefox para la CI (no bloqueante), porque en este entorno no hay Firefox.
 

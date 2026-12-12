@@ -181,6 +181,16 @@ Además, la página no tiene editor de rodilla y codo (funcionan si el `.proyect
 
 Editor de rodilla y codo, impresión sin soportes, color, catálogo, i18n de la página, Safari y móviles, modo offline. Se estiman cuando se sepa cuáles entran.
 
+**Catálogo y color (decidido 2026-12-11).** El dueño necesita el color y el 3MF de Bambu; su catálogo vive en `fschpp/action_figures` (paquete `heroes-america-wave-1`, línea `proceres-127`, ~25 MB con sus `.colorrgb.npz`) y el índice en `fschpp/afm-catalog-index` (solo metadatos; los zips van en Releases). Dijo que la web podría leer el catálogo de una carpeta del cliente.
+
+*Hallazgo que abarata todo:* el catálogo es una carpeta (`linea.json`, `paleta.json`, `piezas/`, `figuras/` o `recetas/`) y `afm armar` arma la figura de una receta leyendo solo del disco, con color (roles + paleta, o los `.colorrgb.npz`) y 3MF de Bambu. Los módulos de color usan solo numpy, zlib y Pillow, que Pyodide ya trae; no hace falta FBX (los 25–50 MB de FBX son de otro camino, el de color desde textura, que Sucre no usa). Portar es copiar la carpeta al disco en memoria y correr el mismo motor.
+
+- **F1 ✔ (motor, 2026-12-11, rama `web_k`).** `EngineSession.add_catalog / catalog_info / armar` y el puente `addCatalog / catalogInfo / armar` en `web/engine.js`. Un único arreglo de WebAssembly: en 32 bits `np.repeat` no acepta contadores de 64 bits (`colorsrc.py`, `colorwarp.py`, `colorbake.py`). Pruebas: `tests/test_webapi_catalogo.py` (13, nativas), `engine_node.mjs` (catálogo de ejemplo del repo bajo Pyodide) y la puerta **G2c**.
+- **G2c ✔ (local).** `tools/g2c_color.py` + `tools/g2c_color.mjs`: Sucre desde la receta del catálogo real, con 3MF de Bambu, nativo contra Pyodide: mismos 58 archivos, mismos 8 colores del 3MF (Δ de área ≤ 0,21 puntos), Δ volumen ≤ 0,028 %, mismo veredicto. Costo bajo Pyodide en Node: 325–343 s (113 s en nativo), **1,8 GB de memoria WASM**, 54 MB de salida sin comprimir (zip de 15,4 MB). Job `color` de `web-engine.yml` (no bloqueante hasta verlo estable en GitHub).
+- **F2 (UI, 2–4 días [I]):** elegir la carpeta del catálogo (`<input webkitdirectory>`, que anda en Firefox; la API File System Access es solo de Chromium), listar las recetas, cambios de color por rol, opciones de Bambu (colores máx., área mínima) y descargar el ZIP. Protocolo del worker (`add_catalog`, `catalog_info`, `armar`), mensajes de error y pruebas de DOM.
+- **F3 (1–2 días [I], opcional):** bajar el catálogo publicado desde `raw.githubusercontent.com` (tiene CORS; los zips de Releases no, el navegador no puede bajarlos) y leer el índice de Pages. Hasta decidirlo, carpeta local.
+- **Riesgos de F.** Memoria: 1,8 GB de heap WASM para Sucre; el tope de WebAssembly de 32 bits es 4 GB, pero una pestaña con 2 GB es frágil en equipos justos: medir en el Firefox del dueño y, si hace falta, bajar `MAX_SAMPLES` o el `texel_mm`. Tiempo: ~3× el nativo, como el resto del motor. La receta de Sucre del catálogo **no valida** ni en nativo con este motor (caderas a 0,90 mm < 1,00 mm, paredes del bulón del codo 0,65 mm, cintura con interpenetración): es un tema del catálogo/línea, no del port; la puerta compara que Pyodide dé lo mismo que nativo, también en el veredicto.
+
 ---
 
 ## 5. Puertas
@@ -191,6 +201,7 @@ Editor de rodilla y codo, impresión sin soportes, color, catálogo, i18n de la 
 | G1 | `manifold3d` opera en el navegador | ✔ |
 | G2 | demo: Pyodide = nativo | ✔ |
 | **G2b** (nueva) | cinco figuras reales: mismo veredicto en Pyodide y en nativo, Δ volumen ≤ 0,2 % (el presupuesto de decimación del motor; ver abajo) y Δ holgura ≤ 0,015 mm (la tolerancia ya aceptada para Windows) | ✔ `tools/g2b_figuras.py` + `.mjs`: Güemes, Belgrano, Mickey, Azurduy y Egon; falta verlo correr en GitHub (job `figuras`, no bloqueante) |
+| **G2c** (nueva) | figura desde un catálogo real con color y 3MF de Bambu: mismos archivos, mismo veredicto, Δ volumen ≤ 0,2 %, mismos colores del 3MF con Δ de área ≤ 1 punto | ✔ `tools/g2c_color.py` + `.mjs` con Sucre y `fschpp/action_figures`; falta verlo correr en GitHub (job `color`, no bloqueante) |
 | G3a / G3b | fase C | [P] / ✘ |
 | **G4** (nueva) | no se publica sin las pruebas del motor en verde | ✔ en la rama `web_ci_antes_deploy` (`web-engine.yml`); falta verlo correr en GitHub |
 

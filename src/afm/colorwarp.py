@@ -60,7 +60,7 @@ class _Surface:
         area = 0.5 * norm
         if not np.isfinite(area).all() or area.sum() <= 0:
             raise ValueError("la malla no tiene superficie")
-        counts = np.maximum(1, np.ceil(area / (area.sum() / samples)).astype(np.int64))
+        counts = np.maximum(1, np.ceil(area / (area.sum() / samples))).astype(np.intp)       # intp: `np.repeat` no acepta int64 en WebAssembly (32 bits)
         face = np.repeat(np.arange(len(F)), counts)
         r = np.random.default_rng(0).random((len(face), 2))
         flip = r.sum(1) > 1

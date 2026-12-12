@@ -184,7 +184,7 @@ class ColorSource:
         return cand[comp == comp[seed_local]]
 
     def _counts(self, spacing: float) -> np.ndarray:
-        return np.maximum(1, np.ceil(self.area / (spacing * spacing)).astype(np.int64))
+        return np.maximum(1, np.ceil(self.area / (spacing * spacing))).astype(np.intp)       # intp: `np.repeat` no acepta int64 en WebAssembly (32 bits)
 
     def to_trimesh(self):
         import trimesh

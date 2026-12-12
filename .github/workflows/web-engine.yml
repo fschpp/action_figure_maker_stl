@@ -97,3 +97,36 @@ jobs:
           done
       - name: Comparar
         run: python tools/g2b_figuras.py comparar g2b
+
+  # Puerta G2c del plan: figura desde un catálogo real, con color y 3MF de Bambu, igual en Pyodide que en nativo (Sucre, catálogo publicado
+  # en fschpp/action_figures). En paralelo con `engine`. `continue-on-error` mientras no se vea estable en GitHub: quitarlo para que frene.
+  # Bajo Pyodide usa ~1,8 GB de memoria WASM y tarda ~6 min en Node.
+  color:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.14" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - name: Wheels de manifold3d y fast-simplification para Pyodide (Releases)
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release download manifold3d-pyodide-3.5.5 --pattern '*.whl' --dir extra
+          gh release download fast-simplification-pyodide-0.2.0 --pattern '*.whl' --dir extra
+      - run: pip install setuptools wheel
+      - run: scripts/build_web.sh extra
+      - run: |
+          curl -sSL -o pyodide.tar.bz2 https://github.com/pyodide/pyodide/releases/download/314.0.8/pyodide-314.0.8.tar.bz2
+          tar xjf pyodide.tar.bz2
+      - run: pip install -q . "manifold3d==3.5.5"
+      - name: Catálogo publicado (fschpp/action_figures)
+        run: git clone --depth 1 https://github.com/fschpp/action_figures catalogo-real
+      - name: Nativo (afm armar con 3MF de Bambu)
+        run: python tools/g2c_color.py preparar catalogo-real catalogo-real/figuras/sucre.receta.json g2c
+      - name: Pyodide
+        run: node --max-old-space-size=6144 tools/g2c_color.mjs pyodide catalogo-real catalogo-real/figuras/sucre.receta.json g2c
+      - name: Comparar
+        run: python tools/g2c_color.py comparar g2c

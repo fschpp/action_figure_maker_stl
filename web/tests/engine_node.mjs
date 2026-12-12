@@ -221,6 +221,24 @@ json.dumps({"mano_std": float(_hand.volume()), "cuerpo": float(_hb.body.volume()
   check(Math.abs(hs.mano_std - 554.538) / 554.538 < 0.005 && Math.abs(hs.cuerpo - 20067.903) / 20067.903 < 0.005 && Math.abs(hs.xmax - 46.5) < 0.2 && hs.estanca && hs.soldada,
     `mano estándar bajo Pyodide: extraer, guardar y pegar en otro modelo (mano ${hs.mano_std.toFixed(1)} mm³, cuerpo ${hs.cuerpo.toFixed(1)} mm³, x máx. ${hs.xmax.toFixed(2)}; estanca y soldada; nativo 554,5 / 20067,9 / 46,50)`);
 
+  // Catálogo de piezas (fase F): la página copia la carpeta del catálogo y el motor arma la figura de una receta (`afm armar`) sin STL de origen.
+  // Se usa el catálogo de ejemplo del repo (muñeco: 5 piezas, sin color); el color con el catálogo real lo prueba tools/g2c_color.mjs en la CI.
+  const catDir = resolve(import.meta.dirname, "../../catalogo/ejemplo");
+  const catFiles = {};
+  const walkCat = (d, rel) => { for (const e of readdirSync(d, { withFileTypes: true })) { const p = resolve(d, e.name), r = `${rel}/${e.name}`;
+    if (e.isDirectory()) walkCat(p, r); else catFiles[r] = new Uint8Array(readFileSync(p)); } };
+  walkCat(catDir, "ejemplo");
+  const ci = eng.addCatalog(catFiles);
+  check(ci.linea?.nombre === "ejemplo-100" && ci.recetas.length === 1 && ci.recetas[0].personaje === "muneco" && ci.archivos === Object.keys(catFiles).length,
+    `catálogo copiado bajo Pyodide: línea ${ci.linea?.nombre}, ${ci.recetas.length} receta, ${ci.archivos} archivos (${(ci.bytes / 1024).toFixed(0)} KB)`);
+  const tc = performance.now(), cmsgs = [];
+  const ar = eng.armar(ci.recetas[0].receta, { onMessage: (m) => cmsgs.push(String(m)), name: "muneco" });
+  const av = JSON.parse(ar.informe).validacion;
+  check(av.ok === true && av.problems.length === 0 && ar.archivos.some((a) => a.endsWith(".stl")) && ar.zip.byteLength > 10000 && cmsgs.includes("Comprimiendo el ZIP…"),
+    `armar desde el catálogo bajo Pyodide: valida, ${ar.archivos.length} archivos, zip de ${(ar.zip.byteLength / 1024).toFixed(0)} KB (${((performance.now() - tc) / 1000).toFixed(1)} s)`);
+  check(rejects(() => eng.armar({ ...ci.recetas[0].receta, lugares: { ...ci.recetas[0].receta.lugares, cabeza: "no-existe@1" } }, {}), /no-existe/),
+    "armar con una pieza que no está en el catálogo → error legible (nombra la pieza)");
+
   // Silueta automática (`_fill_silhouettes` → `afm.gui.session`, módulo del motor sin GTK): miembros creados en el visor con
   // 3 puntos llegan sin polígono. Pierna: el motor la propone y construye; brazo del muñeco: no tiene tramo libre → error legible.
   eng.loadStl(stl);
