@@ -1,3 +1,20 @@
+## Current Focus — Fase F3: bajar el catálogo publicado desde GitHub (2026-12-12, rama `web_m`, sobre origin/main 697c1fb)
+**Objetivo inmediato.** Que el dueño arme desde la web sin tener el catálogo clonado: un campo de repositorio y un botón que baja `fschpp/action_figures` directo de GitHub al motor.
+
+### Todo List
+- [x] Done: origin/main = 697c1fb: ya incluye la pantalla F2
+- [x] Done: `web/github.js` (`parseRepo`, `listCatalog`, `downloadCatalog`, `rawUrl`): API de GitHub para listar, `raw.githubusercontent.com` para bajar (CORS), 6 a la vez; límites, LFS, tamaño de cada archivo y mensajes de error
+- [x] Done: `web/tests/github_node.mjs` 11 ✓, registrado en `web-browser.yml`
+- [x] Done: `index.html` (campo + botón) y `app.js` (`adoptCatalog` compartido con la carpeta, `catBusy`); `browser_dom.mjs` 40 pasos ✓ en Chrome con GitHub simulado (rutas pedidas, solo lo que usa el motor, armar, errores)
+- [ ] Todo: **probar contra GitHub real** en tu Firefox (el sandbox no llega a api.github.com ni a raw.githubusercontent.com): botón «Bajar de GitHub» con `fschpp/action_figures`
+- [ ] Todo: medir en tu Firefox la memoria (~1,8 GB) y el tiempo de Sucre con color; ver en GitHub los jobs `figuras`, `color` y «Cancelar»; el proyecto a color que dijiste que ibas a adjuntar
+
+### Latest Blockers/Discoveries
+- El repo `action_figures` (rama `main`) no usa Git LFS: 78 archivos, ~25 MB de piezas; el árbol entra en una sola respuesta de la API.
+- GitHub expone `X-RateLimit-Remaining` a las páginas (CORS); igual el código mira el texto «rate limit» del cuerpo por si no.
+- La galería (`catalogo/`) no está configurada (`DEFAULT_INDEX = ""`) y sus descargas son zips de Releases, que el navegador no puede bajar: no se tocó.
+- El Stop hook pide push; no se hace (el dueño recibe parches `git am`).
+
 ## Current Focus — Fase F2: pantalla «Armar desde un catálogo» (2026-12-12, rama `web_l`, sobre origin/main eaed9a6)
 **Objetivo inmediato.** Que el dueño elija la carpeta de su catálogo en el navegador, vea sus figuras, cambie colores por rol, configure el 3MF de Bambu y descargue el ZIP, todo con el motor de F1.
 

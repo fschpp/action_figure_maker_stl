@@ -1,6 +1,7 @@
 import { planeFromPoints, mergeProject, toFigure } from "./planes.js";
 import { referencedFiles, refsProblem, baseName } from "./refs.js";
 import { initVersionUI } from "./version.js";
+import { downloadCatalog, listCatalog, parseRepo } from "./github.js";
 import { wantedFile, describeCatalog, baseColors, colorChanges, bambuOptions, batches, MAX_CATALOG_BYTES, MAX_FILE_BYTES } from "./armar.js";
 import { cleanName, extractProfile, applyProfile, loadProfiles, storeProfiles, exportProfiles, importProfiles } from "./profiles.js";
 const $ = (s) => document.querySelector(s);
@@ -15,6 +16,7 @@ const MAX_STL_BYTES = 75 * 1024 * 1024;   // = webapi.MAX_STL_BYTES
 let stlBytes = null, projText = null;
 const refFiles = new Map();   // archivos que cita el proyecto (cabeza, mano, pie): nombre → { bytes, sent }; `sent` = ya está en el motor
 const catFiles = new Map();   // carpeta del catálogo: ruta relativa → { bytes, sent } (como `refFiles`: `sent` = ya está en el motor)
+let catBusy = false;       // bajando un catálogo de GitHub
 let cat = null;            // lo que describe `describeCatalog` de esa carpeta (línea, roles de color, figuras), o null
 let runT0 = null;          // inicio de la acción en curso (tras cargar Pyodide), para cronometrar etapas
 
@@ -111,6 +113,7 @@ function sync() {
   renderRefs();
   renderProfiles();
   $("#cat-build").disabled = running || !cat?.recetas.length;
+  $("#cat-gh-load").disabled = running || catBusy;
 }
 
 // --- Perfiles de línea (plan §8.12): los `params` del proyecto, con nombre, en localStorage + exportar/importar ---
@@ -359,19 +362,44 @@ $("#cat-dir").addEventListener("change", async (ev) => {
   const total = keep.reduce((a, f) => a + f.size, 0);
   if (total > MAX_CATALOG_BYTES) { catInfo(`La carpeta pesa ${(total / 1048576).toFixed(0)} MB de piezas (el máximo es ${MAX_CATALOG_BYTES / 1048576} MB): elegí la carpeta de una sola línea.`); return; }
   catInfo(`Leyendo ${keep.length} archivos (${(total / 1048576).toFixed(1)} MB)…`);
+  const bytes = new Map();
+  try { for (const f of keep) bytes.set(relOf(f), new Uint8Array(await f.arrayBuffer())); }
+  catch (e) { catInfo(e.message); return; }
+  await adoptCatalog(bytes);
+});
+// Un catálogo ya leído (de una carpeta o de GitHub): ruta relativa → bytes. Lo describe, llena la lista de figuras y deja todo listo para armar.
+async function adoptCatalog(bytes) {
+  catFiles.clear(); cat = null;
   try {
-    for (const f of keep) catFiles.set(relOf(f), { bytes: new Uint8Array(await f.arrayBuffer()), sent: false });
+    for (const [p, b] of bytes) catFiles.set(p, { bytes: b, sent: false });
     const td = new TextDecoder();
     cat = await describeCatalog([...catFiles.keys()], async (p) => td.decode(catFiles.get(p).bytes));
   } catch (e) { catFiles.clear(); cat = null; catInfo(e.message); sync(); return; }
   for (const a of cat.avisos) log("Aviso: " + a);
   $("#cat-recipe").replaceChildren(...cat.recetas.map((r, i) => new Option(`${r.personaje} (${r.archivo})`, String(i))));
-  const mb = (total / 1048576).toFixed(1);
+  const mb = ([...catFiles.values()].reduce((a, f) => a + f.bytes.length, 0) / 1048576).toFixed(1);
   catInfo(cat.recetas.length
     ? `Línea «${cat.linea.nombre}»${cat.linea.altura_mm ? ` de ${cat.linea.altura_mm} mm` : ""}: ${cat.recetas.length} figuras, ${cat.roles.length} colores de paleta, ${catFiles.size} archivos (${mb} MB).`
     : `Línea «${cat.linea.nombre}»: la carpeta no trae figuras (recetas) para armar; busqué en figuras/ y recetas/.`);
   $("#cat-opts").hidden = !cat.recetas.length;
   renderCatRoles(); sync();
+}
+// F3: el catálogo publicado en GitHub (repositorio público): se lista con la API y los archivos se bajan de raw.githubusercontent.com.
+$("#cat-gh-load").addEventListener("click", async () => {
+  if (running) { catInfo("Hay otra acción en curso: esperá a que termine y volvé a intentarlo."); return; }
+  catFiles.clear(); cat = null; $("#cat-opts").hidden = true; catBusy = true; sync();
+  try {
+    const spec = parseRepo($("#cat-gh").value);
+    catInfo(`Consultando ${spec.owner}/${spec.repo} en GitHub…`);
+    const listing = await listCatalog(spec);
+    for (const f of listing.omitidos) log(`Aviso: «${f.path}» pesa ${(f.size / 1048576).toFixed(0)} MB (el máximo por archivo es ${MAX_FILE_BYTES / 1048576} MB) y no se usa.`);
+    if (!listing.files.some((f) => f.path === "linea.json" || f.path.endsWith("/linea.json"))) throw new Error(`${spec.owner}/${spec.repo} (rama ${listing.ref}) no tiene un linea.json: no parece un catálogo`);
+    const mb = listing.files.reduce((a, f) => a + f.size, 0) / 1048576;
+    log(`GitHub: ${listing.files.length} archivos (${mb.toFixed(1)} MB) de ${spec.owner}/${spec.repo}, rama ${listing.ref}.`);
+    const bytes = await downloadCatalog(spec, listing, { onProgress: (d, t) => catInfo(`Bajando de GitHub: ${d} de ${t} archivos…`) });
+    await adoptCatalog(bytes);
+  } catch (e) { catInfo(e.message); log("Error: " + e.message); }
+  finally { catBusy = false; sync(); }
 });
 async function sendCatalog() {
   const todo = [...catFiles].filter(([, f]) => !f.sent);

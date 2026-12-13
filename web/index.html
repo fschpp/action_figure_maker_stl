@@ -33,8 +33,12 @@
 
     <section id="armar">
       <h2>Armar desde un catálogo</h2>
-      <p class="hint">Sin STL ni proyecto: elegí la carpeta de un catálogo (la que contiene <code>linea.json</code>, <code>piezas/</code> y <code>figuras/</code> o <code>recetas/</code>), una figura, y descargá las piezas con su color y, si querés, el 3MF para Bambu Studio. La carpeta se lee en tu navegador: no se sube a ningún lado. Con color es más lento y usa mucha memoria (~2 GB): cerrá otras pestañas.</p>
-      <label>Carpeta del catálogo <input id="cat-dir" type="file" webkitdirectory multiple></label>
+      <p class="hint">Sin STL ni proyecto: bajá un catálogo público de GitHub o elegí la carpeta de uno (la que contiene <code>linea.json</code>, <code>piezas/</code> y <code>figuras/</code> o <code>recetas/</code>), una figura, y descargá las piezas con su color y, si querés, el 3MF para Bambu Studio. El catálogo se arma en tu navegador: una carpeta no se sube a ningún lado y lo de GitHub solo se baja. Con color es más lento y usa mucha memoria (~2 GB): cerrá otras pestañas.</p>
+      <div class="barra">
+        <label>Repositorio de GitHub <input id="cat-gh" type="text" value="fschpp/action_figures" size="28" spellcheck="false" autocomplete="off" placeholder="dueño/repositorio[@rama]"></label>
+        <button id="cat-gh-load" type="button">Bajar de GitHub</button>
+      </div>
+      <label>…o la carpeta del catálogo <input id="cat-dir" type="file" webkitdirectory multiple></label>
       <p id="cat-info" class="hint" aria-live="polite"></p>
       <div id="cat-opts" hidden>
         <div class="barra">

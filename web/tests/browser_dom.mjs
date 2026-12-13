@@ -812,6 +812,59 @@ try {
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
+  await step("«Bajar de GitHub»: lista con la API, baja solo lo que usa el motor, arma, y los errores de GitHub se explican", async () => {
+    const files = {
+      "linea.json": JSON.stringify({ nombre: "proceres-127", altura_mm: 127 }),
+      "paleta.json": JSON.stringify({ roles: [{ id: "piel", nombre: "piel", hex: "#EABF97" }] }),
+      "figuras/sucre.receta.json": JSON.stringify({ personaje: "sucre" }),
+      "piezas/cabeza/a@1.stl": "solid x\nendsolid x\n",
+      "README.md": "x", "previews/sucre.png": "png",
+    };
+    const cors = { "access-control-allow-origin": "*" };
+    const pedidos = [];
+    let modo = "ok";
+    const pg = await pageWith(STUB_WORKER);
+    await pg.route("https://api.github.com/**", (r) => {
+      const u = new URL(r.request().url()); pedidos.push(u.pathname + u.search);
+      if (modo === "limite") return r.fulfill({ status: 403, headers: { ...cors, "access-control-expose-headers": "X-RateLimit-Remaining", "x-ratelimit-remaining": "0" }, body: "{}" });
+      if (u.pathname.startsWith("/repos/nadie/")) return r.fulfill({ status: 404, headers: cors, body: "{}" });
+      if (u.pathname === "/repos/fschpp/action_figures") return r.fulfill({ headers: cors, contentType: "application/json", body: JSON.stringify({ default_branch: "main" }) });
+      const sin = modo === "sin-linea";
+      return r.fulfill({ headers: cors, contentType: "application/json", body: JSON.stringify({ truncated: false, tree:
+        [{ path: "piezas", type: "tree" }, ...Object.entries(files).filter(([k]) => !(sin && k === "linea.json")).map(([path, c]) => ({ path, type: "blob", size: Buffer.byteLength(c) }))] }) });
+    });
+    await pg.route("https://raw.githubusercontent.com/**", (r) => {
+      const u = new URL(r.request().url()); pedidos.push(u.pathname);
+      const rel = decodeURIComponent(u.pathname.replace("/fschpp/action_figures/main/", ""));
+      return rel in files ? r.fulfill({ headers: cors, body: files[rel] }) : r.fulfill({ status: 404, headers: cors, body: "" });
+    });
+    assert.equal(await pg.locator("#cat-gh").inputValue(), "fschpp/action_figures", "el repositorio del dueño viene escrito");
+    await pg.click("#cat-gh-load");
+    await waitOn(pg, () => !document.querySelector("#cat-opts").hidden, "las opciones del catálogo bajado");
+    assert.match(await pg.locator("#cat-info").innerText(), /Línea «proceres-127» de 127 mm: 1 figuras, 1 colores de paleta, 4 archivos/);
+    assert.deepEqual(pedidos.filter((u) => u.startsWith("/repos")), ["/repos/fschpp/action_figures", "/repos/fschpp/action_figures/git/trees/main?recursive=1"]);
+    assert.deepEqual(pedidos.filter((u) => !u.startsWith("/repos")).sort(), ["/fschpp/action_figures/main/figuras/sucre.receta.json", "/fschpp/action_figures/main/linea.json",
+      "/fschpp/action_figures/main/paleta.json", "/fschpp/action_figures/main/piezas/cabeza/a%401.stl"], "no se bajan ni el README ni las vistas previas");
+    assert.match(await pg.locator("#log").innerText(), /GitHub: 4 archivos .* de fschpp\/action_figures, rama main/);
+    await pg.click("#cat-build");
+    await waitOn(pg, () => !document.querySelector("#result").hidden, "el resultado del armado");
+    const rep = await pg.locator("#report").innerText();
+    assert.deepEqual(JSON.parse(rep.slice(rep.indexOf("{"))).armar.catalogo, ["figuras/sucre.receta.json", "linea.json", "paleta.json", "piezas/cabeza/a@1.stl"]);
+    // Errores: cada uno se dice en la página y no deja el catálogo anterior a medias.
+    await pg.locator("#cat-gh").fill("hola"); await pg.click("#cat-gh-load");
+    await waitOn(pg, () => document.querySelector("#cat-info").textContent.includes("dueño/nombre"), "el aviso de dirección inválida");
+    await pg.locator("#cat-gh").fill("nadie/nada"); await pg.click("#cat-gh-load");
+    await waitOn(pg, () => document.querySelector("#cat-info").textContent.includes("no encontró"), "el aviso de repositorio inexistente");
+    modo = "limite"; await pg.locator("#cat-gh").fill("fschpp/action_figures"); await pg.click("#cat-gh-load");
+    await waitOn(pg, () => document.querySelector("#cat-info").textContent.includes("60 por hora"), "el aviso del límite de GitHub");
+    modo = "sin-linea"; await pg.click("#cat-gh-load");
+    await waitOn(pg, () => document.querySelector("#cat-info").textContent.includes("no parece un catálogo"), "el aviso de repositorio sin linea.json");
+    assert.equal(await pg.locator("#cat-opts").isHidden(), true); assert.equal(await pg.locator("#cat-build").isDisabled(), true);
+    assert.equal(await pg.locator("#cat-gh-load").isDisabled(), false, "el botón queda libre");
+    assert.deepEqual(pg.errs, []);
+    await pg.close();
+  });
+
   await step("ningún error de JavaScript ni de consola durante toda la prueba", async () => {
     assert.deepEqual(errors.filter((e) => !/Failed to load resource.*404/.test(e)), []);
   });
