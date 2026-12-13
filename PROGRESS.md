@@ -1,3 +1,21 @@
+## Current Focus — Interfaz tipo escritorio, entrega G2: cubo de vista y «Encuadrar» (2026-12-13, rama `web_p`, sobre origin/main df0baa3)
+**Objetivo inmediato.** Reemplazar los botones de vista por un cubo que sigue a la cámara, con «Encuadrar», como el escritorio. G3 (deshacer/rehacer, abrir y guardar proyecto) queda para el parche siguiente.
+
+### Todo List
+- [x] Done: origin/main = df0baa3 (G1 mergeado)
+- [x] Done: `web/viewer.js`: vista «bottom», `fit()`, `cameraBasis()`, `onCamera()`; `web/viewcube.js` (matemática pura + DOM); `web/tests/viewcube_node.mjs` 6 ✓ registrado en `web-browser.yml`
+- [x] Done: `index.html` (botones de vista en un plegable «Vistas (sin cubo)»), `styles.css`, `app.js` (cubo y «Encuadrar» al crear el visor)
+- [x] Done: `browser_dom.mjs` 42 pasos ✓ en Chrome (paso nuevo del cubo); `reveal` abre también los `<details>`
+- [x] Done: `browser_cancel_real.mjs` con Pyodide real tras el cambio de `viewer.js` (ver el resultado abajo)
+- [ ] Todo: G3: deshacer/rehacer (Ctrl+Z, Ctrl+Mayús+Z), abrir y guardar proyecto desde la barra superior
+- [ ] Todo: ver el cubo en Firefox (solo visto en Chrome): `transform-style: preserve-3d` y `backface-visibility` son estándar
+
+### Latest Blockers/Discoveries
+- El entorno se reinició a mitad de la sesión (uptime 9 min): el scratchpad sobrevivió, no hubo pérdida.
+- La prueba «con una acción en curso» falló también en main limpio: el stub tardaba 600 ms en cargar el STL pesado y el visor más grande (dibuja por software) hacía perder la carrera. Se subió a 1,5 s; no es un fallo del sitio.
+- Un clic en una captura de elemento deja el botón bajo el puntero resaltado: la comparación de imágenes aparta el ratón antes.
+- El Stop hook pide push; no se hace (el dueño recibe parches `git am`).
+
 ## Current Focus — Interfaz parecida al escritorio, entrega G1: armazón y riel de pasos (2026-12-13, rama `web_o`, sobre origin/main b39a40f)
 **Objetivo inmediato.** El dueño pidió que la web se parezca al programa de escritorio. Elegido: armazón + cubo de vista + deshacer/rehacer + abrir/guardar proyecto, con «Catálogo» aparte. Esta unidad es el armazón (G1); G2 (cubo) y G3 (deshacer y proyecto) van en parches siguientes.
 

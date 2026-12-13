@@ -89,3 +89,13 @@ h3 { margin: .6rem 0 .2rem; font-size: 1rem; }
 }
 .resultado { padding: 0 .8rem .8rem; display: flex; flex-direction: column; gap: .4rem; }
 .resultado:has(> *:not([hidden])) { border-top: 1px solid var(--borde); padding-top: .6rem; }
+
+/* Cubo de vista: una esquina del visor; cada cara se coloca con matrix3d desde viewcube.js */
+.viewcube { position: absolute; top: .6rem; right: .6rem; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: .7rem; padding-top: .3rem; }
+.viewcube-cubo { position: relative; transform-style: preserve-3d; margin: .2rem; }
+.viewcube-cara { position: absolute; padding: 0; display: flex; align-items: center; justify-content: center; font-size: .62rem; color: #1b1f24; background: #dfe3e8; border: 1px solid #8a929b; border-radius: 3px; cursor: pointer; backface-visibility: hidden; }
+.viewcube-cara[data-frente="0"] { pointer-events: none; }
+.viewcube-cara:hover { background: #bcd7ff; }
+.viewcube-fit { padding: .15rem .5rem; font-size: .75rem; }
+.vistas { font-size: .85rem; }
+.vistas summary { cursor: pointer; opacity: .75; }

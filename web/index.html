@@ -33,10 +33,14 @@
     <div class="stage-col">
       <p id="vacio" class="hint">Abrí un STL (y su proyecto) o probá la figura de demostración desde el paso «Figura». Todo se calcula en tu navegador: ningún archivo sale de tu equipo.</p>
       <section id="vista" hidden>
-        <div class="barra">
-          <button data-view="front">Frente</button><button data-view="back">Espalda</button>
-          <button data-view="right">Derecha</button><button data-view="left">Izquierda</button><button data-view="top">Arriba</button>
-        </div>
+        <details class="vistas">
+          <summary>Vistas (sin cubo)</summary>
+          <div class="barra">
+            <button data-view="front">Frente</button><button data-view="back">Espalda</button>
+            <button data-view="right">Derecha</button><button data-view="left">Izquierda</button>
+            <button data-view="top">Arriba</button><button data-view="bottom">Abajo</button>
+          </div>
+        </details>
         <div class="viewer-wrap"><canvas id="canvas" width="640" height="480"></canvas></div>
       </section>
       <div id="sil-editor" class="editor2d" hidden>

@@ -47,9 +47,9 @@ self.onmessage = (ev) => {
   const post = (value, transfer = []) => self.postMessage({ id, type: "result", value }, transfer);
   if (type === "init") return post("ok");
   if (type === "load_stl") stlCargado = true;
-  if (type === "load_stl") {   // el STL «pesado» tarda 600 ms, como un STL real: da tiempo a intentar otras acciones mientras carga
+  if (type === "load_stl") {   // el STL «pesado» tarda 1500 ms (margen para un navegador lento con el visor dibujando por software): da tiempo a intentar otras acciones mientras carga
     const heavy = ev.data.bytes.length > 5000;
-    return setTimeout(() => post({ triangulos: heavy ? 20000 : 12, alto_mm: 100, estanca: true, avisos: [], z_arriba: true, pesado: heavy }), heavy ? 600 : 0);
+    return setTimeout(() => post({ triangulos: heavy ? 20000 : 12, alto_mm: 100, estanca: true, avisos: [], z_arriba: true, pesado: heavy }), heavy ? 1500 : 0);
   }
   if (type === "add_file") { adjuntos.push(ev.data.name + ":" + ev.data.bytes.length); return post({ adjuntos: [ev.data.name], guardados: [ev.data.name] }); }
   if (type === "decimate_stl") return post({ info: { triangulos: 10000, triangulos_antes: 20000, reducido: true, alto_mm: 100, estanca: true, avisos: [], z_arriba: true, pesado: false }, stl: new TextEncoder().encode("solid t\\nfacet normal 0 0 0\\nouter loop\\nvertex 0 0 0\\nvertex 10 0 0\\nvertex 0 0 10\\nendloop\\nendfacet\\nendsolid t\\n") });
@@ -117,6 +117,7 @@ async function reveal(pg, sel) {
     let el = null; try { el = document.querySelector(s); } catch { return; }
     const panel = el?.closest?.(".panel");
     if (panel?.hidden) document.querySelector(`.paso[data-step="${panel.dataset.panel}"]`)?.click();
+    for (let d = el?.closest?.("details"); d; d = d.parentElement?.closest("details")) d.open = true;
   }, sel).catch(() => {});
 }
 function withPanels(pg) {
@@ -323,6 +324,33 @@ try {
     const right = await (await page.locator("#canvas").screenshot()).toString("base64");
     assert.notEqual(front, right);
     await page.click('[data-view="front"]'); await page.waitForTimeout(200);
+  });
+
+  await step("cubo de vista: sigue a la cámara, un clic en una cara lleva a esa vista y «Encuadrar» deshace el zoom", async () => {
+    const frente = () => page.locator('.viewcube-cara[data-frente="1"]').evaluateAll((l) => l.map((e) => e.dataset.cara));
+    await page.click('[data-view="front"]'); await page.waitForTimeout(200);
+    assert.deepEqual(await frente(), ["front"], "de frente solo se ve la cara «Frente»");
+    // Girar la cámara con el ratón (órbita): el cubo muestra más caras.
+    const a = await canvasPoint("#canvas", 0.5, 0.5);
+    await page.mouse.move(a.x, a.y); await page.mouse.down(); await page.mouse.move(a.x + 80, a.y - 40, { steps: 6 }); await page.mouse.up();
+    await page.waitForTimeout(200);
+    const girado = await frente();
+    assert.ok(girado.length >= 2, "al girar el cubo muestra al menos dos caras: " + girado);
+    // Clic en una cara visible que no es el frente: la cámara queda exactamente en esa vista.
+    const destino = girado.find((n) => n !== "front");
+    await page.click(`.viewcube-cara[data-cara="${destino}"]`); await page.waitForTimeout(250);
+    assert.deepEqual(await frente(), [destino], "tras el clic solo se ve la cara elegida");
+    // Zoom con la rueda y «Encuadrar»: vuelve a la misma imagen.
+    // (el ratón se aparta antes de cada captura: el resaltado de un botón bajo el puntero cambiaría la imagen)
+    const foto = async () => { await page.mouse.move(2, 2); await page.waitForTimeout(100); return (await page.locator("#canvas").screenshot()).toString("base64"); };
+    try {
+      const antes = await foto();
+      await page.mouse.move(a.x, a.y); await page.mouse.wheel(0, -600); await page.waitForTimeout(250);
+      assert.notEqual(antes, await foto(), "la rueda cambia el zoom");
+      await page.click("#fit"); await page.waitForTimeout(250);
+      assert.equal(await foto(), antes, "«Encuadrar» devuelve el zoom y el centro sin cambiar la dirección");
+      assert.deepEqual(await frente(), [destino], "«Encuadrar» no cambia desde dónde se mira");
+    } finally { await page.click('[data-view="front"]'); await page.waitForTimeout(200); }
   });
 
   await step("plano de simetría: 3 clics sobre la figura marcan puntos y definen el plano", async () => {

@@ -33,14 +33,32 @@ export function createViewer(canvas, { onPick = () => {} } = {}) {
   const frame = () => { sun.position.copy(cam.position); renderer.render(scene, cam); requestAnimationFrame(frame); };
   requestAnimationFrame(frame);
 
+  const cameraListeners = [];
+  const notifyCamera = () => { for (const f of cameraListeners) f(); };
+  controls.addEventListener("change", notifyCamera);
   function setView(name) {   // vistas ortogonales a los ejes; el modelo mira a ±Y según el proyecto
     const target = mesh ?? group;
     if (!target) return;
     const c = new THREE.Box3().setFromObject(target).getCenter(new THREE.Vector3());
-    const d = { front: [0, -1, 0], back: [0, 1, 0], right: [1, 0, 0], left: [-1, 0, 0], top: [0, 0, 1] }[name];
+    const d = { front: [0, -1, 0], back: [0, 1, 0], right: [1, 0, 0], left: [-1, 0, 0], top: [0, 0, 1], bottom: [0, 0, -1] }[name];
+    if (!d) return;
+    cam.zoom = 1; cam.updateProjectionMatrix();
     cam.position.copy(c).addScaledVector(new THREE.Vector3(...d), bboxSize * 3);
-    controls.target.copy(c); cam.lookAt(c); controls.update();
+    controls.target.copy(c); cam.lookAt(c); controls.update(); notifyCamera();
   }
+  // «Encuadrar»: vuelve a centrar la figura y el zoom sin cambiar desde dónde se mira.
+  function fit() {
+    const target = mesh ?? group;
+    if (!target) return;
+    const c = new THREE.Box3().setFromObject(target).getCenter(new THREE.Vector3());
+    const dir = cam.position.clone().sub(controls.target).normalize();
+    cam.zoom = 1; cam.updateProjectionMatrix();
+    cam.position.copy(c).addScaledVector(dir, bboxSize * 3);
+    controls.target.copy(c); cam.lookAt(c); controls.update(); notifyCamera();
+  }
+  // Ejes de la cámara en el mundo (derecha, arriba, hacia quien mira), 9 números: lo que necesita el cubo de vista.
+  function cameraBasis() { cam.updateMatrixWorld(); const e = cam.matrixWorld.elements; return [e[0], e[1], e[2], e[4], e[5], e[6], e[8], e[9], e[10]]; }
+  const onCamera = (f) => { cameraListeners.push(f); f(); };
 
   function loadStl(bytes) {
     const geo = new STLLoader().parse(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
@@ -151,5 +169,5 @@ export function createViewer(canvas, { onPick = () => {} } = {}) {
     scene.add(ghost);
   }
 
-  return { loadStl, showPieces, setView, startPicking, cancelPicking, showPlane, setHalf, clearMarkers, addMarker };
+  return { loadStl, showPieces, setView, fit, cameraBasis, onCamera, startPicking, cancelPicking, showPlane, setHalf, clearMarkers, addMarker };
 }

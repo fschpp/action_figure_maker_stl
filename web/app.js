@@ -544,6 +544,10 @@ async function showInViewer(bytes) {
       const { createViewer } = await import("./viewer.js");
       $("#vista").hidden = false;
       viewer = createViewer($("#canvas"), { onPick: (p, i, n) => { $("#pickinfo").textContent = `Punto ${i} de ${n}: (${p.map((x) => x.toFixed(2)).join(", ")})`; } });
+      // Cubo de vista y «Encuadrar» sobre el visor, como el escritorio.
+      const { createViewCube } = await import("./viewcube.js");
+      const cube = createViewCube($(".viewer-wrap"), { onView: (v) => viewer.setView(v), onFit: () => viewer.fit() });
+      viewer.onCamera(() => cube.update(viewer.cameraBasis()));
     }
     $("#siluetas").hidden = false; fillSilLimbs();
     const info = viewer.loadStl(bytes);
