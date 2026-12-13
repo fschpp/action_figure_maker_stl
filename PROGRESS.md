@@ -1,3 +1,18 @@
+## Current Focus — Estado del plan tras F3 (2026-12-13, rama `web_n`, sobre origin/main 826fb6d)
+**Objetivo inmediato.** Dejar el plan al día: con F1–F3 mergeados lo que queda depende de ver el sitio en Firefox y en GitHub, no de más código.
+
+### Todo List
+- [x] Done: origin/main = 826fb6d: ya incluye F3 (bajar el catálogo de GitHub)
+- [x] Done: `docs/PLAN_port_pyodide.md`: bloque «Estado al 2026-12-13» en el resumen (qué está hecho, qué espera al dueño, qué se descartó y por qué)
+- [ ] Todo: **dueño**: armar Sucre con color desde «Bajar de GitHub» en Firefox (tiempo y memoria) y pasar el log; una figura real con mano estándar de punta a punta; el proyecto a color que iba a adjuntar
+- [ ] Todo: **dueño**: ver en GitHub los jobs `figuras`, `color` y «Cancelar» (Chrome y Firefox); quitar `continue-on-error` cuando salgan estables
+- [ ] Todo: decidir si se achica la primera carga (≈54 MB) sacando `networkx` con sus dependencias (≈20 MB menos)
+
+### Latest Blockers/Discoveries
+- Cargar scikit-image bajo demanda no ahorra nada real: el color y `swept_offset` lo usan en casi toda corrida; solo cambiaría cuándo se descarga.
+- Sin Firefox ni acceso a api.github.com / raw.githubusercontent.com / la API de Actions en este entorno: lo que depende de eso solo lo puede confirmar el dueño.
+- El Stop hook pide push; no se hace (el dueño recibe parches `git am`).
+
 ## Current Focus — Fase F3: bajar el catálogo publicado desde GitHub (2026-12-12, rama `web_m`, sobre origin/main 697c1fb)
 **Objetivo inmediato.** Que el dueño arme desde la web sin tener el catálogo clonado: un campo de repositorio y un botón que baja `fschpp/action_figures` directo de GitHub al motor.
 

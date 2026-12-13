@@ -22,6 +22,12 @@ El motor corre bajo Pyodide y la demo sale idéntica a la de escritorio. Falta c
 | P1 | Proyectos de escritorio que usan archivos externos | Error con texto de la línea de comandos, o color ignorado sin aviso | D |
 | P1 | Primera carga pesada y versiones sin fijar | ≈54 MB de Pyodide y paquetes; `trimesh` sin versión | E |
 
+**Estado al 2026-12-13 (main 826fb6d).** Hecho y mergeado: A (CI antes de publicar, G4), B (holgura), C (velocidad de articulaciones y «Cancelar»), D1 y D2 (archivos que cita el proyecto, mano y pie estándar), E salvo el tamaño de la primera carga, y la fase F de catálogo y color (F1, F2, F3 y las puertas G2b y G2c). Lo que queda no depende de más código sino de ver el sitio funcionando donde corre:
+- **Con el navegador del dueño (Firefox):** armar Sucre con color desde «Bajar de GitHub» (tiempo y memoria; ~1,8 GB de heap WASM) y una figura real con mano estándar de punta a punta. Nada de esto se vio en Firefox: el sandbox solo tiene Chrome y no llega a GitHub.
+- **En GitHub:** el resultado de los jobs `figuras`, `color` y los dos de «Cancelar» (Chrome y Firefox); mientras no se vean estables siguen con `continue-on-error`.
+- **E, primera carga (≈54 MB contra los 35 MB de la aceptación):** cargar scikit-image bajo demanda ya no rinde: el color (la función que más se usa ahora) y `swept_offset` lo necesitan, así que solo movería la descarga de lugar. Reducirlo de verdad pide sacar `networkx` con sus dependencias (≈20 MB menos medido) y es una decisión de tamaño contra riesgo, no un defecto.
+- **Sin decidir:** editor de rodilla y codo en la página, impresión sin soportes, Safari y móviles, modo offline (§7).
+
 Orden: A → B → C → D1 → E, unos 4–10 días de trabajo **[I]**. Las funciones de escritorio que faltan (fase F) esperan una decisión de alcance (§7).
 
 ---
