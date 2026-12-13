@@ -20,10 +20,14 @@
         <button type="button" data-menu="stl">Abrir STL…</button>
         <button type="button" data-menu="proj">Abrir proyecto…</button>
         <button type="button" data-menu="demo">Figura de demostración</button>
+        <button type="button" data-menu="proj-new">Proyecto nuevo (valores por defecto)</button>
         <button type="button" data-menu="catalogo">Armar desde un catálogo…</button>
       </div>
     </details>
+    <button id="undo" type="button" class="icono" title="Deshacer (Ctrl+Z)" aria-label="Deshacer" disabled>↶</button>
+    <button id="redo" type="button" class="icono" title="Rehacer (Ctrl+Mayús+Z)" aria-label="Rehacer" disabled>↷</button>
     <span class="spacer"></span>
+    <button id="save-proj" type="button" title="Guardar el proyecto en el mismo formato del programa de escritorio" disabled>Guardar proyecto</button>
     <a id="export-top" class="boton" aria-disabled="true" role="button" download="figura.zip">Exportar</a>
   </header>
   <p id="workererror" class="aviso aviso-error" role="alert" hidden></p>
@@ -86,6 +90,7 @@
         <hr>
         <label>STL de la figura <input id="stl" type="file" accept=".stl"></label>
         <label>Proyecto (.proyecto / .json) <input id="proj" type="file" accept=".proyecto,.json"></label>
+        <p id="projinfo" class="hint" aria-live="polite">Sin proyecto: al abrir un STL se crea uno nuevo con los valores por defecto.</p>
         <div id="refs" hidden>
           <label>Archivos que cita el proyecto <input id="refsel" type="file" multiple accept=".stl,.json"></label>
           <ul id="reflist" class="hint"></ul>

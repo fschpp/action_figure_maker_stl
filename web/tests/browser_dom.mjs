@@ -69,6 +69,7 @@ self.onmessage = (ev) => {
       Object.values(piezas).flatMap((p) => [p.v.buffer, p.i.buffer]));
   }
   if (type === "bench") return post({ numpy_ms: 41, python_ms: 18, heap_mb: 120 });
+  if (type === "new_project") return post(JSON.stringify({ version: 1, symmetry: null, crown_z: null, front: "+Y", params: { ref_height: 100 }, limbs: [] }));
   if (type === "add_catalog") { catalogo.push(...Object.keys(ev.data.files)); return post({ archivos: catalogo.length }); }
   if (type === "armar") {
     self.postMessage({ type: "progress", stage: "Armando la figura…", pct: null });
@@ -225,13 +226,16 @@ try {
     assert.equal(await page.locator("#decimate").isHidden(), true);
   });
 
-  await step("«Generar» sigue desactivado hasta cargar el proyecto; un JSON inválido se avisa", async () => {
-    assert.equal(await page.locator("#build").isDisabled(), true);
+  await step("con solo el STL ya se puede generar (proyecto nuevo, como el escritorio); un JSON inválido se avisa y bloquea hasta abrir uno bueno", async () => {
+    await page.waitForFunction(() => !document.querySelector("#build").disabled);
+    assert.match(await text("#projinfo"), /Proyecto nuevo con los valores por defecto/);
     await page.locator("#proj").setInputFiles({ name: "malo.proyecto", mimeType: "application/json", buffer: Buffer.from("{no es json") });
     await page.waitForFunction(() => document.querySelector("#log").textContent.includes("no es un JSON válido"));
     assert.equal(await page.locator("#build").isDisabled(), true);
+    assert.match(await text("#projinfo"), /«malo\.proyecto» no es un proyecto válido/);
     await page.locator("#proj").setInputFiles({ name: "fig.proyecto", mimeType: "application/json", buffer: Buffer.from(PROJECT) });
     await page.waitForFunction(() => !document.querySelector("#build").disabled);
+    assert.equal(await text("#projinfo"), "Proyecto: fig.proyecto.");
   });
 
   await step("con una acción en curso «Generar» queda bloqueado y dice por qué; las marcas de etapa salen en «Generar»", async () => {
@@ -296,8 +300,7 @@ try {
     await page.reload();
     await page.locator("#stl").setInputFiles({ name: "pesado.stl", mimeType: "model/stl", buffer: heavy });
     await reducir();
-    assert.equal(await page.locator("#build").isDisabled(), true);
-    assert.match(await text("#buildhint"), /falta cargar el proyecto/);
+    assert.equal(await page.locator("#build").isDisabled(), false, "con el STL alcanza: se creó un proyecto nuevo");
     await page.locator("#proj").setInputFiles({ name: "fig.proyecto", mimeType: "application/json", buffer: Buffer.from(PROJECT) });
     await page.waitForFunction(() => !document.querySelector("#build").disabled);
     await page.locator("#stl").setInputFiles({ name: "caja.stl", mimeType: "model/stl", buffer: boxStl() });   // vuelve al estado normal
@@ -690,11 +693,61 @@ try {
     await pg.close();
   });
 
+  await step("deshacer / rehacer (botones y Ctrl+Z / Ctrl+Mayús+Z), guardar proyecto y proyecto nuevo desde la barra superior", async () => {
+    const pg = await pageWith(STUB_WORKER);
+    await pg.locator("#stl").setInputFiles({ name: "caja.stl", mimeType: "model/stl", buffer: boxStl() });
+    await pg.waitForFunction(() => !document.querySelector("#build").disabled && document.querySelector("#stlinfo").textContent);
+    const dis = (id) => pg.evaluate((i) => document.querySelector(i).disabled, id);
+    assert.deepEqual([await dis("#undo"), await dis("#redo"), await dis("#save-proj")], [true, true, false], "sin cambios no hay qué deshacer; el proyecto nuevo ya se puede guardar");
+    await pg.selectOption("#front", "-Y");
+    await pg.waitForFunction(() => !document.querySelector("#undo").disabled);
+    assert.match(await pg.getAttribute("#undo", "title"), /Deshacer: frente/);
+    await pg.click("#undo");
+    assert.equal(await pg.inputValue("#front"), "+Y");
+    assert.match(await pg.locator("#pickinfo").innerText(), /Deshecho: frente/);
+    assert.deepEqual([await dis("#undo"), await dis("#redo")], [true, false]);
+    assert.match(await pg.getAttribute("#redo", "title"), /Rehacer: frente/);
+    await pg.click("#redo");
+    assert.equal(await pg.inputValue("#front"), "-Y");
+    // teclado: con el foco fuera de los campos (en un <select> Ctrl+Z es del propio campo)
+    await pg.evaluate(() => document.activeElement.blur());
+    await pg.keyboard.press("Control+z");
+    assert.equal(await pg.inputValue("#front"), "+Y");
+    await pg.keyboard.press("Control+Shift+Z");
+    assert.equal(await pg.inputValue("#front"), "-Y");
+    await pg.keyboard.press("Control+z"); await pg.keyboard.press("Control+y");
+    assert.equal(await pg.inputValue("#front"), "-Y", "Ctrl+Y también rehace");
+    // guardar: lo elegido en el visor entra en el archivo, con el nombre del STL
+    const [dl] = await Promise.all([pg.waitForEvent("download"), pg.click("#save-proj")]);
+    assert.equal(dl.suggestedFilename(), "caja.proyecto");
+    const saved = JSON.parse(fs.readFileSync(await dl.path(), "utf8"));
+    assert.equal(saved.front, "-Y");
+    assert.equal(saved.version, 1);
+    // abrir un proyecto empieza de cero: lo elegido y el historial se borran
+    await pg.selectOption("#front", "+Y"); await pg.selectOption("#front", "-Y");
+    await pg.locator("#proj").setInputFiles({ name: "otro.proyecto", mimeType: "application/json", buffer: Buffer.from(PROJECT) });
+    await pg.waitForFunction(() => document.querySelector("#projinfo").textContent === "Proyecto: otro.proyecto.");
+    assert.deepEqual([await dis("#undo"), await dis("#redo")], [true, true]);
+    // «Proyecto nuevo» del menú «Abrir»
+    await pg.selectOption("#front", "-Y");
+    await pg.waitForFunction(() => !document.querySelector("#undo").disabled);
+    await pg.click("#menu-abrir summary");
+    await pg.click('[data-menu="proj-new"]');
+    await pg.waitForFunction(() => document.querySelector("#projinfo").textContent.startsWith("Proyecto nuevo"));
+    assert.equal(await pg.inputValue("#front"), "+Y");
+    assert.deepEqual([await dis("#undo"), await dis("#redo")], [true, true]);
+    // sin figura cargada no hay nada que guardar
+    const pg2 = await pageWith(STUB_WORKER);
+    assert.equal(await pg2.evaluate(() => document.querySelector("#save-proj").disabled), true);
+    assert.deepEqual(pg.errs, []);
+    await pg2.close(); await pg.close();
+  });
+
   await step("recortes manuales: se dibuja sobre el plano de simetría, se agrega a la lista y «Generar» lo manda al motor", async () => {
     const pg = await pageWith(STUB_WORKER);
     await pg.locator("#stl").setInputFiles({ name: "caja.stl", mimeType: "model/stl", buffer: boxStl() });
     await pg.locator("#proj").setInputFiles({ name: "fig.proyecto", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ version: 1, symmetry: null, crown_z: null, front: "+Y", params: { ref_height: 100 }, limbs: [{ name: "brazo" }] })) });
-    await pg.waitForFunction(() => !document.querySelector("#build").disabled);
+    await pg.waitForFunction(() => !document.querySelector("#build").disabled && document.querySelector("#stlinfo").textContent);   // el STL ya pasó por el motor
     assert.deepEqual(await pg.locator("#rc-target option").allInnerTexts(), ["torso", "brazo"]);
     assert.deepEqual(await pg.locator("#rc-plane option").allInnerTexts(), ["plano de simetría", "plano de «brazo»"]);
     await pg.click("#rc-open");
@@ -948,7 +1001,8 @@ try {
     assert.equal(await estado("figura"), "pend");
     await pg.locator("#stl").setInputFiles({ name: "caja.stl", mimeType: "model/stl", buffer: boxStl() });
     await waitOn(pg, () => document.querySelector("#stlinfo").textContent.length > 0, "la información del STL");
-    assert.equal(await estado("figura"), "aviso", "falta el proyecto");
+    await waitOn(pg, () => document.querySelector("#projinfo").textContent.startsWith("Proyecto nuevo"), "el proyecto nuevo");
+    assert.equal(await estado("figura"), "ok", "con solo el STL se crea un proyecto nuevo");
     await waitOn(pg, () => document.querySelector("#vacio").hidden && !document.querySelector("#vista").hidden, "el visor en lugar del aviso");
     assert.equal(await estado("miembros"), "aviso", "con STL y sin miembros falta algo");
     await pg.locator("#proj").setInputFiles({ name: "fig.proyecto", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ ...JSON.parse(PROJECT), limbs: [{ name: "brazo" }] })) });

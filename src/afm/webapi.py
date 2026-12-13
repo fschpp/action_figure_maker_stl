@@ -192,6 +192,17 @@ class EngineSession:
         return {"k": float(rep.scale), "offset": rep.to_figure([0.0, 0.0, 0.0])[0].tolist(),
                 "ref_height": float(ref_height)}
 
+    # ------------------------------------------------------------------ proyecto
+    @staticmethod
+    def new_project() -> dict:
+        """Proyecto nuevo con los valores por defecto (el mismo `Project()` del escritorio): sin simetría, sin miembros.
+
+        Permite empezar desde el STL solo, como en el programa de escritorio: los planos se marcan en el visor y la página los
+        suma a este proyecto al generar o al guardar."""
+        from .project import Project
+
+        return Project().to_dict()
+
     # ------------------------------------------------------------------ miembros
     @staticmethod
     def new_limb(name: str, kind: str, p0, p1, p2, auto: bool = True) -> dict:

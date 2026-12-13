@@ -91,7 +91,7 @@ await page.goto(base);
 const irA = (paso) => page.locator(`.paso[data-step="${paso}"]`).click();   // cada control vive en el panel de su paso (armazón del escritorio)
 await page.locator("#stl").setInputFiles(stlPath);
 await page.locator("#proj").setInputFiles(projPath);
-await page.waitForFunction(() => !document.querySelector("#build").disabled);
+await page.waitForFunction(() => !document.querySelector("#build").disabled && document.querySelector("#stlinfo").textContent, null, { timeout: 360000 });   // el STL ya pasó por el motor
 
 let tCancel = 0;
 await step("«Generar» arranca el motor real y entra en las etapas; «Cancelar» corta a mitad de la corrida", async () => {

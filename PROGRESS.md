@@ -1,3 +1,21 @@
+## Current Focus — Interfaz tipo escritorio, entrega G3: deshacer/rehacer y abrir/guardar proyecto (2026-12-13, rama `web_q`, sobre origin/main 6e2579d)
+**Objetivo inmediato.** Cerrar la serie G: ↶ ↷ y Ctrl+Z en la barra superior, «Guardar proyecto» y proyecto nuevo automático al cargar solo un STL, como el escritorio.
+
+### Todo List
+- [x] Done: origin/main = 6e2579d (G2 mergeado)
+- [x] Done: `EngineSession.new_project` + puente (`engine.js`, `worker.js`); 2 pruebas nuevas en `tests/test_webapi.py` (26 ✓ en el archivo completo)
+- [x] Done: `app.js` historial por muestreo de `edits` (250 ms), `stepHistory`, atajos, `#save-proj`, «Proyecto nuevo», STL solo → proyecto nuevo; `index.html`/`styles.css`
+- [x] Done: `browser_dom.mjs` 43 pasos ✓ (paso nuevo de G3; tres pasos viejos adaptados); `armar_node` 8 ✓, `github_node` 11 ✓, `viewcube_node` 6 ✓
+- [x] Done: `browser_cancel_real.mjs` con Pyodide real 4 ✓ (ahora espera a que el STL pase por el motor antes de generar)
+- [ ] Todo: probar en el Firefox del dueño (atajos de teclado, descarga del `.proyecto`)
+- [ ] Todo: pendientes del dueño: «Bajar de GitHub» y Sucre con color en su Firefox; jobs `figuras`/`color` en GitHub
+
+### Latest Blockers/Discoveries
+- Carrera de prueba (no del sitio): con el proyecto nuevo automático, «Generar» se habilita un instante entre leer el STL y empezar la acción que lo carga en el motor; los tests ahora esperan a `#stlinfo` antes de actuar.
+- Con el motor real y solo el STL (proyecto por defecto) la figura de prueba se genera en 1,5 s y no pasa por la etapa «Separando» (por eso la prueba de «Cancelar» sigue usando un proyecto con miembros).
+- Ctrl+Z dentro de un `<select>`/`<input>` queda para el campo; el atajo solo actúa fuera de ellos.
+- El Stop hook pide push; no se hace (el dueño recibe parches `git am`).
+
 ## Current Focus — Interfaz tipo escritorio, entrega G2: cubo de vista y «Encuadrar» (2026-12-13, rama `web_p`, sobre origin/main df0baa3)
 **Objetivo inmediato.** Reemplazar los botones de vista por un cubo que sigue a la cámara, con «Encuadrar», como el escritorio. G3 (deshacer/rehacer, abrir y guardar proyecto) queda para el parche siguiente.
 

@@ -450,3 +450,28 @@ def test_build_with_an_attached_replacement_head_uses_the_attached_copy():
     assert r["informe"]["validacion"]["ok"] is True
     assert any("cabeza" in n for n in r["archivos"]) and r["avisos"] == []
     s.close()
+
+
+def test_new_project_is_the_desktop_default_and_survives_a_roundtrip():
+    from afm.project import Project
+
+    d = EngineSession.new_project()
+    assert d == Project().to_dict() == Project.from_dict(d).to_dict()
+    assert d["symmetry"] is None and d["limbs"] == [] and d["front"] == "+Y"
+    json.dumps(d)                      # llega a la página como JSON
+
+
+def test_a_new_project_with_the_pieces_picked_in_the_viewer_builds_the_doll():
+    """El flujo del escritorio en la web: STL solo → proyecto nuevo + planos elegidos (los de demo_project) → figura."""
+    from afm.project import demo_project
+
+    d = EngineSession.new_project()
+    demo = demo_project().to_dict()
+    for k in ("symmetry", "limbs", "head"):
+        d[k] = demo[k]
+    s = _doll_session()
+    r = s.build(d, name="nueva")
+    assert any(n.endswith(".stl") for n in r["archivos"]) and "validacion" in r["informe"]
+    with zipfile.ZipFile(io.BytesIO(r["zip"])) as z:
+        assert any(n.endswith(".stl") for n in z.namelist())
+    s.close()

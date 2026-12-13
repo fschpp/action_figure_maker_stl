@@ -111,6 +111,8 @@ def _pack_pose(r):
       g.set("_arg", JSON.stringify({ crown_z: crownZ ?? null, ref_height: refHeight ?? 100 }));
       return JSON.parse(py.runPython("json.dumps(_s.figure_frame(**json.loads(_arg)))"));
     },
+    // Proyecto nuevo con los valores por defecto del escritorio (afm.webapi.new_project).
+    newProject() { return py.runPython("json.dumps(_s.new_project())"); },
     // Miembro (brazo/pierna) con el plano por 3 puntos YA en el marco de la figura (afm.webapi.new_limb).
     newLimb(name, kind, points) {
       g.set("_arg", JSON.stringify({ name, kind, p0: points[0], p1: points[1], p2: points[2] }));

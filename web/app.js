@@ -94,7 +94,7 @@ function applyBusy() {
   $("#cancel").hidden = !running;
   sync();
 }
-function busy(on) { running = on; applyBusy(); }
+function busy(on) { if (on) recordEdits(); running = on; if (!on) rebaseline(); applyBusy(); }
 window.addEventListener("pageshow", applyBusy);
 function parsedProject() { try { return projText ? JSON.parse(projText) : null; } catch { return null; } }
 // Lista lo que el proyecto cita por ruta y si ya está adjunto (se calcula en la página: no hace falta cargar el motor).
@@ -217,6 +217,12 @@ function renderShell() {
   const dl = $("#download"), ex = $("#export-top"), ok = !$("#result").hidden && !!dl.href;
   ex.setAttribute("aria-disabled", ok ? "false" : "true");
   if (ok) { ex.href = dl.href; ex.download = dl.download || "figura.zip"; } else ex.removeAttribute("href");
+  const ed = editorOpen();
+  $("#undo").disabled = running || ed || hist.i <= 0;
+  $("#redo").disabled = running || ed || hist.i >= hist.stack.length - 1;
+  $("#undo").title = hist.i > 0 ? `Deshacer: ${hist.stack[hist.i].label} (Ctrl+Z)` : "Deshacer (Ctrl+Z)";
+  $("#redo").title = hist.i < hist.stack.length - 1 ? `Rehacer: ${hist.stack[hist.i + 1].label} (Ctrl+Mayús+Z)` : "Rehacer (Ctrl+Mayús+Z)";
+  $("#save-proj").disabled = running || !projText;
   const vacio = !$("#vista").hidden;
   if ($("#vacio").hidden !== vacio) $("#vacio").hidden = vacio;      // solo si cambia: escribir `hidden` (aunque sea igual) dispara el MutationObserver de syncStage
 }
@@ -231,6 +237,7 @@ for (const b of document.querySelectorAll("[data-menu]")) b.addEventListener("cl
   $("#menu-abrir").open = false;
   const what = b.dataset.menu;
   if (what === "catalogo") return goStep("catalogo");
+  if (what === "proj-new") return run(newProject);
   goStep("figura");
   if (what === "demo") $("#demo").click(); else $("#" + what).click();
 });
@@ -244,6 +251,96 @@ function syncStage() {
 new MutationObserver(syncStage).observe(document.querySelector(".stage-col"), { subtree: true, attributes: true, attributeFilter: ["hidden"] });
 // Todo cambio hecho con la interfaz puede dejar la figura desactualizada o cambiar un estado del riel.
 for (const t of ["click", "change", "input", "pointerup"]) document.addEventListener(t, () => setTimeout(renderShell, 30), true);
+
+// --- Deshacer / rehacer (G3): historial de lo elegido en el visor (planos, coronilla, frente, siluetas, recortes) ---
+const HISTORY_MAX = 100;
+const hist = { stack: [], i: -1 };
+const snapEdits = () => JSON.stringify({ symPts: edits.symPts, crown_z: edits.crown_z, front: edits.front, limbs: [...edits.limbs], headPts: edits.headPts,
+  waistPts: edits.waistPts, polys: [...edits.polys], trims: edits.trims });
+const EDIT_LABELS = { symPts: "plano de simetría", crown_z: "coronilla", front: "frente", limbs: "plano de un miembro", headPts: "plano del cuello",
+  waistPts: "plano de la cintura", polys: "silueta", trims: "recorte" };
+function describeEdit(prev, next) {
+  const a = JSON.parse(prev), b = JSON.parse(next), same = (k) => JSON.stringify(a[k]) === JSON.stringify(b[k]);
+  const k = Object.keys(EDIT_LABELS).find((x) => !same(x));
+  if (k === "limbs") { const names = new Set([...a.limbs, ...b.limbs].map(([n]) => n)); const n = [...names].find((x) => JSON.stringify(a.limbs.find(([m]) => m === x)) !== JSON.stringify(b.limbs.find(([m]) => m === x))); return `plano del ${n}`; }
+  return EDIT_LABELS[k] ?? "cambio";
+}
+function resetHistory() { hist.stack = [{ s: snapEdits(), label: "inicio" }]; hist.i = 0; }
+function rebaseline() { if (hist.stack.length) hist.stack[hist.i].s = snapEdits(); }      // cambios que hizo la propia página (p. ej. descartar una silueta vencida)
+function recordEdits() {
+  if (running || !hist.stack.length) return;
+  const s = snapEdits(), cur = hist.stack[hist.i];
+  if (s === cur.s) return;
+  hist.stack.splice(hist.i + 1);
+  hist.stack.push({ s, label: describeEdit(cur.s, s) });
+  if (hist.stack.length > HISTORY_MAX) hist.stack.shift();
+  hist.i = hist.stack.length - 1;
+  renderShell();
+}
+const editorOpen = () => !$("#sil-editor").hidden || !$("#rc-editor").hidden;      // los editores 2D tienen su propio deshacer
+// Dibuja en el visor los planos que hay en `edits` (y borra los de `oldNames`: miembros que ya no están).
+function drawEditPlanes(oldNames = []) {
+  if (!viewer) return;
+  viewer.cancelPicking(); viewer.clearMarkers();
+  for (const k of new Set(["sim", "headPts", "waistPts", ...oldNames, ...edits.limbs.keys()])) viewer.showPlane(null, 0, k);
+  const draw = (pts, label, color, key) => { try { viewer.showPlane(planeFromPoints(...pts, label), color, key); } catch { /* puntos que ya no definen un plano: no se dibuja */ } };
+  if (edits.symPts) draw(edits.symPts, "simetría", 0x3fa9f5, "sim");
+  for (const [name, { pts }] of edits.limbs) draw(pts, name, 0xf5a83f, name);
+  if (edits.headPts) draw(edits.headPts, "cuello", 0x6fb7ff, "headPts");
+  if (edits.waistPts) draw(edits.waistPts, "cintura", 0x7bd88f, "waistPts");
+}
+function applyEdits(d, oldNames) {
+  Object.assign(edits, { symPts: d.symPts, crown_z: d.crown_z, front: d.front, headPts: d.headPts, waistPts: d.waistPts, limbs: new Map(d.limbs), polys: new Map(d.polys), trims: d.trims });
+  drawEditPlanes(oldNames);
+  const base = (() => { try { return JSON.parse(projText ?? "{}"); } catch { return {}; } })();
+  $("#front").value = edits.front ?? base.front ?? "+Y";
+  applyHalf(); fillSilLimbs(); renderTrims(); renderShell();
+}
+// Vuelve a empezar (STL nuevo, proyecto abierto o nuevo): borra lo elegido y el historial.
+function resetEdits() {
+  const old = [...edits.limbs.keys()];
+  applyEdits({ symPts: null, crown_z: null, front: null, headPts: null, waistPts: null, limbs: [], polys: [], trims: [] }, old);
+  resetHistory(); renderShell();
+}
+function stepHistory(dir) {
+  if (running || editorOpen()) return;
+  recordEdits();                                       // lo último que se eligió y todavía no se anotó
+  const to = hist.i + dir;
+  if (to < 0 || to >= hist.stack.length) return;
+  const old = [...edits.limbs.keys()];
+  hist.i = to;
+  applyEdits(JSON.parse(hist.stack[to].s), old);
+  $("#pickinfo").textContent = dir < 0 ? `Deshecho: ${hist.stack[to + 1].label}.` : `Rehecho: ${hist.stack[to].label}.`;
+}
+$("#undo").addEventListener("click", () => stepHistory(-1));
+$("#redo").addEventListener("click", () => stepHistory(+1));
+document.addEventListener("keydown", (ev) => {
+  if (!(ev.ctrlKey || ev.metaKey) || ev.altKey) return;
+  const k = ev.key.toLowerCase();
+  if (k !== "z" && k !== "y") return;
+  if (ev.target.closest?.("input:not([type=checkbox]):not([type=range]):not([type=color]), textarea, select, [contenteditable]")) return;   // ahí Ctrl+Z es del campo
+  ev.preventDefault();
+  stepHistory(k === "y" || ev.shiftKey ? +1 : -1);
+});
+setInterval(recordEdits, 250);
+resetHistory();
+
+// --- Guardar proyecto (G3): el proyecto abierto más lo elegido en el visor, en el formato del programa de escritorio ---
+let projName = null, stlFileName = null;
+const projNote = (t) => { $("#projinfo").textContent = t; };
+$("#save-proj").addEventListener("click", () => run(async () => {
+  const merged = JSON.stringify(JSON.parse(await projectWithPicks()), null, 2);
+  const name = (stlFileName ? stlFileName.replace(/\.stl$/i, "") : "figura") + ".proyecto";
+  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([merged], { type: "application/json" })), download: name });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  log(`Proyecto guardado como «${name}» (el mismo formato del programa de escritorio: se abre allá o acá).`);
+}));
+async function newProject() {
+  projText = await call("new_project"); projName = null;
+  projNote("Proyecto nuevo con los valores por defecto: los planos que marques en el visor se suman al generar o al guardar.");
+  resetEdits(); fillSilLimbs(); sync();
+}
 goStep(STEPS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "figura");
 applyBusy();   // estado inicial de todos los botones (y de los de perfiles, que dependen de sync())
 
@@ -353,8 +450,9 @@ $("#stl").addEventListener("change", async (ev) => {
     log(`Error: el STL pesa ${(f.size / 1048576).toFixed(0)} MB (el máximo en el navegador es ${MAX_STL_BYTES / 1048576} MB): reducilo a ~10 000 triángulos con MeshLab, Blender o similar antes de cargarlo.`);
     ev.target.value = ""; return;
   }
-  stlBytes = new Uint8Array(await f.arrayBuffer()); $("#stlinfo").textContent = "";
-  showInViewer(stlBytes);
+  stlBytes = new Uint8Array(await f.arrayBuffer()); $("#stlinfo").textContent = ""; stlFileName = f.name;
+  await showInViewer(stlBytes);
+  resetEdits();              // los puntos elegidos eran de la figura anterior
   await run(async () => {
     const info = stlInfo = await call("load_stl", { bytes: stlBytes.slice() });   // copia: la original queda disponible en la página
     stlStale = false;          // el motor (nuevo, si hubo «Cancelar») ya tiene este STL
@@ -363,6 +461,7 @@ $("#stl").addEventListener("change", async (ev) => {
     const h = info.alto_mm, alto = (h < 20 || h > 500) ? `${h.toPrecision(3)} unidades de alto (se escala a 100 mm)` : `${h.toFixed(1)} mm de alto`;
     $("#stlinfo").textContent = `${info.triangulos} triángulos, ${alto}, ${info.estanca ? "estanca" : "NO estanca"}`;
     $("#decimate").hidden = !info.pesado;     // STL pesado: se ofrece reducirlo antes de generar
+    if (!projText) await newProject();        // como en el escritorio: el STL solo alcanza para empezar
   });
 });
 $("#decimate").addEventListener("click", () => run(async () => {
@@ -375,9 +474,9 @@ $("#decimate").addEventListener("click", () => run(async () => {
   $("#decimate").hidden = true;
 }));
 async function loadProjectFile(f) {
-  projText = await f.text();
-  try { JSON.parse(projText); } catch { projText = null; log("El proyecto no es un JSON válido."); }
-  fillSilLimbs(); sync();
+  projText = await f.text(); projName = f.name;
+  try { JSON.parse(projText); projNote(`Proyecto: ${f.name}.`); } catch { projText = null; projNote(`«${f.name}» no es un proyecto válido.`); log("El proyecto no es un JSON válido."); }
+  resetEdits(); fillSilLimbs(); sync();      // abrir un proyecto es empezar de él: lo elegido antes en el visor ya no aplica
 }
 $("#refsel").addEventListener("change", async (ev) => {
   for (const f of ev.target.files) {
