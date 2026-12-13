@@ -475,3 +475,22 @@ def test_a_new_project_with_the_pieces_picked_in_the_viewer_builds_the_doll():
     with zipfile.ZipFile(io.BytesIO(r["zip"])) as z:
         assert any(n.endswith(".stl") for n in z.namelist())
     s.close()
+
+
+def test_params_changed_in_the_page_reach_the_build():
+    """Lo que escribe el paso «Parámetros» de la página (pasador completo, booleano, clic parcial) lo usa el motor."""
+    from afm.project import demo_project
+
+    d = EngineSession.new_project()
+    demo = demo_project().to_dict()
+    for k in ("symmetry", "limbs", "head"):
+        d[k] = demo[k]
+    d["params"] = {**d["params"], "clearance": 0.6, "hip_pin": {"shaft_d": 5.0, "shaft_len": 4.1, "head_d": 7.0, "head_h": 2.5},
+                   "detent": {"n_notches": 6}}
+    s = _doll_session()
+    r = s.build(d, name="params")
+    assert any(n.endswith(".stl") for n in r["archivos"])
+    with zipfile.ZipFile(io.BytesIO(r["zip"])) as z:
+        echoed = json.loads(z.read("params.proyecto"))["params"]
+    assert echoed["clearance"] == 0.6 and echoed["hip_pin"]["head_d"] == 7.0
+    s.close()

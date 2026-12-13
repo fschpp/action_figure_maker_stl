@@ -1,3 +1,21 @@
+## Current Focus — Interfaz tipo escritorio, entrega G4: paso «Parámetros» (2026-12-13, rama `web_r`, sobre origin/main 5e70bfa)
+**Objetivo inmediato.** Traer a la web el paso «Parámetros» del escritorio (lo único grande que faltaba del riel): la lista de 49 parámetros por grupos, con búsqueda y ↺, integrada al historial, al guardado del proyecto y a «Generar».
+
+### Todo List
+- [x] Done: origin/main = 5e70bfa (G3 mergeado)
+- [x] Done: `src/afm/webparams.py` + `web/param_fields.json` (49 campos, generado) + `tests/test_webparams.py` (3 ✓, incluye «el archivo está al día»)
+- [x] Done: `web/params.js` + `web/tests/params_node.mjs` 9 ✓ (registrado en `web-browser.yml`)
+- [x] Done: `index.html` (paso «Parámetros» en el riel y panel), `styles.css`, `app.js` (formulario, historial, huella, proyecto, perfiles)
+- [x] Done: `browser_dom.mjs` 44 pasos ✓ (paso nuevo de parámetros); `browser_cancel_real.mjs` 4 ✓ con Pyodide real; `tests/test_webapi.py::test_params_changed_in_the_page_reach_the_build` ✓
+- [ ] Todo: ver el panel en el Firefox del dueño
+- [ ] Todo (sin decidir): «tipo de articulación por lugar» (`Params.joints`) y vista previa de la articulación
+
+### Latest Blockers/Discoveries
+- `gui.controller` y `gui.param_meta` se importan sin GTK (probado con `sys.modules["gi"] = None`): se reutilizan en vez de duplicar las 49 filas.
+- El escritorio guarda los booleanos como 0/1 (`set_param` hace `float`); la página escribe `true`/`false` y lee ambos.
+- Los pasadores son `PinSpec` (sin valores por defecto): si el proyecto trae un pasador parcial o ninguno, la página completa las cuatro medidas antes de escribir una.
+- El Stop hook pide push; no se hace (el dueño recibe parches `git am`).
+
 ## Current Focus — Interfaz tipo escritorio, entrega G3: deshacer/rehacer y abrir/guardar proyecto (2026-12-13, rama `web_q`, sobre origin/main 6e2579d)
 **Objetivo inmediato.** Cerrar la serie G: ↶ ↷ y Ctrl+Z en la barra superior, «Guardar proyecto» y proyecto nuevo automático al cargar solo un STL, como el escritorio.
 

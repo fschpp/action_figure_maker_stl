@@ -3,6 +3,7 @@ import { referencedFiles, refsProblem, baseName } from "./refs.js";
 import { initVersionUI } from "./version.js";
 import { downloadCatalog, listCatalog, parseRepo } from "./github.js";
 import { wantedFile, describeCatalog, baseColors, colorChanges, bambuOptions, batches, MAX_CATALOG_BYTES, MAX_FILE_BYTES } from "./armar.js";
+import { clampValue, effective, formatValue, isModified, matches, modifiedKeys, sameValue, withParams } from "./params.js";
 import { cleanName, extractProfile, applyProfile, loadProfiles, storeProfiles, exportProfiles, importProfiles } from "./profiles.js";
 const $ = (s) => document.querySelector(s);
 const log = (t) => { $("#log").textContent += t + "\n"; };
@@ -14,7 +15,7 @@ const pending = new Map();
 let ready = null;          // promesa de init (se inicia con el primer uso)
 const MAX_STL_BYTES = 75 * 1024 * 1024;   // = webapi.MAX_STL_BYTES
 let stlBytes = null, projText = null;
-const edits = { symPts: null, crown_z: null, front: null, limbs: new Map(), headPts: null, waistPts: null, polys: new Map(), trims: [] };   // puntos crudos elegidos en el visor
+const edits = { symPts: null, crown_z: null, front: null, limbs: new Map(), headPts: null, waistPts: null, polys: new Map(), trims: [], params: new Map() };   // lo elegido en el visor (puntos crudos) y los parámetros cambiados (clave → valor)
 const refFiles = new Map();   // archivos que cita el proyecto (cabeza, mano, pie): nombre → { bytes, sent }; `sent` = ya está en el motor
 const catFiles = new Map();   // carpeta del catálogo: ruta relativa → { bytes, sent } (como `refFiles`: `sent` = ya está en el motor)
 let catBusy = false;       // bajando un catálogo de GitHub
@@ -96,6 +97,10 @@ function applyBusy() {
 }
 function busy(on) { if (on) recordEdits(); running = on; if (!on) rebaseline(); applyBusy(); }
 window.addEventListener("pageshow", applyBusy);
+// El proyecto cargado con los parámetros cambiados en el paso «Parámetros» ya aplicados (sin lo elegido en el visor).
+function projectWithParams() {
+  return edits.params.size && paramFields && projText ? JSON.stringify(withParams(JSON.parse(projText), edits.params, paramFields)) : projText;
+}
 function parsedProject() { try { return projText ? JSON.parse(projText) : null; } catch { return null; } }
 // Lista lo que el proyecto cita por ruta y si ya está adjunto (se calcula en la página: no hace falta cargar el motor).
 function renderRefs() {
@@ -113,6 +118,7 @@ function sync() {
   $("#buildhint").textContent = falta ? `(${falta})` : "";
   renderRefs();
   renderProfiles();
+  renderParams();
   $("#cat-build").disabled = running || !cat?.recetas.length;
   $("#cat-gh-load").disabled = running || catBusy;
   renderShell();
@@ -142,13 +148,14 @@ function persistProfiles() {
 function pfAction(fn) { try { fn(); } catch (e) { pfInfo(e.message); } }
 $("#pf-save").addEventListener("click", () => pfAction(() => {
   const name = cleanName($("#pf-name").value), existed = name in profiles;
-  profiles[name] = extractProfile(projText);
+  profiles[name] = extractProfile(projectWithParams());
   persistProfiles(); $("#pf-list").value = name;
   if (!$("#pf-info").textContent.startsWith("Este navegador")) pfInfo(`Perfil «${name}» ${existed ? "actualizado" : "guardado"} (${Object.keys(profiles[name]).length} parámetros).`);
 }));
 $("#pf-apply").addEventListener("click", () => pfAction(() => {
   const name = $("#pf-list").value;
   projText = applyProfile(projText, profiles[name]);
+  edits.params.clear(); rebaseline(); renderParams();      // el perfil reemplaza los parámetros: lo cambiado a mano antes ya no aplica
   pfInfo(`Perfil «${name}» aplicado al proyecto cargado: «Generar» usa sus parámetros${profiles[name].ref_height ? ` (altura de referencia ${profiles[name].ref_height} mm)` : ""}. El archivo del proyecto no se modifica.`);
 }));
 $("#pf-del").addEventListener("click", () => pfAction(() => {
@@ -172,7 +179,7 @@ $("#pf-import").addEventListener("change", async (ev) => {
 });
 
 // --- Armazón de la ventana (como el escritorio): riel de pasos con su estado, menú «Abrir», «Exportar», aviso de figura desactualizada ---
-const STEPS = ["figura", "planos", "miembros", "recortes", "generar", "catalogo", "probetas", "perfiles"];
+const STEPS = ["figura", "planos", "miembros", "parametros", "recortes", "generar", "catalogo", "probetas", "perfiles"];
 const STATE_ICON = { pend: "○", ok: "✓", aviso: "⚠", viejo: "⟳", listo: "▶" };
 let step = "figura";
 function goStep(name) {
@@ -186,7 +193,7 @@ function goStep(name) {
 let builtKey = null;     // huella de lo que se pidió en la última generación con «Generar» (para el aviso de «desactualizada»)
 function fingerprint() {
   const e = edits;
-  return JSON.stringify([projText, stlBytes?.length ?? null, e.symPts, e.crown_z, e.front, [...e.limbs], e.headPts, e.waistPts, [...e.polys], e.trims, [...refFiles.keys()]]);
+  return JSON.stringify([projText, stlBytes?.length ?? null, e.symPts, e.crown_z, e.front, [...e.limbs], e.headPts, e.waistPts, [...e.polys], e.trims, [...e.params], [...refFiles.keys()]]);
 }
 const isStale = () => builtKey !== null && !running && fingerprint() !== builtKey;
 function stepStates() {
@@ -195,6 +202,7 @@ function stepStates() {
   st.figura = loaded && projText ? "ok" : loaded || projText ? "aviso" : "pend";
   st.planos = !loaded ? "pend" : edits.symPts || p?.symmetry ? "ok" : "pend";
   st.miembros = !loaded ? "pend" : limbNames().length ? "ok" : "aviso";
+  st.parametros = paramFields && modifiedKeys(p?.params, edits.params, paramFields).length ? "ok" : "pend";
   st.recortes = edits.trims.length || (p?.trims ?? []).length ? "ok" : "pend";
   const falta = !stlBytes || !projText || refsProblem(p, new Set(refFiles.keys()));
   st.generar = running ? "pend" : isStale() ? "viejo" : builtKey !== null ? "ok" : !falta ? "listo" : loaded && projText ? "aviso" : "pend";
@@ -252,17 +260,110 @@ new MutationObserver(syncStage).observe(document.querySelector(".stage-col"), { 
 // Todo cambio hecho con la interfaz puede dejar la figura desactualizada o cambiar un estado del riel.
 for (const t of ["click", "change", "input", "pointerup"]) document.addEventListener(t, () => setTimeout(renderShell, 30), true);
 
+// --- Parámetros (G4): la lista del escritorio (`param_fields.json`, generada con `python -m afm.webparams`) como formulario por grupos ---
+let paramFields = null, paramGroups = [], paramSig = null;
+const pmInfo = (t) => { $("#pm-info").textContent = t; };
+const baseParams = () => parsedProject()?.params;
+const paramValue = (f) => edits.params.has(f.key) ? edits.params.get(f.key) : effective(baseParams(), f);
+function setParam(f, value) {          // value ya válido (en rango); un valor igual al del proyecto no cuenta como cambio
+  if (sameValue(f, value, effective(baseParams(), f))) edits.params.delete(f.key); else edits.params.set(f.key, value);
+}
+function paramMarks() {          // «modificado» (distinto del valor por defecto) y contadores por grupo, sin reconstruir el formulario
+  const list = $("#pm-list"); if (!list || !paramFields) return;
+  let total = 0;
+  for (const g of list.querySelectorAll(".pm-grupo")) {
+    let n = 0;
+    for (const row of g.querySelectorAll(".pm-fila")) {
+      const f = paramFields.find((x) => x.key === row.dataset.key), v = paramValue(f), mod = isModified(f, v);
+      row.classList.toggle("mod", mod); if (mod) n++;
+      row.querySelector(".pm-rev").disabled = !mod;
+      const inp = row.querySelector("input");
+      if (document.activeElement !== inp && !f.bool) inp.value = Number(v).toFixed(f.dec);
+      if (f.bool) inp.checked = !!v;
+    }
+    g.querySelector("summary .pm-n").textContent = n ? ` · ${n} cambiado${n > 1 ? "s" : ""}` : "";
+    total += n;
+  }
+  $("#pm-reset").disabled = running || !total;
+  pmInfo(total ? `${total} parámetro${total > 1 ? "s" : ""} distinto${total > 1 ? "s" : ""} del valor por defecto. Cualquier cambio deja la figura generada desactualizada: hay que «Generar» de nuevo.` : "Todos los parámetros tienen su valor por defecto.");
+}
+function renderParams() {
+  const list = $("#pm-list"); if (!list || !paramFields) return;
+  const sig = JSON.stringify([baseParams() ?? null, [...edits.params]]);
+  if (paramSig === sig && list.children.length) return;
+  paramSig = sig;
+  if (!list.children.length) {
+    for (const g of paramGroups) {
+      const fs = paramFields.filter((f) => f.group === g); if (!fs.length) continue;
+      const d = document.createElement("details"); d.className = "pm-grupo"; d.dataset.group = g; d.open = g === paramGroups[0];
+      const sm = document.createElement("summary"); sm.append(g); const n = document.createElement("span"); n.className = "pm-n"; sm.append(n); d.append(sm);
+      for (const f of fs) {
+        const row = document.createElement("div"); row.className = "pm-fila"; row.dataset.key = f.key;
+        const lab = document.createElement("label"); lab.title = f.help; lab.append(f.label + " ");
+        const inp = document.createElement("input"); inp.id = "pm-" + f.key.replaceAll(".", "-");
+        if (f.bool) inp.type = "checkbox";
+        else { inp.type = "number"; inp.min = f.min; inp.max = f.max; inp.step = f.step; inp.inputMode = "decimal"; }
+        lab.append(inp);
+        const rev = document.createElement("button"); rev.type = "button"; rev.className = "icono pm-rev"; rev.textContent = "↺";
+        rev.title = `Volver al valor por defecto (${formatValue(f, f.default)})`;
+        const help = document.createElement("p"); help.className = "hint pm-ayuda"; help.textContent = f.help;
+        row.append(lab, rev, help); d.append(row);
+        inp.addEventListener("input", () => {
+          const raw = f.bool ? null : Number(inp.value.replace(",", ".")), v = f.bool ? inp.checked : clampValue(f, inp.value);
+          const ok = f.bool || (inp.value.trim() !== "" && Number.isFinite(raw) && raw >= f.min && raw <= f.max);
+          inp.setAttribute("aria-invalid", ok ? "false" : "true");
+          if (!ok) return;              // fuera de rango o a medio escribir: no se cambia nada todavía
+          setParam(f, v); paramSig = JSON.stringify([baseParams() ?? null, [...edits.params]]); paramMarks(); renderShell();
+        });
+        inp.addEventListener("change", () => {      // al salir del campo: lo escrito se lleva al rango y al paso
+          if (!f.bool) { const v = clampValue(f, inp.value); if (v !== null) setParam(f, v); inp.removeAttribute("aria-invalid"); }
+          paramSig = JSON.stringify([baseParams() ?? null, [...edits.params]]); paramMarks(); renderShell();
+        });
+        rev.addEventListener("click", () => { setParam(f, f.default); paramSig = JSON.stringify([baseParams() ?? null, [...edits.params]]); paramMarks(); renderShell(); });
+      }
+      list.append(d);
+    }
+    filterParams();
+  }
+  paramMarks();
+}
+function filterParams() {
+  const q = $("#pm-q").value; let shown = 0;
+  for (const g of $("#pm-list").querySelectorAll(".pm-grupo")) {
+    let n = 0;
+    for (const row of g.querySelectorAll(".pm-fila")) { const vis = matches(q, paramFields.find((x) => x.key === row.dataset.key)); row.hidden = !vis; if (vis) n++; }
+    g.hidden = !n; shown += n;
+    if (q.trim() && n) g.open = true;
+  }
+  if (q.trim()) $("#pm-info").textContent = shown ? `${shown} parámetro${shown > 1 ? "s" : ""} coinciden con «${q.trim()}».` : `Ningún parámetro coincide con «${q.trim()}».`;
+  else paramMarks();
+}
+$("#pm-q").addEventListener("input", () => { if (paramFields) filterParams(); });
+$("#pm-reset").addEventListener("click", () => {
+  if (!paramFields) return;
+  for (const f of paramFields) if (isModified(f, paramValue(f))) setParam(f, f.default);
+  paramSig = null; renderParams(); renderShell();
+});
+fetch(new URL("param_fields.json", import.meta.url)).then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then((d) => {
+  paramFields = d.fields; paramGroups = d.groups; paramSig = null; renderParams(); renderShell();
+}).catch((e) => { pmInfo("No se pudo leer la lista de parámetros (" + e.message + "). Recargá la página."); });
+
 // --- Deshacer / rehacer (G3): historial de lo elegido en el visor (planos, coronilla, frente, siluetas, recortes) ---
 const HISTORY_MAX = 100;
 const hist = { stack: [], i: -1 };
 const snapEdits = () => JSON.stringify({ symPts: edits.symPts, crown_z: edits.crown_z, front: edits.front, limbs: [...edits.limbs], headPts: edits.headPts,
-  waistPts: edits.waistPts, polys: [...edits.polys], trims: edits.trims });
+  waistPts: edits.waistPts, polys: [...edits.polys], trims: edits.trims, params: [...edits.params] });
 const EDIT_LABELS = { symPts: "plano de simetría", crown_z: "coronilla", front: "frente", limbs: "plano de un miembro", headPts: "plano del cuello",
-  waistPts: "plano de la cintura", polys: "silueta", trims: "recorte" };
+  waistPts: "plano de la cintura", polys: "silueta", trims: "recorte", params: "parámetro" };
 function describeEdit(prev, next) {
   const a = JSON.parse(prev), b = JSON.parse(next), same = (k) => JSON.stringify(a[k]) === JSON.stringify(b[k]);
   const k = Object.keys(EDIT_LABELS).find((x) => !same(x));
   if (k === "limbs") { const names = new Set([...a.limbs, ...b.limbs].map(([n]) => n)); const n = [...names].find((x) => JSON.stringify(a.limbs.find(([m]) => m === x)) !== JSON.stringify(b.limbs.find(([m]) => m === x))); return `plano del ${n}`; }
+  if (k === "params") {
+    const A = new Map(a.params), B = new Map(b.params), keys = [...new Set([...A.keys(), ...B.keys()])].filter((x) => A.get(x) !== B.get(x));
+    const f = keys.length === 1 && paramFields?.find((x) => x.key === keys[0]);
+    return f ? `parámetro «${f.label}»` : `${keys.length} parámetros`;
+  }
   return EDIT_LABELS[k] ?? "cambio";
 }
 function resetHistory() { hist.stack = [{ s: snapEdits(), label: "inicio" }]; hist.i = 0; }
@@ -290,16 +391,16 @@ function drawEditPlanes(oldNames = []) {
   if (edits.waistPts) draw(edits.waistPts, "cintura", 0x7bd88f, "waistPts");
 }
 function applyEdits(d, oldNames) {
-  Object.assign(edits, { symPts: d.symPts, crown_z: d.crown_z, front: d.front, headPts: d.headPts, waistPts: d.waistPts, limbs: new Map(d.limbs), polys: new Map(d.polys), trims: d.trims });
+  Object.assign(edits, { symPts: d.symPts, crown_z: d.crown_z, front: d.front, headPts: d.headPts, waistPts: d.waistPts, limbs: new Map(d.limbs), polys: new Map(d.polys), trims: d.trims, params: new Map(d.params ?? []) });
   drawEditPlanes(oldNames);
   const base = (() => { try { return JSON.parse(projText ?? "{}"); } catch { return {}; } })();
   $("#front").value = edits.front ?? base.front ?? "+Y";
-  applyHalf(); fillSilLimbs(); renderTrims(); renderShell();
+  applyHalf(); fillSilLimbs(); renderTrims(); renderParams(); renderShell();
 }
 // Vuelve a empezar (STL nuevo, proyecto abierto o nuevo): borra lo elegido y el historial.
 function resetEdits() {
   const old = [...edits.limbs.keys()];
-  applyEdits({ symPts: null, crown_z: null, front: null, headPts: null, waistPts: null, limbs: [], polys: [], trims: [] }, old);
+  applyEdits({ symPts: null, crown_z: null, front: null, headPts: null, waistPts: null, limbs: [], polys: [], trims: [], params: [] }, old);
   resetHistory(); renderShell();
 }
 function stepHistory(dir) {
@@ -601,6 +702,10 @@ $("#cat-build").addEventListener("click", () => run(async () => {
 // Lo elegido en el visor está en coordenadas del STL crudo; los planos del proyecto, en el marco de la figura
 // normalizada (escala, pies en z=0, centrada). El motor da la transformación (frame) y el miembro por defecto (new_limb).
 async function projectWithPicks() {
+  const text = await projectWithPicksCore();
+  return edits.params.size && paramFields ? JSON.stringify(withParams(JSON.parse(text), edits.params, paramFields), null, 2) : text;
+}
+async function projectWithPicksCore() {
   const base = JSON.parse(projText);
   const picked = edits.symPts || edits.limbs.size || edits.headPts || edits.waistPts || edits.polys.size || edits.trims.length;
   if (!picked && edits.crown_z == null && !edits.front) return projText;

@@ -743,6 +743,79 @@ try {
     await pg2.close(); await pg.close();
   });
 
+  await step("Parámetros: la lista del escritorio por grupos, cambios con ↺, búsqueda, historial y proyecto guardado con ellos", async () => {
+    const pg = await pageWith(STUB_WORKER);
+    await pg.locator("#stl").setInputFiles({ name: "caja.stl", mimeType: "model/stl", buffer: boxStl() });
+    await pg.waitForFunction(() => !document.querySelector("#build").disabled && document.querySelector("#stlinfo").textContent);
+    await pg.waitForFunction(() => document.querySelectorAll("#pm-list .pm-fila").length === 49);
+    assert.equal(await pg.locator("#pm-list .pm-grupo").count(), 9);
+    assert.equal(await pg.locator("#pm-list .pm-grupo summary").first().innerText(), "Generales");
+    const estado = () => pg.evaluate(() => document.querySelector('.paso[data-step="parametros"]').dataset.estado);
+    assert.equal(await estado(), "pend", "con los valores por defecto no hay nada cambiado");
+    assert.equal(await pg.inputValue("#pm-clearance"), "0.50");
+    assert.equal(await pg.locator("#pm-torso_mirror").isChecked(), true);
+    // un cambio: marca «modificado», avisa, cuenta en el grupo y queda en el historial
+    await pg.fill("#pm-clearance", "0.8");
+    await pg.waitForFunction(() => document.querySelector('.pm-fila[data-key="clearance"]').classList.contains("mod"));
+    assert.match(await pg.locator("#pm-info").innerText(), /1 parámetro distinto del valor por defecto/);
+    assert.match(await pg.locator('.pm-grupo[data-group="Generales"] summary').innerText(), /1 cambiado/);
+    assert.equal(await estado(), "ok");
+    await pg.waitForFunction(() => /Deshacer: parámetro «Holgura miembro–cavidad \(mm\)»/.test(document.querySelector("#undo").title));
+    // fuera de rango: no se aplica hasta salir del campo, donde se lleva al máximo
+    await pg.fill("#pm-clearance", "99");
+    assert.equal(await pg.getAttribute("#pm-clearance", "aria-invalid"), "true");
+    assert.equal(await pg.evaluate(() => document.querySelector('.pm-fila[data-key="clearance"]').classList.contains("mod")), true, "sigue valiendo 0,8");
+    await pg.locator("#pm-clearance").blur();
+    assert.equal(await pg.inputValue("#pm-clearance"), "1.50");
+    await pg.fill("#pm-clearance", "0.8");
+    // el valor llega al motor y al archivo guardado; un pasador incompleto se completa
+    await pg.fill("#pm-hip_pin-head_d", "7.5");
+    await pg.click("#pm-torso_mirror");
+    await pg.click("#build");
+    await pg.waitForFunction(() => !document.querySelector("#result").hidden);
+    const sent = JSON.parse(JSON.parse(await pg.evaluate(() => document.querySelector("#report").textContent.replace(/^[^\n]*\n/, ""))).proyecto).params;
+    assert.equal(sent.clearance, 0.8);
+    assert.equal(sent.torso_mirror, false);
+    assert.deepEqual(Object.keys(sent.hip_pin).sort(), ["head_d", "head_h", "shaft_d", "shaft_len"]);
+    assert.equal(sent.hip_pin.head_d, 7.5);
+    assert.equal(await pg.locator("#stale").isHidden(), true, "recién generada");
+    await pg.fill("#pm-burr", "1");
+    await pg.waitForFunction(() => !document.querySelector("#stale").hidden);        // cambiar un parámetro deja la figura desactualizada
+    const [dl] = await Promise.all([pg.waitForEvent("download"), pg.click("#save-proj")]);
+    const saved = JSON.parse(fs.readFileSync(await dl.path(), "utf8")).params;
+    assert.deepEqual([saved.clearance, saved.burr, saved.torso_mirror, saved.hip_pin.head_d], [0.8, 1, false, 7.5]);
+    // ↺ de una fila y «Restablecer todos»
+    await pg.click('.pm-fila[data-key="burr"] .pm-rev');
+    assert.equal(await pg.inputValue("#pm-burr"), "0.66");
+    assert.equal(await pg.evaluate(() => document.querySelector('.pm-fila[data-key="burr"]').classList.contains("mod")), false);
+    await pg.click("#pm-reset");
+    assert.equal(await pg.inputValue("#pm-clearance"), "0.50");
+    assert.equal(await pg.locator("#pm-torso_mirror").isChecked(), true);
+    assert.equal(await estado(), "pend");
+    assert.match(await pg.locator("#pm-info").innerText(), /Todos los parámetros tienen su valor por defecto/);
+    // deshacer devuelve lo restablecido (un solo paso para el lote)
+    await pg.evaluate(() => document.activeElement?.blur());
+    await pg.waitForFunction(() => !document.querySelector("#undo").disabled);
+    await pg.click("#undo");
+    assert.equal(await pg.inputValue("#pm-clearance"), "0.80");
+    assert.equal(await pg.locator("#pm-torso_mirror").isChecked(), false);
+    // búsqueda sin acentos ni mayúsculas, por palabras sueltas
+    await pg.fill("#pm-q", "CABEZA cadera");
+    assert.deepEqual(await pg.evaluate(() => [...document.querySelectorAll("#pm-list .pm-fila:not([hidden])")].map((r) => r.dataset.key)), ["hip_pin.head_d", "hip_pin.head_h"]);
+    await pg.fill("#pm-q", "zzzz");
+    assert.match(await pg.locator("#pm-info").innerText(), /Ningún parámetro coincide/);
+    await pg.fill("#pm-q", "");
+    assert.equal(await pg.locator("#pm-list .pm-fila:not([hidden])").count(), 49);
+    // abrir un proyecto con sus propios valores: son la base (no cuentan como cambios) y lo cambiado antes se descarta
+    await pg.locator("#proj").setInputFiles({ name: "linea.proyecto", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ version: 1, symmetry: null, crown_z: null, front: "+Y", params: { ref_height: 100, clearance: 0.35, hip_pin: { shaft_d: 4.5 } }, limbs: [] })) });
+    await pg.waitForFunction(() => document.querySelector("#pm-clearance").value === "0.35");
+    assert.equal(await pg.inputValue("#pm-hip_pin-shaft_d"), "4.5");
+    assert.equal(await pg.inputValue("#pm-hip_pin-head_d"), "6.6", "lo que el proyecto no trae vale el valor por defecto");
+    assert.match(await pg.locator("#pm-info").innerText(), /2 parámetros distintos/);
+    assert.deepEqual(pg.errs, []);
+    await pg.close();
+  });
+
   await step("recortes manuales: se dibuja sobre el plano de simetría, se agrega a la lista y «Generar» lo manda al motor", async () => {
     const pg = await pageWith(STUB_WORKER);
     await pg.locator("#stl").setInputFiles({ name: "caja.stl", mimeType: "model/stl", buffer: boxStl() });
@@ -978,7 +1051,7 @@ try {
     const pg = await pageWith(STUB_WORKER);
     const estado = (n) => pg.locator(`.paso[data-step="${n}"]`).getAttribute("data-estado");
     const visibles = () => pg.locator(".panel:not([hidden])").evaluateAll((l) => l.map((p) => p.dataset.panel));
-    assert.deepEqual(await pg.locator(".paso").evaluateAll((l) => l.map((b) => b.dataset.step)), ["figura", "planos", "miembros", "recortes", "generar", "catalogo", "probetas", "perfiles"]);
+    assert.deepEqual(await pg.locator(".paso").evaluateAll((l) => l.map((b) => b.dataset.step)), ["figura", "planos", "miembros", "parametros", "recortes", "generar", "catalogo", "probetas", "perfiles"]);
     assert.deepEqual(await visibles(), ["figura"], "arranca en «Figura» y solo se ve el panel de ese paso");
     assert.equal(await pg.locator('.paso[aria-current="step"]').getAttribute("data-step"), "figura");
     assert.equal(await pg.locator("#vacio").isVisible(), true, "sin STL el visor explica qué hacer");

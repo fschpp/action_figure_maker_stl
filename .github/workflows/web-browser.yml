@@ -23,6 +23,7 @@ jobs:
       - run: node web/tests/armar_node.mjs
       - run: node web/tests/github_node.mjs
       - run: node web/tests/viewcube_node.mjs
+      - run: node web/tests/params_node.mjs
       - name: Galería de catálogos en línea (lógica y interfaz con jsdom)
         run: node web/tests/galeria_node.mjs
       - run: node web/tests/polygon_node.mjs

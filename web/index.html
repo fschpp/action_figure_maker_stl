@@ -75,6 +75,7 @@
         <button type="button" class="paso" data-step="figura"><span class="st" aria-hidden="true">○</span> Figura</button>
         <button type="button" class="paso" data-step="planos"><span class="st" aria-hidden="true">○</span> Planos</button>
         <button type="button" class="paso" data-step="miembros"><span class="st" aria-hidden="true">○</span> Miembros</button>
+        <button type="button" class="paso" data-step="parametros"><span class="st" aria-hidden="true">○</span> Parámetros</button>
         <button type="button" class="paso" data-step="recortes"><span class="st" aria-hidden="true">○</span> Recortes</button>
         <button type="button" class="paso" data-step="generar"><span class="st" aria-hidden="true">○</span> Generar</button>
         <span class="sep" aria-hidden="true"></span>
@@ -128,6 +129,17 @@
       <p id="sil-info" aria-live="polite"></p>
         </section>
         <p class="needs-stl hint">Primero cargá un STL en el paso «Figura».</p>
+      </div>
+
+      <div class="panel" data-panel="parametros" hidden>
+        <h2>Parámetros</h2>
+        <p class="hint">Medidas de la figura y de sus articulaciones (holgura, pasadores, clic, rodilla y codo, cintura, mano y pie), los mismos del programa de escritorio. Pasá el puntero por un nombre para ver qué hace. Cualquier cambio deja la figura generada desactualizada: hay que «Generar» de nuevo. Se guardan con «Guardar proyecto» y se pueden llevar a un perfil de línea.</p>
+        <div class="barra">
+          <label>Buscar <input id="pm-q" type="search" placeholder="p. ej. holgura, cadera, clic" autocomplete="off"></label>
+          <button id="pm-reset" type="button" disabled>Restablecer todos</button>
+        </div>
+        <p id="pm-info" class="hint" aria-live="polite"></p>
+        <div id="pm-list"></div>
       </div>
 
       <div class="panel" data-panel="recortes" hidden>
