@@ -1,3 +1,21 @@
+## Current Focus — Interfaz parecida al escritorio, entrega G1: armazón y riel de pasos (2026-12-13, rama `web_o`, sobre origin/main b39a40f)
+**Objetivo inmediato.** El dueño pidió que la web se parezca al programa de escritorio. Elegido: armazón + cubo de vista + deshacer/rehacer + abrir/guardar proyecto, con «Catálogo» aparte. Esta unidad es el armazón (G1); G2 (cubo) y G3 (deshacer y proyecto) van en parches siguientes.
+
+### Todo List
+- [x] Done: reconocimiento de `docs/tutorial_gui.md` y de la página (una página larga con secciones sueltas)
+- [x] Done: `web/index.html` rehecho (mismos ids): barra superior, visor, barra lateral con riel de pasos y paneles, barra de estado con «Cancelar» y registro; `web/styles.css` nuevo (claro/oscuro, una columna bajo 900 px)
+- [x] Done: `web/app.js`: `goStep`, íconos de estado por paso, aviso «desactualizada» (huella de lo pedido en la última generación), menú «Abrir», «Exportar», editores 2D en lugar del visor (MutationObserver), paso en la dirección
+- [x] Done: `browser_dom.mjs` 41 pasos ✓ (ayudante `withPanels` + paso nuevo del armazón), `browser_cancel_real.mjs` con Pyodide real ✓
+- [ ] Todo: G2: cubo de vista y «Encuadrar» (reemplaza los cinco botones de vista)
+- [ ] Todo: G3: deshacer/rehacer (Ctrl+Z, Ctrl+Mayús+Z), abrir y guardar proyecto desde la barra superior
+- [ ] Todo: ver la página en el Firefox del dueño (solo vista en Chrome); lo que quede feo se ajusta
+
+### Latest Blockers/Discoveries
+- Escribir el atributo `hidden` aunque no cambie dispara un MutationObserver: un `renderShell` que lo reescribía en cada llamada hizo un bucle infinito (la página se colgaba). Ahora solo se escribe si cambia.
+- `innerText` de un elemento en un panel oculto devuelve vacío: el registro (`#log`), el progreso, `#result`, `#report` y `#download` quedaron fuera de los paneles (barra de estado y bloque de resultado) para que se lean siempre.
+- Sin paso «Parámetros»: la web no edita parámetros; los perfiles quedan como paso secundario.
+- El Stop hook pide push; no se hace (el dueño recibe parches `git am`).
+
 ## Current Focus — Estado del plan tras F3 (2026-12-13, rama `web_n`, sobre origin/main 826fb6d)
 **Objetivo inmediato.** Dejar el plan al día: con F1–F3 mergeados lo que queda depende de ver el sitio en Firefox y en GitHub, no de más código.
 

@@ -108,7 +108,35 @@ const browser = await chromium.launch({
     "--disable-background-networking", "--proxy-server=direct://", "--proxy-bypass-list=*"],   // sin tráfico de fondo de Chrome
   timeout: 30000,
 });
-const page = await (await browser.newContext({ viewport: { width: 1000, height: 1400 } })).newPage();
+// La página tiene el armazón del escritorio: cada control vive en el panel de su paso y solo el paso activo se ve. Para que las
+// pruebas lean como lo haría una persona, cada acción sobre un control de un panel oculto primero «hace clic» en su paso del riel.
+const PANEL_METHODS = ["click", "dblclick", "fill", "check", "uncheck", "selectOption", "setInputFiles", "innerText", "isVisible", "isHidden", "isDisabled", "isEnabled", "inputValue", "hover", "focus", "press", "boundingBox", "allInnerTexts", "waitFor", "screenshot"];
+async function reveal(pg, sel) {
+  if (typeof sel !== "string") return;
+  await pg.evaluate((s) => {
+    let el = null; try { el = document.querySelector(s); } catch { return; }
+    const panel = el?.closest?.(".panel");
+    if (panel?.hidden) document.querySelector(`.paso[data-step="${panel.dataset.panel}"]`)?.click();
+  }, sel).catch(() => {});
+}
+function withPanels(pg) {
+  const loc = pg.locator.bind(pg);
+  pg.locator = (sel, ...rest) => {
+    const l = loc(sel, ...rest);
+    if (typeof sel !== "string") return l;
+    return new Proxy(l, { get(t, k) {
+      const v = t[k];
+      if (PANEL_METHODS.includes(k)) return async (...a) => { await reveal(pg, sel); return t[k](...a); };
+      return typeof v === "function" ? v.bind(t) : v;
+    } });
+  };
+  for (const m of ["click", "fill", "check", "uncheck", "selectOption", "setInputFiles", "hover", "press", "isVisible", "isHidden", "isDisabled", "innerText", "inputValue"]) {
+    const o = pg[m].bind(pg);
+    pg[m] = async (sel, ...a) => { await reveal(pg, sel); return o(sel, ...a); };
+  }
+  return pg;
+}
+const page = withPanels(await (await browser.newContext({ viewport: { width: 1000, height: 1400 } })).newPage());
 page.setDefaultTimeout(15000);
 const errors = [];
 page.on("pageerror", (e) => errors.push("pageerror: " + e.message));
@@ -423,7 +451,7 @@ try {
   });
 
   await step("la demo funciona sin cargar ningún archivo", async () => {
-    const p2 = await (await browser.newContext()).newPage();
+    const p2 = withPanels(await (await browser.newContext()).newPage());
     await p2.route("**/worker.js", (r) => r.fulfill({ contentType: "text/javascript", body: STUB_WORKER }));
     await p2.route(/\/(version\.json|build-info\.js)/, (r) => r.fulfill({ status: 404, body: "" }));
     await p2.route(/cdn\.jsdelivr\.net\/npm\/three@[^/]+\/(.*)$/, (r) => {
@@ -439,7 +467,7 @@ try {
 
   // ---- el worker falla: la página tiene que decirlo y no quedar «ocupada» para siempre ----
   const pageWith = async (workerBody) => {
-    const pg = await (await browser.newContext()).newPage();
+    const pg = withPanels(await (await browser.newContext()).newPage());
     pg.setDefaultTimeout(8000);
     await pg.route("**/worker.js", (r) => r.fulfill({ contentType: "text/javascript", body: workerBody }));
     await pg.route(/\/(version\.json|build-info\.js)/, (r) => r.fulfill({ status: 404, body: "" }));
@@ -461,7 +489,7 @@ try {
   // ---------- Perfiles de línea (§8.12) ----------
   // Un contexto propio (localStorage limpio) que se conserva entre pasos; `goto` de nuevo = recargar la página.
   const pfCtx = await browser.newContext({ acceptDownloads: true });
-  const pf = await pfCtx.newPage();
+  const pf = withPanels(await pfCtx.newPage());
   const pfErrors = [];
   pf.on("pageerror", (e) => pfErrors.push(e.message));
   await pf.route("**/worker.js", (r) => r.fulfill({ contentType: "text/javascript", body: STUB_WORKER }));
@@ -561,7 +589,7 @@ try {
   await step("perfiles: con localStorage bloqueado la página no se rompe y los perfiles viven en la sesión", async () => {
     const ctx = await browser.newContext();
     await ctx.addInitScript(() => { Object.defineProperty(window, "localStorage", { get() { throw new DOMException("bloqueado", "SecurityError"); } }); });
-    const q = await ctx.newPage(); const qerr = [];
+    const q = withPanels(await ctx.newPage()); const qerr = [];
     q.on("pageerror", (e) => qerr.push(e.message));
     await q.route("**/worker.js", (r) => r.fulfill({ contentType: "text/javascript", body: STUB_WORKER }));
     await q.route(/\/(version\.json|build-info\.js)/, (r) => r.fulfill({ status: 404, body: "" }));
@@ -861,6 +889,65 @@ try {
     await waitOn(pg, () => document.querySelector("#cat-info").textContent.includes("no parece un catálogo"), "el aviso de repositorio sin linea.json");
     assert.equal(await pg.locator("#cat-opts").isHidden(), true); assert.equal(await pg.locator("#cat-build").isDisabled(), true);
     assert.equal(await pg.locator("#cat-gh-load").isDisabled(), false, "el botón queda libre");
+    assert.deepEqual(pg.errs, []);
+    await pg.close();
+  });
+
+  await step("armazón del escritorio: riel de pasos con su estado, menú «Abrir», «Exportar», aviso de figura desactualizada y editor 2D en lugar del visor", async () => {
+    const pg = await pageWith(STUB_WORKER);
+    const estado = (n) => pg.locator(`.paso[data-step="${n}"]`).getAttribute("data-estado");
+    const visibles = () => pg.locator(".panel:not([hidden])").evaluateAll((l) => l.map((p) => p.dataset.panel));
+    assert.deepEqual(await pg.locator(".paso").evaluateAll((l) => l.map((b) => b.dataset.step)), ["figura", "planos", "miembros", "recortes", "generar", "catalogo", "probetas", "perfiles"]);
+    assert.deepEqual(await visibles(), ["figura"], "arranca en «Figura» y solo se ve el panel de ese paso");
+    assert.equal(await pg.locator('.paso[aria-current="step"]').getAttribute("data-step"), "figura");
+    assert.equal(await pg.locator("#vacio").isVisible(), true, "sin STL el visor explica qué hacer");
+    assert.equal(await pg.locator("#export-top").getAttribute("aria-disabled"), "true", "sin figura generada no hay qué exportar");
+    assert.equal(await pg.locator("#stale").isHidden(), true);
+    // Navegación: el riel cambia el panel y deja el paso en la dirección (recargar vuelve al mismo paso).
+    await pg.click('.paso[data-step="planos"]');
+    assert.deepEqual(await visibles(), ["planos"]);
+    assert.equal(new URL(pg.url()).hash, "#planos");
+    await pg.reload();
+    assert.deepEqual(await visibles(), ["planos"], "al recargar se abre el paso de la dirección");
+    // Menú «Abrir»: sus atajos llevan al paso y se cierra solo.
+    await pg.click("#menu-abrir summary");
+    assert.equal(await pg.locator('[data-menu="catalogo"]').isVisible(), true);
+    await pg.click('[data-menu="catalogo"]');
+    assert.deepEqual(await visibles(), ["catalogo"]);
+    assert.equal(await pg.locator("#menu-abrir").getAttribute("open"), null, "el menú se cierra al elegir");
+    await pg.click('.paso[data-step="figura"]');
+    // Íconos de estado: ○ pendiente → ⚠ falta algo → ✓ listo → ▶ listo para generar.
+    assert.equal(await estado("figura"), "pend");
+    await pg.locator("#stl").setInputFiles({ name: "caja.stl", mimeType: "model/stl", buffer: boxStl() });
+    await waitOn(pg, () => document.querySelector("#stlinfo").textContent.length > 0, "la información del STL");
+    assert.equal(await estado("figura"), "aviso", "falta el proyecto");
+    await waitOn(pg, () => document.querySelector("#vacio").hidden && !document.querySelector("#vista").hidden, "el visor en lugar del aviso");
+    assert.equal(await estado("miembros"), "aviso", "con STL y sin miembros falta algo");
+    await pg.locator("#proj").setInputFiles({ name: "fig.proyecto", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ ...JSON.parse(PROJECT), limbs: [{ name: "brazo" }] })) });
+    await waitOn(pg, () => !document.querySelector("#build").disabled, "«Generar» habilitado");
+    assert.equal(await estado("figura"), "ok");
+    assert.equal(await estado("miembros"), "ok", "el proyecto trae un miembro");
+    assert.equal(await estado("generar"), "listo");
+    assert.match(await pg.locator('.paso[data-step="generar"] .st').innerText(), /▶/);
+    // Generar → ✓ y «Exportar» queda listo con el mismo ZIP.
+    await pg.click('.paso[data-step="generar"]'); await pg.click("#build");
+    await waitOn(pg, () => !document.querySelector("#result").hidden, "el resultado");
+    await waitOn(pg, () => document.querySelector(".paso[data-step=generar]").dataset.estado === "ok", "el paso «Generar» en ✓");
+    assert.equal(await pg.locator("#export-top").getAttribute("aria-disabled"), "false");
+    assert.match(await pg.locator("#export-top").getAttribute("href"), /^blob:/);
+    assert.equal(await pg.locator("#stale").isHidden(), true, "recién generada no está desactualizada");
+    // Un cambio después de generar: aviso amarillo y ⟳; «Generar de nuevo» lo resuelve.
+    await pg.selectOption("#front", "-Y");
+    await waitOn(pg, () => !document.querySelector("#stale").hidden, "el aviso de figura desactualizada");
+    assert.equal(await estado("generar"), "viejo");
+    await pg.click("#rebuild");
+    await waitOn(pg, () => document.querySelector("#stale").hidden && document.querySelector(".paso[data-step=generar]").dataset.estado === "ok", "figura al día");
+    // El editor 2D ocupa el lugar del visor 3D y lo devuelve al cerrar.
+    await pg.click('.paso[data-step="miembros"]'); await pg.click("#sil-open");
+    await waitOn(pg, () => !document.querySelector("#sil-editor").hidden, "el editor de siluetas");
+    assert.equal(await pg.locator("#vista").isHidden(), true, "el visor 3D deja su lugar al editor");
+    await pg.click("#sil-discard");
+    await pg.locator("#vista").waitFor({ state: "visible" });
     assert.deepEqual(pg.errs, []);
     await pg.close();
   });

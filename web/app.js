@@ -14,6 +14,7 @@ const pending = new Map();
 let ready = null;          // promesa de init (se inicia con el primer uso)
 const MAX_STL_BYTES = 75 * 1024 * 1024;   // = webapi.MAX_STL_BYTES
 let stlBytes = null, projText = null;
+const edits = { symPts: null, crown_z: null, front: null, limbs: new Map(), headPts: null, waistPts: null, polys: new Map(), trims: [] };   // puntos crudos elegidos en el visor
 const refFiles = new Map();   // archivos que cita el proyecto (cabeza, mano, pie): nombre → { bytes, sent }; `sent` = ya está en el motor
 const catFiles = new Map();   // carpeta del catálogo: ruta relativa → { bytes, sent } (como `refFiles`: `sent` = ya está en el motor)
 let catBusy = false;       // bajando un catálogo de GitHub
@@ -87,9 +88,9 @@ let running = false;
 // apagado la única salida era Shift+F5, que además borra los archivos elegidos. Además Firefox conserva el estado `disabled`
 // de los botones al recargar: si se recargaba con una acción en curso, la página nueva arrancaba con los botones apagados y
 // `busy(false)` nunca llegaba a rehabilitarlos. Por eso `applyBusy()` también corre al cargar y en `pageshow`.
-const ALWAYS_ON = new Set(["check-update", "cancel"]);
+const ALWAYS_ON = new Set(["check-update", "cancel", "log-toggle"]);
 function applyBusy() {
-  for (const b of document.querySelectorAll("button")) b.disabled = ALWAYS_ON.has(b.id) ? false : running;
+  for (const b of document.querySelectorAll("button")) b.disabled = ALWAYS_ON.has(b.id) || b.matches(".paso, #log-toggle") ? false : running;
   $("#cancel").hidden = !running;
   sync();
 }
@@ -114,6 +115,7 @@ function sync() {
   renderProfiles();
   $("#cat-build").disabled = running || !cat?.recetas.length;
   $("#cat-gh-load").disabled = running || catBusy;
+  renderShell();
 }
 
 // --- Perfiles de línea (plan §8.12): los `params` del proyecto, con nombre, en localStorage + exportar/importar ---
@@ -168,6 +170,81 @@ $("#pf-import").addEventListener("change", async (ev) => {
     if (!$("#pf-info").textContent.startsWith("Este navegador")) pfInfo(`Importados: ${r.added} nuevos, ${r.replaced} reemplazados${r.skipped ? `, ${r.skipped} omitidos por estar vacíos o mal formados` : ""}.`);
   } catch (e) { pfInfo(e.message); }
 });
+
+// --- Armazón de la ventana (como el escritorio): riel de pasos con su estado, menú «Abrir», «Exportar», aviso de figura desactualizada ---
+const STEPS = ["figura", "planos", "miembros", "recortes", "generar", "catalogo", "probetas", "perfiles"];
+const STATE_ICON = { pend: "○", ok: "✓", aviso: "⚠", viejo: "⟳", listo: "▶" };
+let step = "figura";
+function goStep(name) {
+  if (!STEPS.includes(name)) return;
+  step = name;
+  for (const p of document.querySelectorAll(".panel")) p.hidden = p.dataset.panel !== name;
+  renderRail();
+  try { location.hash = name === "figura" ? "" : name; } catch { /* sin historial (p. ej. about:blank) */ }
+}
+// Estado de cada paso, con los mismos íconos del escritorio: ○ pendiente · ✓ listo · ⚠ falta algo · ⟳ desactualizado · ▶ listo para generar.
+let builtKey = null;     // huella de lo que se pidió en la última generación con «Generar» (para el aviso de «desactualizada»)
+function fingerprint() {
+  const e = edits;
+  return JSON.stringify([projText, stlBytes?.length ?? null, e.symPts, e.crown_z, e.front, [...e.limbs], e.headPts, e.waistPts, [...e.polys], e.trims, [...refFiles.keys()]]);
+}
+const isStale = () => builtKey !== null && !running && fingerprint() !== builtKey;
+function stepStates() {
+  const p = parsedProject(), loaded = !!stlBytes;
+  const st = {};
+  st.figura = loaded && projText ? "ok" : loaded || projText ? "aviso" : "pend";
+  st.planos = !loaded ? "pend" : edits.symPts || p?.symmetry ? "ok" : "pend";
+  st.miembros = !loaded ? "pend" : limbNames().length ? "ok" : "aviso";
+  st.recortes = edits.trims.length || (p?.trims ?? []).length ? "ok" : "pend";
+  const falta = !stlBytes || !projText || refsProblem(p, new Set(refFiles.keys()));
+  st.generar = running ? "pend" : isStale() ? "viejo" : builtKey !== null ? "ok" : !falta ? "listo" : loaded && projText ? "aviso" : "pend";
+  st.catalogo = cat?.recetas.length ? "listo" : "pend";
+  st.probetas = "pend"; st.perfiles = Object.keys(profiles).length ? "ok" : "pend";
+  return st;
+}
+function renderRail() {
+  const st = stepStates();
+  for (const b of document.querySelectorAll(".paso")) {
+    const s = st[b.dataset.step] ?? "pend";
+    b.dataset.estado = s; b.querySelector(".st").textContent = STATE_ICON[s];
+    b.toggleAttribute("aria-current", b.dataset.step === step); if (b.dataset.step === step) b.setAttribute("aria-current", "step");
+    b.title = { pend: "pendiente", ok: "listo", aviso: "falta algo", viejo: "desactualizado: volvé a generar", listo: "listo para generar" }[s];
+  }
+}
+function renderShell() {
+  renderRail();
+  $("#stale").hidden = !isStale();
+  const dl = $("#download"), ex = $("#export-top"), ok = !$("#result").hidden && !!dl.href;
+  ex.setAttribute("aria-disabled", ok ? "false" : "true");
+  if (ok) { ex.href = dl.href; ex.download = dl.download || "figura.zip"; } else ex.removeAttribute("href");
+  const vacio = !$("#vista").hidden;
+  if ($("#vacio").hidden !== vacio) $("#vacio").hidden = vacio;      // solo si cambia: escribir `hidden` (aunque sea igual) dispara el MutationObserver de syncStage
+}
+for (const b of document.querySelectorAll(".paso")) b.addEventListener("click", () => goStep(b.dataset.step));
+$("#rebuild").addEventListener("click", () => { goStep("generar"); $("#build").click(); });
+$("#log-toggle").addEventListener("click", () => {
+  const on = $("#log").classList.toggle("abierto");
+  $("#log-toggle").setAttribute("aria-expanded", String(on)); $("#log-toggle").textContent = on ? "Registro ▾" : "Registro ▴";
+});
+// El menú «Abrir»: atajos a los mismos controles del paso «Figura» y al catálogo.
+for (const b of document.querySelectorAll("[data-menu]")) b.addEventListener("click", () => {
+  $("#menu-abrir").open = false;
+  const what = b.dataset.menu;
+  if (what === "catalogo") return goStep("catalogo");
+  goStep("figura");
+  if (what === "demo") $("#demo").click(); else $("#" + what).click();
+});
+document.addEventListener("click", (ev) => { if (!ev.target.closest?.("#menu-abrir")) $("#menu-abrir").open = false; });
+// Los editores 2D ocupan el lugar del visor 3D (como el escritorio, que dibuja sobre el visor).
+function syncStage() {
+  const editing = !$("#sil-editor").hidden || !$("#rc-editor").hidden;
+  $(".stage-col").classList.toggle("editando", editing);
+  renderShell();
+}
+new MutationObserver(syncStage).observe(document.querySelector(".stage-col"), { subtree: true, attributes: true, attributeFilter: ["hidden"] });
+// Todo cambio hecho con la interfaz puede dejar la figura desactualizada o cambiar un estado del riel.
+for (const t of ["click", "change", "input", "pointerup"]) document.addEventListener(t, () => setTimeout(renderShell, 30), true);
+goStep(STEPS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "figura");
 applyBusy();   // estado inicial de todos los botones (y de los de perfiles, que dependen de sync())
 
 // --- Pose (preview_pose): el slider mueve la cadera de la figura ya generada; las colisiones se miden al soltar ---
@@ -206,7 +283,7 @@ function showResult(r, { pose = true } = {}) {
   const v = r.informe.validacion ?? {};
   $("#reph").hidden = $("#report").hidden = false;
   $("#report").textContent = (v.ok ? "✓ validación correcta\n" : "✗ la validación encontró problemas\n") + JSON.stringify(v, null, 2);
-  if (pose) showPose();        // la pose se calcula sobre la figura del STL cargado: el armado desde catálogo no la tiene
+  if (pose) { goStep("generar"); showPose(); }        // la pose se calcula sobre la figura del STL cargado: el armado desde catálogo no la tiene
 }
 
 // «Cancelar»: una generación puede durar varios minutos y el motor (Python en WebAssembly) no se puede interrumpir desde adentro;
@@ -331,6 +408,7 @@ $("#build").addEventListener("click", () => run(async () => {
   await logBench("después");
   for (const a of r.avisos ?? []) log("Aviso: " + a);
   showResult(r);
+  builtKey = fingerprint();      // lo que se pidió en esta generación: si después cambia, la figura queda «desactualizada»
 }));
 
 // --- Armar desde un catálogo (fase F): la carpeta se lee en la página y viaja al motor justo antes de armar ---
@@ -458,7 +536,6 @@ async function projectWithPicks() {
 }
 
 // --- Visor (M2): se carga solo al abrir un STL, para que un fallo de three.js no impida la demo ---
-const edits = { symPts: null, crown_z: null, front: null, limbs: new Map(), headPts: null, waistPts: null, polys: new Map(), trims: [] };   // puntos crudos elegidos en el visor
 let stlInfo = null;
 let viewer = null;
 async function showInViewer(bytes) {

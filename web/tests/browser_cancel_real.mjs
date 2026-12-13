@@ -88,12 +88,14 @@ const logText = () => page.locator("#log").innerText();
 const waitLog = (needle, ms) => page.waitForFunction((n) => document.querySelector("#log").textContent.includes(n), needle, { timeout: ms });
 
 await page.goto(base);
+const irA = (paso) => page.locator(`.paso[data-step="${paso}"]`).click();   // cada control vive en el panel de su paso (armazón del escritorio)
 await page.locator("#stl").setInputFiles(stlPath);
 await page.locator("#proj").setInputFiles(projPath);
 await page.waitForFunction(() => !document.querySelector("#build").disabled);
 
 let tCancel = 0;
 await step("«Generar» arranca el motor real y entra en las etapas; «Cancelar» corta a mitad de la corrida", async () => {
+  await irA("generar");
   await page.locator("#build").click();
   await waitLog("Separando", 360000);                                       // Pyodide cargó y la corrida va por la primera etapa
   assert.equal(await page.locator("#cancel").isVisible(), true);
@@ -111,6 +113,7 @@ await step("la página queda libre enseguida (menos de 5 s) y sin error", async 
 });
 
 await step("«Generar» otra vez: el motor nuevo recibe de nuevo el STL y termina la figura", async () => {
+  await irA("generar");
   await page.locator("#build").click();
   await page.waitForFunction(() => /Listo en|Error:/.test(document.querySelector("#log").textContent), null, { timeout: 600000 });
   const lg = await logText();
