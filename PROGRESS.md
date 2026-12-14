@@ -1,3 +1,20 @@
+## Current Focus — Plan de paridad web ↔ escritorio (2026-12-14, rama `web_u`, sobre origin/main aeda4df)
+**Objetivo inmediato.** El dueño pidió una lista de cada función de la GUI de escritorio que no existe en la web, escrita en un plan, «lo más similar posible»: `docs/PLAN_paridad_web_escritorio.md`.
+
+### Todo List
+- [x] Done: origin/main = aeda4df (la guía `tutorial_web.md` ya está mergeada)
+- [x] Done: inventario de 149 funciones del escritorio contra la web (26 ✔, 30 ◐, 93 ✘) por área: HDR, FIG, PLA, MIE, PAR, REC, GEN, CAT, COL, ACC, VIS, EXT, cada una con prioridad, esfuerzo y cómo hacerla
+- [x] Done: orden de trabajo H1–H9 y preguntas para el dueño (§4 y §5 del plan); nota en `docs/PLAN_port_pyodide.md` (§F/G)
+- [ ] Todo: que el dueño lea el plan y decida el orden (¿S0 + H1 primero?) y qué entra o se descarta (FBX, plugins, idioma)
+- [ ] Todo: S0, prueba de viabilidad de correr `Controller()` bajo Pyodide (tamaño, tiempo, modo de 3 clics)
+
+### Latest Blockers/Discoveries
+- 42 de los 61 módulos de `src/afm/gui/` se importan sin GTK (`sys.modules["gi"] = None`) y `Controller()` se instancia sin GTK (470 miembros públicos): casi toda la lógica de lo que falta ya está escrita; faltan la vista y el puente.
+- Lo que más cambia la salida: altura de la figura (`params.ref_height`, no está ni en los 49 parámetros), simetría automática y «Corregir tolerancias automáticamente» (vive en `Session.build`; la web usa `cli.run`).
+- Abrir un `.proyecto` del escritorio ya funciona con rodilla, codo, pasadores, cabeza/mano/pie y armas: lo que falta es crearlos desde la página.
+- No se comprobó que el `Controller` corra completo bajo Pyodide: es el objetivo de S0.
+- Solo cambia documentación: no hubo tests que correr. El Stop hook pide push; no se hace (el dueño recibe parches `git am`).
+
 ## Current Focus — Guía de uso de la web (2026-12-13, rama `web_t`, sobre origin/main 1679113)
 **Objetivo inmediato.** La web no tenía ninguna guía de uso y la interfaz cambió mucho con G1–G5: escribir `docs/tutorial_web.md` y enlazarla desde el README.
 

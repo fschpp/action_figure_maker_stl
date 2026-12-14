@@ -1,0 +1,302 @@
+# Plan: paridad de la web con la interfaz de escritorio
+
+Repo: https://github.com/fschpp/action_figure_maker_stl
+Pedido del dueño (2026-12-13): «fijarse qué otra función de la GUI no existe en la web, hacer una lista de cada función que falta y escribirla en un plan, tiene que ser lo más similar posible».
+
+**Versión:** 1.0 — 2026-12-13, sobre `main` `aeda4df` (G1–G5 mergeados + guía `tutorial_web.md`).
+**Marcas:** **[V]** comprobado en el código o medido en esta revisión · **[I]** inferido, a validar · **[P]** pendiente de decidir o medir.
+**Estado:** ✔ la web ya lo tiene · ◐ lo tiene a medias · ✘ no existe en la web.
+**Prioridad:** **P0** sin esto la salida de la web difiere de la del escritorio o el flujo no se puede completar · **P1** flujo diario del dueño (héroes de la línea Próceres, color Bambu, Firefox) · **P2** comodidad y parecido · **P3** avanzado o poco usado.
+**Esfuerzo [I]:** **S** ≤ 0,5 día · **M** 1–2 días · **L** 3–5 días · **XL** más de una semana. Incluye pruebas.
+
+---
+
+## 1. Resumen
+
+El escritorio tiene **~35 000 líneas de GUI** (`src/afm/gui/`, 61 módulos) y el flujo de 7 pasos de `docs/tutorial_gui.md`. La web ya cubre el flujo principal: abrir STL y proyecto, marcar coronilla, frente y planos de brazo, pierna, cabeza y cintura, siluetas, recortes, los 49 parámetros, generar con las opciones de exportación, armar desde un catálogo con color y 3MF de Bambu, probetas y perfiles, deshacer y guardar proyecto. Esto es lo que **no** existe:
+
+| Área | Funciones del escritorio | ✔ | ◐ | ✘ | Qué pesa más |
+|---|---|---|---|---|---|
+| Cabecera y ventana (HDR) | 9 | 3 | 2 | 4 | cambios sin guardar, idioma, arrastrar y soltar |
+| Figura (FIG) | 9 | 3 | 2 | 4 | altura de la figura, espejo en vivo, voladizos |
+| Planos (PLA) | 26 | 5 | 4 | 17 | simetría automática, rodilla y codo, «Corte a», cabeza/mano/pie estándar |
+| Miembros (MIE) | 13 | 2 | 6 | 5 | pasador sobre la cara de corte, 2.ª silueta, silueta automática |
+| Parámetros (PAR) | 6 | 2 | 2 | 2 | tipo de articulación por lugar, vista previa de la articulación |
+| Recortes (REC) | 4 | 3 | 0 | 1 | recorte de torso asimétrico |
+| Generar (GEN) | 9 | 2 | 3 | 4 | corregir tolerancias, altura del corte, clic del brazo, Bambu de una figura |
+| Catálogo (CAT) | 30 | 1 | 1 | 28 | catalogar, guía de cortes, administrar, héroe nuevo |
+| Color y retoque (COL) | 10 | 1 | 3 | 6 | retocar color, paleta, roles desde FBX |
+| Accesorios (ACC) | 12 | 0 | 1 | 11 | agarre, armas, cabalgadura, montura |
+| Visor y ayudas (VIS) | 14 | 2 | 6 | 6 | lista de planos, barra contextual, teclado, Estado |
+| Compartir y extensiones (EXT) | 7 | 2 | 0 | 5 | explorar en línea ya existe aparte; instalar, publicar, plugins |
+| **Total** | **149** | **26** | **30** | **93** | |
+
+**Lo que cambia la estimación [V].** De los 61 módulos de `src/afm/gui/`, **42 se importan sin GTK** (probado con `sys.modules["gi"] = None`): `controller`, `session`, `figure_builder`, `catalog_manager`, `catalog_import`, `retouch_session`, `retouch_editor`, `palette_editor`, `roles_wizard`, `hero_wizard`, `weapon_session`, `ride_pick`, `mount_pick`, `import_zip`, `publish`, `installed_packages`, `step_state`, `picking`, `param_meta`, `render`… Solo las ventanas (`*_window.py`, `window.py`, `widgets.py`, `progress_panel`, `param_diagram_view`…) necesitan GTK. Y **`Controller()` se instancia sin GTK** (470 miembros públicos, modo `Mode.VIEW`). O sea: casi toda la *lógica* de lo que falta ya está escrita y probada (`tests/test_gui_*.py`); lo que falta es la *vista* en HTML y el puente al worker. Esa es la base de «lo más parecido posible»: mismo código, no una segunda implementación que se desvíe.
+
+**Lo que NO se resuelve con una ventana nueva.** Abrir un `.proyecto` hecho en el escritorio **ya funciona** con todo lo que el proyecto cita (rodilla, codo, pasadores, cabeza, mano y pie estándar, agarre, armas…): el motor lo genera. Lo que falta en casi todas las filas de abajo es **crear o editar eso desde la página**. Por eso el orden recomendado (§4) pone primero lo que cambia la salida y lo que protege el trabajo, y deja lo de catálogo avanzado para el final.
+
+---
+
+## 2. Principios para «lo más parecido posible»
+
+1. **Misma lógica, otra vista.** Cada función se hace llamando al mismo código que usa el escritorio (`Controller`, `Session`, `figure_builder`, `catalog_manager`…) y no escribiendo otra versión en JavaScript. Excepción: lo que es puro dibujo o puntería (ray-casting del clic, cubo de vista) ya vive en JS y se queda.
+2. **Mismos nombres, mismo orden, mismas ayudas.** Los textos salen de `afm.i18n` (`tr()`), no se reescriben: se exportan a un JSON como se hizo con `param_fields.json` (`afm.webparams`) y un test falla si el archivo queda viejo. Así el texto de la web y el del escritorio no se separan, y el idioma sale casi gratis (HDR-7).
+3. **Mismo estado.** Cada paso del riel usa `gui/step_state.py` para el ícono (○ ✓ ⚠ ⟳ ▶) y «Siguiente pendiente»; no se calcula aparte.
+4. **Mismas teclas.** Retroceso/Supr (deshacer un punto), Esc, Intro (cerrar polígono), flechas del pasador (0,1 mm; Mayús 1 mm), `M` (imán), `H` (mapa de calor), Ctrl+Z/Y. La lista sale de `window._on_key` (§3.VIS).
+5. **Lo que el navegador no puede, se dice.** Sin hilos reales ni acceso al disco: «Guardar» sobrescribiendo un archivo no existe en Firefox (solo se descarga); el color FBX pesa decenas de MB; Safari y móviles quedan fuera. Cada fila lo marca.
+6. **Nada se promete sin prueba.** Cada entrega lleva su prueba en `tests/test_webapi*.py` (nativa), `browser_dom.mjs` (DOM) y, si toca el motor, `browser_cancel_real.mjs` o `engine_node.mjs` con Pyodide real. Las puertas de comparación nativo/Pyodide (G2b, G2c) se repiten donde cambie la salida.
+
+---
+
+## 3. Inventario, función por función
+
+Cada fila: **función del escritorio** (con el módulo donde vive) · **web hoy** · **prioridad / esfuerzo** · **cómo**. «Motor» = método nuevo de `EngineSession` en `src/afm/webapi.py` + mensaje en `web/engine.js` y `web/worker.js`; «vista» = HTML/JS en `web/`.
+
+### HDR — Cabecera y ventana (`window.py`)
+
+| ID | Función | Web hoy | Prio/Esf. | Cómo |
+|---|---|---|---|---|
+| HDR-1 | **Abrir ▾**: Abrir STL, Abrir proyecto, Armar desde catálogo | ✔ (más «Figura de demostración») | — | — |
+| HDR-2 | **Deshacer / rehacer** (50 pasos, Ctrl+Z / Ctrl+Mayús+Z / Ctrl+Y) | ✔ (G3) | — | La web guarda fotos de lo elegido cada 250 ms; el escritorio guarda el proyecto entero (`gui/history.py`, 64 MB). Cuando entren acciones que cambian el proyecto (PLA-*, MIE-*), conviene pasar a fotos del `Project` completo como el escritorio. |
+| HDR-3 | **Exportar** (genera y guarda las piezas) | ✔ (`#export-top`, ZIP) | — | — |
+| HDR-4 | **Guardar** (sobrescribe el proyecto abierto) y **Guardar como** (copia con otro nombre) | ◐ solo baja `<stl>.proyecto` | P2 · S | Pedir el nombre antes de bajar («Guardar como…») y recordar el último. El navegador del dueño (Firefox) **no** tiene File System Access API: sobrescribir en el sitio no es posible; se dice en la ayuda. En Chrome se puede ofrecer con `showSaveFilePicker` **[I]**. |
+| HDR-5 | **Título con `*`** y aviso de «cambios sin guardar» al nuevo/abrir/cerrar (`gui/test_gui_dirty`) | ✘ | **P1 · S** | Comparar `edits` + parámetros con lo último guardado (ya existe la «huella» de figura desactualizada); `document.title` con `*`; `beforeunload` y confirmación en «Proyecto nuevo»/«Abrir». Hoy recargar la pestaña pierde todo sin aviso. |
+| HDR-6 | **Nuevo** (descarta la figura y vuelve al inicio) | ◐ «Abrir ▾ → Proyecto nuevo» crea un proyecto de valores por defecto, no vuelve al inicio | P2 · S | Botón «Nuevo» propio en la barra; con confirmación de HDR-5. |
+| HDR-7 | **Idioma** es/en/pt, cambio en caliente (`afm.i18n`) | ✘ (todo en español, escrito a mano en `index.html`/`app.js`) | P2 (P3 para el dueño) · L | Exportar los catálogos de `afm.i18n` a `web/i18n.json` (generado, con test de «está al día»), `data-i18n` en el HTML y `t()` en el JS; selector en la barra; `localStorage` recuerda la elección. Es la tarea que más toca todos los archivos: hacerla **después** de las pantallas nuevas para no traducir dos veces. |
+| HDR-8 | **Arrastrar y soltar** STL, `.proyecto` y zip de catálogo sobre la ventana | ✘ | P2 · S | `dragover/drop` en `#app`; decidir por extensión; el zip va a CAT-13. |
+| HDR-9 | **Autoguardado** | ✘ en ambos; **solo web**: el navegador puede descartar la pestaña (R6) | **P1 · M** | `IndexedDB` con el proyecto + `edits` cada 30 s; al abrir, «Recuperar la sesión anterior». No existe en el escritorio: se agrega porque en el navegador perder la pestaña es más probable. |
+
+### FIG — Figura (`steps/figura.py`)
+
+| ID | Función | Web hoy | Prio/Esf. | Cómo |
+|---|---|---|---|---|
+| FIG-1 | Frente hacia +Y / −Y | ✔ | — | — |
+| FIG-2 | Marcar coronilla (clic) | ✔ | — | — |
+| FIG-3 | **Altura de la figura** («pies–coronilla, mm»; reescala figura y planos, `Session.REF_HEIGHT_RANGE`, `params.ref_height`) | ✘ (no está ni en los 49 parámetros: el escritorio la pone en «Figura») | **P0 · M** | Motor: `set_ref_height(project, mm)` que llame a lo mismo que `win._on_apply_height` (`Session`/`Controller`, reescala planos y siluetas). Vista: campo + «Aplicar» en «Figura». Cambia la medida de **todas** las piezas: un proyecto abierto con otra altura da otra figura si no se ve. |
+| FIG-4 | «Trabajar un solo lado» (oculta x<0) | ◐ `#half` «Atenuar una mitad» | P2 · S | Igualar nombre y comportamiento (ocultar, no atenuar) y atarlo a FIG-5. |
+| FIG-5 | **Espejo en vivo** (lo que se hace en un lado aparece en el otro en el lado oculto) | ✘ | P1 · L | `Controller.mirror_live` + `Controller` espeja los puntos al elegirlos. La vista ya dibuja planos; hay que pedirle al motor el espejo de cada plano/silueta. Depende de PLA-1 (simetría). |
+| FIG-6 | **Ver la figura generada en la pose de cadera** con ángulo 0–180° (`chk_pose`, `spin_pose`) | ◐ `#pose` en «Generar», con su ángulo, después de generar | P2 · S | Moverlo a «Figura» como el escritorio y encenderlo desde ahí. Ya usa `EngineSession.preview_pose`. |
+| FIG-7 | **Voladizos de impresión** (rojo, ángulo máx. 10–80°) | ✘ | P2 · M | Calcular en el motor `overhang_faces(mesh, ángulo)` (mismo código que el visor del escritorio, `render.py`) y devolver un arreglo de color por triángulo; `viewer.js` lo pinta. |
+| FIG-8 | **Radiografía** (transparencia de la figura para ver planos y pines por dentro) | ✘ | P2 · S | `material.transparent` en `viewer.js` + casilla. Solo vista. |
+| FIG-9 | Reducir el STL | ✔ (`#decimate`; extra web) | — | — |
+
+### PLA — Planos (`steps/planos.py`, `plane_panel.py`)
+
+Todas estas son «3 clics en el visor → plano». El clic y el snap a vértice ya existen en la web (`pick-*`); lo que falta es cada modo y su guardado en el proyecto. **El motor ya genera con estos planos si el proyecto los trae**; lo que falta es crearlos.
+
+| ID | Función | Web hoy | Prio/Esf. | Cómo |
+|---|---|---|---|---|
+| PLA-1 | **Plano de simetría automático** (x = 0) y manual con 3 puntos | ◐ solo manual (`#pick-sym`) | **P0 · M** | Motor: llamar a `Controller.auto_symmetry` (`btn_sym_auto`) y devolver el plano. Sin esto, cada figura obliga a clavar 3 puntos a mano. |
+| PLA-2 | Brazo: 3 puntos | ✔ | — | — |
+| PLA-3 | Pierna: 3 puntos | ✔ | — | — |
+| PLA-4 | Brazo / pierna **«desde la simetría»** (`btn_arm_sym`, `btn_leg_sym`: el plano nace del de simetría) | ✘ | P1 · S | Motor: pedir al `Controller` el plano derivado de la simetría; la vista pone un botón por lado. Depende de PLA-1. |
+| PLA-5 | Cuello / cabeza: 3 puntos | ✔ | — | — |
+| PLA-6 | **Cintura** 3 puntos | ✔ | — | — |
+| PLA-7 | Cintura **paralela al piso** (`FLOOR_CUT`, `spin_floor`, flechas, 1 clic) | ✘ | P1 · S | Modo de un clic + `nudge_floor_cut`; mismas flechas que el escritorio. |
+| PLA-8 | **Rodilla / codo** con 3 puntos (`JOINT_PLANE`, `btn_knee`, `btn_elbow`) | ✘ | **P1 · L** | Motor: `Controller.start_knee/elbow` → plano en el `LimbSpec`; vista: botón por miembro. El proyecto ya trae el resultado; esto lo edita. |
+| PLA-9 | **Codo siguiendo el brazo**: 4 clics de frente (2 líneas) y **guías de costado** (4 clics) (`JOINT_LINES`, `JOINT_SIDE`, `btn_elbow_lines`) | ✘ | P2 · L | Dos modos más de clic; el recálculo de la articulación va al motor (`joint_axis`). |
+| PLA-10 | **Eje de la articulación** (un clic fija (y, z) de la bisagra, `JOINT_AXIS`) | ✘ | P3 · S | Un clic; `Controller.set_joint_axis`. |
+| PLA-11 | **Pasador de la cabeza y de la cintura**: clic o flechas sobre la cara de corte, imán `M`, mapa de calor `H`, reinicio (`HEAD_PIN`, `WAIST_PIN`) | ✘ | P1 · L | Es el mismo editor de MIE-9 con otra cara. Hacerlo una sola vez (ver MIE-9). |
+| PLA-12 | **«Corte a (mm del plano de simetría)»** (`spin_cut`, imán, «Corte según el otro lado», «Corte sentado», plano blanco, «Mira del corte») | ✘ | **P1 · M** | Cada brazo y pierna se corta a una distancia del plano de simetría; ahora se usa la del proyecto. Campo + `snap_cut` (imán) + dibujo del plano blanco en `viewer.js`. |
+| PLA-13 | **Mira del corte** (`chk_cut_aim`, `chk_cut_ghost`, `chk_cut_ref`, `dd_cut_ref`: la cinta y el mapa de compatibilidad con el catálogo) | ✘ | P2 · L | Necesita un catálogo cargado (CAT-1); el cálculo ya está en `catalog_ops`/`interface`. |
+| PLA-14 | **Cabeza de reemplazo** (`btn_head_stl`, eje arriba `dd_head_up`, giro `spin_head_yaw`, «Quitar la base» con 3 clics, `btn_head_cut`, `btn_head_uncut`, volver a la original) | ◐ el STL entra por «Archivos que cita el proyecto»; no hay cómo orientarlo ni cortarle la base | P1 · L | Motor: `head.py` (ya sin GTK). Vista: eje + giro con vista previa en el visor; `HEAD_CUT_PLANE` es un modo más de 3 clics sobre la cabeza naranja. |
+| PLA-15 | **Cabeza: pasador adelante/atrás** y «ajustar» | ✘ | P1 · M | Ver PLA-11. |
+| PLA-16 | **Mano estándar**: extraer (3 clics en la muñeca), pegar, invertir (der/izq), giro, articulada (`HAND_EXTRACT`, `HAND_PLACE`, `btn_hand_*`, `spin_hand_yaw`) | ◐ la mano estándar entra por «Archivos que cita el proyecto» y la pega el motor | P1 · L | Los dos modos de 3 clics y el guardado de la mano en la carpeta del usuario (`IndexedDB`, no disco). Motor: `figure_builder`/`hands`. |
+| PLA-17 | **Pie estándar**: mismo conjunto (`FOOT_EXTRACT`, `FOOT_PLACE`, `btn_foot_*`, `spin_foot_yaw`) | ◐ idem | P1 · M (reusa PLA-16) | Idéntico a la mano. |
+| PLA-18 | **Agarre para accesorios** (plano de la empuñadura, centro del taladro, final opcional, barbas, «ver», quitar; `GRIP_PLANE/CENTER/END`) | ✘ | P2 · L | Tres modos de clic; motor: `weapon_session`/`grip`. Ver ACC-1. |
+| PLA-19 | **Plano de corte del mango** del arma (`WEAPON_CUT_PLANE`) | ✘ | P3 · M | Ver ACC-3. |
+| PLA-20 | **Ajustar cintura y muñeca al patrón** (`btn_cut_match`, `win._on_fit_waist_wrist`) | ✘ | P1 · M | Es el paso que deja la figura compatible con la línea; motor ya existe (`test_catalog_wrist_gui`, `test_catalog_ankle_gui`). Necesita un catálogo (CAT-1). |
+| PLA-21 | **Medir choque en pose sentada** | ✘ | P2 · M | Motor: ya lo hace el validador; falta pedirlo sin generar todo y pintar el resultado. |
+| PLA-22 | **Lista de planos** del panel (casilla de visibilidad, tachito para borrar, «mostrar todos los planos / pines / contornos») | ✘ (solo `#pm-list`, que es la lista de parámetros) | **P1 · M** | La web no tiene dónde ver ni borrar un plano ya elegido: se rehace. Lista a partir de `edits` (ya está) con 👁/🗑; los interruptores son capas de `viewer.js`. |
+| PLA-23 | Ajustar guías de costado | ✘ | P3 · M | Ver PLA-9. |
+| PLA-24 | Hacer visibles los planos del proyecto abierto | ✔ | — | — |
+| PLA-25 | Frente a la «mira del cuello» y similares | ✘ | P3 · S | Mismo mecanismo que PLA-13. |
+| PLA-26 | Panel contextual del plano elegido (`plane_panel.py`: nombre, tipo, grosor, extrusión) | ✘ | P2 · M | Formulario a partir de `LimbSpec.to_dict()` (el motor ya lo devuelve). |
+
+### MIE — Miembros (`steps/miembros.py`, `figure_builder`)
+
+| ID | Función | Web hoy | Prio/Esf. | Cómo |
+|---|---|---|---|---|
+| MIE-1 | Editor de silueta 2D (polígono) | ✔ (`#sil-*`) | — | — |
+| MIE-2 | **Proponer silueta automática** (`btn_propose`, `autosil.propose_arm/leg`) | ◐ el botón existe (`#sil-propose`) | — | Verificar que usa los mismos márgenes; si no, igualar. |
+| MIE-3 | **Subir el borde superior** (`btn_raise`) | ✘ | P2 · S | Un botón que llama `Controller.raise_top`. |
+| MIE-4 | **Empezar desde el contorno** (`btn_outline`: la silueta nace del contorno de la figura sobre el plano) | ✘ | P1 · S | Motor: `slice_outline(plane)` → polígono (ya existe el corte para la guía naranja). |
+| MIE-5 | **Vaciar y redibujar** (`btn_clear_poly`) | ✔ (`#sil-clear`) | — | — |
+| MIE-6 | **Cerrar / terminar** el polígono (`btn_close_poly`, `btn_end_poly`, Intro) | ◐ guardar sí; Intro no | P2 · S | Teclas (VIS-5). |
+| MIE-7 | **1.ª, 2.ª y 3.ª silueta** por miembro (colores por silueta) | ◐ `#sil-limb` elige miembro; solo una silueta | **P1 · M** | El `LimbSpec` admite varias; el editor debe numerar y colorear (`SILHOUETTE_COLORS`). |
+| MIE-8 | Vértice: arrastrar y snap a la malla (1,5 mm) | ◐ arrastrar sí; snap no | P2 · S | Snap al borde de la sección al soltar. |
+| MIE-9 | **Colocar el pasador** sobre la cara de corte: clic, flechas (0,1 mm; Mayús 1 mm), imán `M`, mapa de calor `H`, «el más ancho», «reiniciar», «achicar» (`btn_pin_*`) | ✘ | **P1 · XL** | Es la pieza más grande del paso. Motor: `pin_ghost`, `Controller.start_pin/snap_pin/toggle_heat/nudge_pin`, que ya devuelven la cara y el campo de calor; la vista pinta la cara de corte 2D (como el editor de siluetas) con el mapa de calor como imagen. Primero la cara de corte 2D, después PLA-11. |
+| MIE-10 | **Simulación del pasador** (`chk_pin_sim`: dónde roza, margen) | ✘ | P2 · L | Motor: `joint_preview` en hilo; en la web corre en el worker con «Cancelar» (la cancelación ya existe). |
+| MIE-11 | **Tamaños de pasador** (vástago, cabeza) | ◐ en «Parámetros → pasadores» | — | Los 4 campos están; falta el vínculo con el editor (MIE-9). |
+| MIE-12 | **Ver la simulación de la cadera** en el visor | ✘ | P2 · M | Reusa `preview_pose` con el ángulo; falta dibujar la simulación sobre la pierna. |
+| MIE-13 | **Pasador por lugar** (cabeza/cintura/cadera/codo/rodilla con su `PinSpec`) | ◐ el de cadera se edita en «Parámetros»; los demás no | P2 · M | Un `PinSpec` por lugar en el formulario (hoy completa solo uno). |
+
+### PAR — Parámetros (`steps/parametros.py`)
+
+| ID | Función | Web hoy | Prio/Esf. | Cómo |
+|---|---|---|---|---|
+| PAR-1 | Lista de ~45 parámetros por grupos, búsqueda, ↺ | ✔ (G4) | — | — |
+| PAR-2 | **Ayuda al pasar el puntero con diagrama acotado** (`param_diagram.py`, 682 líneas, `param_diagram_view`) | ◐ texto de ayuda sí; el diagrama no | P2 · M | `param_diagram.py` no necesita GTK: dibuja con Cairo/primitivas; renderizar a SVG en el motor o en `param_fields.json` (estático, un SVG por parámetro). |
+| PAR-3 | **Tipo de articulación por lugar** (`Params.joints`: bisagra, rótula, giro…) | ✘ (anotado en G4) | **P1 · M** | Un desplegable por lugar (`joint_profile.py`, sin GTK); entra al `.proyecto` y a la huella. |
+| PAR-4 | **Vista previa de la articulación** (`joint_profile_panel`) | ✘ | P2 · M | Motor: `joint_profile` → malla pequeña; visor chico propio. |
+| PAR-5 | **Perfil de línea** (cargar un perfil de parámetros) | ✔ (`#perfiles`) | — | — |
+| PAR-6 | **Probetas** con «Usar esta celda» y destino perfil / catálogo / valor por defecto | ◐ genera y baja; no aplica la celda | P1 · M | «Usar esta celda» escribe en `edits.params` (G4 ya tiene el camino); los destinos «catálogo» y «defecto» dependen de CAT-1. |
+
+### REC — Recortes (`steps/recortes.py`)
+
+| ID | Función | Web hoy | Prio/Esf. | Cómo |
+|---|---|---|---|---|
+| REC-1 | Recorte por polígono, restar/unir | ✔ | — | — |
+| REC-2 | Esfera, caja y cilindro (clic de centro `TRIM_PICK`, tamaño, largo) | ✔ | — | — |
+| REC-3 | Plano de simetría (`rc-sym`) | ✔ | — | — |
+| REC-4 | **Torso asimétrico** (recortar un solo lado del torso) | ✘ | P2 · S | Casilla que escribe la marca del `TrimSpec`; el motor ya la entiende. |
+
+### GEN — Generar (`steps/generar.py`)
+
+| ID | Función | Web hoy | Prio/Esf. | Cómo |
+|---|---|---|---|---|
+| GEN-1 | Generar / Generar de nuevo | ✔ | — | — |
+| GEN-2 | **Pose con color** (`chk_pose_color`) | ✘ | P2 · S | Pasar el flag a `preview_pose`. |
+| GEN-3 | **Corregir tolerancias automáticamente** (`chk_auto_tol`, `auto_fix_tolerances`, vive en `Session.build`) | ✘ (anotado en G5) | **P0 · M** | La web llama `cli.run` y no pasa por `Session.build`. O se agrega `auto_fix_tolerances` al camino del motor, o `EngineSession.build` usa `Session.build` (que ya se importa sin GTK) — **esa segunda opción reduce la deriva entre web y escritorio** y es el primer paso de H1 (§4). |
+| GEN-4 | Opciones de exportación (apoyar en la cama, sin soportes, rellenar muslos) | ✔ (G5) | — | — |
+| GEN-5 | **«Ajustar la altura del corte»** (sin soportes): `FLAT_PLANE`, 1 clic o flechas con la figura sentada, vista derecha (`btn_flat_plane`, `btn_flat_click`) | ✘ | P1 · M | Un modo de clic sobre la pose generada + flechas; escribe `Params.flat_depth`. |
+| GEN-6 | **«Ajustar el clic del brazo»** | ✘ | P1 · M | Igual idea sobre el brazo: `Controller.arm_click_*`. |
+| GEN-7 | **Salida Bambu de una figura** (`chk_bambu`, `chk_bambu_view`, `btn_bambu_auto`, `btn_bambu_export`: colores máx. 1–16, área mín., «elegir automático», vista) | ◐ solo en «Armar desde un catálogo» (F2) | **P1 · M** | La figura del escritorio puede exportar 3MF con color desde «Generar». Pasar `bambu_*` a `cli.run` y mostrar el mismo panel; la lógica de color ya corre bajo Pyodide (G2c). |
+| GEN-8 | **Informe de validación** con filas clickeables que llevan al problema | ◐ informe de texto | P2 · M | Cada fila del informe lleva un id de pieza/plano; clic = encuadrar y resaltar. |
+| GEN-9 | **Progreso con tiempo estimado y tareas pendientes** (`progress_panel`) | ◐ barra y etapas | P2 · S | Mostrar la etapa actual con la estimación que el motor ya publica. |
+
+### CAT — Catálogo (`steps/catalogo.py`, `catalog_window.py`, `catalog_manager.py`, `catalog_online.py`…)
+
+La web tiene F2/F3 («Armar desde un catálogo», carpeta local o GitHub) y una galería aparte (`web/catalogo/`). El escritorio **administra** catálogos. Importante [I]: sin disco, un catálogo creado o editado en la página vive en `IndexedDB` y se baja como ZIP; «abrir un catálogo» es leer una carpeta (`webkitdirectory`) o ese almacén.
+
+| ID | Función | Web hoy | Prio/Esf. | Cómo |
+|---|---|---|---|---|
+| CAT-1 | **Abrir un catálogo** (carpeta del cliente, GitHub) para usarlo en todos los pasos | ◐ solo dentro de «Armar» | **P1 · M** | Un catálogo «activo» de la sesión (`EngineSession.add_catalog` ya existe) visible desde Figura, Planos y Parámetros; es la llave de PLA-13, PLA-20, PAR-6, CAT-*. |
+| CAT-2 | **Crear catálogo** | ✘ | P2 · M | `catalog_manager.create`; escribe en el disco en memoria; «Bajar catálogo» como zip. |
+| CAT-3 | **Catalogar esta figura** (`btn_cat_add`) | ✘ | **P1 · L** | `catalog_manager.add_piece`; la figura generada se guarda en el catálogo activo (IndexedDB) y se baja con él. |
+| CAT-4 | **Guía de cortes** («cuánto del catálogo» cabe, `btn_cat_guide`) | ✘ | P2 · M | Motor: `catalog_ops`; vista: tabla. |
+| CAT-5 | **Nuevo héroe desde el patrón** (`hero_wizard.py`, asistente de varios pasos) | ✘ | P1 · XL | Asistente multipaso; la lógica está en `hero_wizard.py` (sin GTK, 208 líneas). La vista son ~4 pantallas de formulario. |
+| CAT-6 | **Elegir piezas por lugar** con miniaturas (cabeza, torso, brazos, piernas, manos… del catálogo) | ✘ | P1 · L | `figure_builder.py` (1 325 líneas, sin GTK) arma la figura; falta el selector con miniaturas (`thumbnails.py`). Hoy la web solo arma recetas ya hechas. |
+| CAT-7 | **Escalas por pieza** | ✘ | P2 · M | Un campo por pieza en CAT-6. |
+| CAT-8 | **Comparar proporciones** (`proportions_window.py`) | ✘ | P3 · M | Tabla/ gráfico; el cálculo ya está. |
+| CAT-9 | **Administrar el catálogo** (renombrar, borrar, mover piezas, `catalog_manager.py`, 1 256 líneas) | ✘ | P2 · L | Lista de piezas con acciones; requiere CAT-2/3. |
+| CAT-10 | **Importar mano / accesorio / arma / pieza suelta** (`catalog_import.py`) | ✘ | P2 · M | Cargar STL → `catalog_import` → pieza. |
+| CAT-11 | **Certificar / compatibilidad / capacidad / contrato / matriz / cobertura / explicar acoples** (`catalog_ops.py`, `interface.py`) | ✘ | P2 · L (en conjunto) | Es una familia de reportes: motor devuelve tablas; vista = una pestaña con las tablas. Se puede hacer de a uno. |
+| CAT-12 | **Explorar catálogos en línea** | ✔ (`web/catalogo/`, galería aparte) | — | Falta enlazarla dentro del paso (botón «Explorar en línea»). P2 · S |
+| CAT-13 | **Importar zip de catálogo** (`import_zip.py`, con confirmación de instalación, `install_confirm`) | ✘ | P1 · M | Soltar un zip (HDR-8); mostrar qué trae y pedir confirmación como el escritorio, antes de copiarlo al almacén. |
+| CAT-14 | **Paquetes instalados** (`installed_packages.py`: ver, desinstalar, actualizar) | ✘ | P2 · M | Lista sobre IndexedDB. |
+| CAT-15 | **Publicar** (`publish.py`, `publish_window.py`) | ✘ | P3 · L | Armar el zip y las instrucciones; subir a GitHub requiere token (se hace afuera). |
+| CAT-16 | **Plugins de articulación** (`plugins_state`, `plugins_window`) | ✘ | P3 · L | Ejecutar código de terceros dentro del worker es un riesgo: **no** se hace sin decisión de seguridad **[P]**. |
+| CAT-17…30 | Resto de acciones del menú Catálogo (cargar/guardar piezas, miniaturas de héroes, enlaces con la línea, reglas de compatibilidad por rol, etc.) | ✘ | P3 | Se detallan cuando se haga CAT-1; muchas salen gratis al exponer `catalog_manager`. |
+
+### COL — Color y retoque
+
+| ID | Función | Web hoy | Prio/Esf. | Cómo |
+|---|---|---|---|---|
+| COL-1 | Color por roles + paleta, 3MF de Bambu en el armado | ✔ (F2) | — | — |
+| COL-2 | **Retocar el color** (`retouch_session`, `retouch_editor`, `retouch_toolbox`: pincel, rellenar, exportar, importar, «traer de» otra pieza) | ✘ | P1 · XL | La lógica corre sin GTK. Vista: pintar sobre el visor (raycast ya existe) + paleta; guardar el `.colorrgb.npz`. Es lo más grande de color. |
+| COL-3 | **Paleta de la línea** (`palette_editor`, `palette_window`) | ◐ la web elige un color por rol al armar, no edita la paleta | P1 · M | Editor de la paleta (agregar/quitar colores, nombres) que guarda `paleta.json`. |
+| COL-4 | **Roles de color desde un FBX** (`roles_wizard.py`, 627 líneas) | ✘ | P3 · XL | Un FBX pesa 25–50 MB y necesita el lector de FBX (no está en el wheel): **no recomendado en la web** salvo que se mida (§1 de F). |
+| COL-5 | **Color FBX propio de la cabeza / piezas** | ✘ | P3 · L | Igual que COL-4. |
+| COL-6 | **Reemplazo de colores** (`retouch_replace_window`) | ✘ | P2 · M | Tabla de colores origen → destino. |
+| COL-7 | **Color de la figura generada en el visor** (colorear el modelo) | ◐ la pose con color existe en armado | P2 · M | `preview_pose` con colores. |
+| COL-8 | **Aviso de «piezas sin origen»** en el informe de color | ◐ el informe lo trae | P2 · S | Resaltarlo en la vista. |
+| COL-9 | **Vista previa del 3MF de Bambu** (`chk_bambu_view`) | ✘ | P2 · M | Motor: render de cada filamento. |
+| COL-10 | **Color en la pose** («ver en color»), exportar color como PNG | ✘ | P3 · S | — |
+
+### ACC — Mano, pie, agarre, armas y cabalgadura
+
+Todo esto vive en `weapon_session.py`, `weapon_sim.py`, `ride_pick.py`, `mount_pick.py`, `mount_preview.py`, `figure_builder.py`. Ninguna función está en la web como edición; **el motor las genera si el proyecto las trae**.
+
+| ID | Función | Web hoy | Prio/Esf. | Cómo |
+|---|---|---|---|---|
+| ACC-1 | Agarre: taladro en la mano con plano, centro, final, barbas | ✘ | P2 · L | Ver PLA-18. |
+| ACC-2 | **Placa de espadas** (`btn_grip_plate`) | ✘ | P3 · M | Un botón; el motor ya lo hace. |
+| ACC-3 | **Abrir / importar un arma o accesorio** (`btn_weapon_open`, `ent_weapon_id`, escala, giro, largo, mano, versión, voltear) | ✘ | P2 · L | STL → `weapon_session`; controles de escala y giro con vista previa. |
+| ACC-4 | **Guardar el arma / accesorio** en el catálogo (`btn_weapon_save`) | ✘ | P2 · M | Depende de CAT-1/2. |
+| ACC-5 | **Accesorios que viajan con la figura** | ✘ | P2 · M | Lista en el proyecto; se pegan al generar. |
+| ACC-6 | **Agarre desde el catálogo** (`btn_grip_catalog`, `btn_grip_hand`) | ✘ | P3 · M | Depende de CAT-1. |
+| ACC-7 | **Cabalgadura / jinete** (`ride_pick`, 344 líneas) | ✘ | P3 · L | Modo de clic nuevo; lógica ya hecha. |
+| ACC-8 | **Montura de armas** (`mount_pick`, `mount_preview`) | ✘ | P3 · L | Ídem. |
+| ACC-9 | **Simulación del arma** (`weapon_sim`) | ✘ | P3 · M | Motor, en el worker. |
+| ACC-10 | **Mano articulada** | ✘ | P3 · M | Casilla en PLA-16. |
+| ACC-11 | **Giro de mano y de pie** (`chk_hand_swivel`, `chk_foot_swivel`) | ◐ en «Parámetros» | — | — |
+| ACC-12 | **Volver a la mano / pie / cabeza original** | ✘ | P2 · S | Un botón que borra la referencia del proyecto. |
+
+### VIS — Visor y ayudas
+
+| ID | Función | Web hoy | Prio/Esf. | Cómo |
+|---|---|---|---|---|
+| VIS-1 | Cubo de vista y «Encuadrar» | ✔ (G2) | — | — |
+| VIS-2 | Riel de pasos con íconos y «Siguiente pendiente» | ◐ íconos sí (G1); **botón «Siguiente pendiente» no** | P1 · S | `step_state.next_pending` → ya hay las reglas en Python; exportarlas o repetirlas en JS con un test que compare. |
+| VIS-3 | **Estado clickeable** (la barra de estado salta al próximo paso pendiente) | ✘ | P2 · S | Clic en el mensaje = VIS-2. |
+| VIS-4 | **Barra contextual sobre el visor** (`mode_bar.py`: qué se está haciendo, Aceptar/Cancelar, «Más ▾» con ayudas del modo) | ✘ (`#pickinfo` es una línea de texto) | **P1 · M** | Barra flotante con el texto del modo, botones Aceptar/Cancelar y ayuda; los textos salen de `mode_bar.py`/`help_text.py`. Es lo que más cambia la sensación de uso. |
+| VIS-5 | **Teclas**: Retroceso/Supr (quita el último punto), Esc (cancela el modo), Intro (cierra el polígono), flechas (0,1/1 mm) para el pasador, el corte y la altura sin soportes, `M` imán, `H` calor | ✘ (solo Ctrl+Z/Y) | **P1 · S** | Un `keydown` que despache por el modo activo (como `window._on_key`). |
+| VIS-6 | **Snap a vértice** a 1,5 mm al elegir un punto | ◐ clic exacto sobre la malla | P2 · S | `picking.py` ya lo calcula; llevarlo al clic de `viewer.js`. |
+| VIS-7 | **Selección de puntos con deshacer punto a punto** | ◐ | P1 · S | Retroceso (VIS-5). |
+| VIS-8 | **Ayudas «Más ▾» por modo** (`help_text.py`) | ✘ | P2 · M | Exportar los textos como JSON. |
+| VIS-9 | **Título de la ventana con el nombre del proyecto y `*`** | ✘ | P1 · S | Con HDR-5. |
+| VIS-10 | **Mostrar todos los planos / pines / contornos** (interruptores) | ✘ | P1 · S | Capas; ver PLA-22. |
+| VIS-11 | **Vistas: Frente, Atrás, Izquierda, Derecha, Arriba, Abajo** | ✔ | — | — |
+| VIS-12 | **Cámara ortográfica / perspectiva** (`camera.py`) | ◐ | P3 · S | Comprobar que el visor tenga el mismo selector. |
+| VIS-13 | **Tamaño del visor y paneles redimensionables** | ◐ | P3 · S | — |
+| VIS-14 | **Tooltips en cada botón** (el escritorio tiene uno en casi todos) | ◐ | P2 · M | Salen de `tr()` junto con HDR-7. |
+
+### EXT — Compartir y extensiones
+
+| ID | Función | Web hoy | Prio/Esf. | Cómo |
+|---|---|---|---|---|
+| EXT-1 | Explorar catálogos en línea (buscar, ordenar, instalar) | ✔ (`web/catalogo/`) | — | — |
+| EXT-2 | Instalar un catálogo desde la galería directo a la sesión | ✘ | P1 · M | La galería baja el zip; hay que mandarlo al motor (CAT-13). |
+| EXT-3 | Importar zip de catálogo | ✘ | P1 · M | CAT-13. |
+| EXT-4 | Publicar | ✘ | P3 · L | CAT-15. |
+| EXT-5 | Plugins | ✘ | P3 | CAT-16. |
+| EXT-6 | Paquetes instalados | ✘ | P2 · M | CAT-14. |
+| EXT-7 | Comprobar actualización de la web | ✔ (`#check-update`; extra web) | — | — |
+
+---
+
+## 4. Orden de trabajo propuesto
+
+Cada entrega es un parche `git am` autónomo con sus pruebas, como G1–G5.
+
+**S0 · Prueba de viabilidad (0,5–1 día [I]).** Antes de empezar H1: cargar un STL en `Controller()` bajo Pyodide en Node, ejecutar un modo de 3 clics (`Controller.click` con un rayo, `Mode.SYMMETRY`), leer el plano y el `step_state`, y medir tamaño de importación y tiempo. Decide entre dos caminos:
+- **A (recomendado si S0 sale bien): una sesión `Controller` en el worker** y una API genérica `EngineSession.ctrl(name, args)` (lista blanca) que devuelve el estado serializable. La página es solo la vista. Máximo parecido y mínimo código nuevo: todas las filas de §3 son «una llamada + un widget».
+- **B: un método de `EngineSession` por función**, como hasta G5. Más código por función pero cada pieza se prueba aislada y no arrastra el estado de GTK del `Controller`.
+Se puede mezclar: A para lo que ya es un modo (PLA, MIE, FIG), B para catálogo y color.
+
+**H1 · Salida igual a la del escritorio (P0).** FIG-3 altura de la figura, PLA-1 simetría automática, GEN-3 corregir tolerancias (pasar `EngineSession.build` por `Session.build`). Es lo único que hoy hace que **la misma figura dé otra pieza** en la web. 3–5 días **[I]**.
+
+**H2 · No perder trabajo y teclas (P1).** HDR-5 cambios sin guardar, HDR-9 autoguardado, VIS-5 teclas, VIS-4 barra contextual, VIS-2 «Siguiente pendiente», VIS-9, PLA-22 lista de planos. 4–6 días.
+
+**H3 · Planos que faltan (P1).** PLA-4, PLA-7, PLA-12 (corte a mm), PLA-8 (rodilla y codo), PAR-3 tipo de articulación por lugar, MIE-4 y MIE-7 (silueta desde el contorno, 2.ª silueta). 6–9 días.
+
+**H4 · Pasadores (P1, la entrega más grande).** MIE-9 (cara de corte 2D con imán, calor y flechas) + PLA-11/15 (cabeza y cintura) + MIE-10. 8–12 días.
+
+**H5 · Cabeza, mano y pie (P1).** PLA-14, PLA-16, PLA-17, ACC-12, GEN-5 y GEN-6 (alturas y clic), GEN-7 (Bambu de una figura). 6–9 días.
+
+**H6 · Catálogo y color de uso diario (P1).** CAT-1, CAT-3, CAT-6, CAT-13/EXT-2, COL-3, PLA-20, PAR-6. 8–12 días.
+
+**H7 · Héroe nuevo y retoque (P1).** CAT-5 asistente, COL-2 retocar. 10–15 días.
+
+**H8 · Parecido fino (P2).** FIG-4/5/6/7/8, PAR-2/4, VIS-3/6/8/10, HDR-7 idioma, HDR-4, HDR-6, HDR-8. 8–12 días.
+
+**H9 · Avanzado (P3, solo si el dueño lo pide).** ACC-*, CAT-8/15/16, COL-4/5, EXT-4/5, PLA-9/10/23. Cada uno se estima aparte; COL-4/5 y CAT-16 necesitan decisión previa.
+
+**Total orientativo [I]:** unas **9–13 semanas** de trabajo para P0 y P1 completos (H1–H7) y otras 2–3 para P2; la mayor incertidumbre es H4 (pasadores) y H7 (retoque).
+
+## 5. Qué hace falta del dueño
+
+1. **[P]** ¿Se arranca por S0 y H1? (es lo que corrige diferencias en la salida).
+2. **[P]** ¿Qué es P1 de verdad para él? Esta lista supone «armar héroes de la línea Próceres con color Bambu desde Firefox»; si el flujo es otro (por ejemplo, partir siempre de un STL propio sin catálogo), H6 y H7 bajan y H3 y H4 suben.
+3. **[P]** COL-4/COL-5 (FBX) y CAT-16 (plugins): ¿se descartan en la web? Recomendado: sí, con un mensaje que lo diga y remita al escritorio.
+4. **[P]** ¿El idioma (HDR-7) importa? Si no, no se hace.
+5. Probar en su Firefox lo de G1–G5 y la guía `tutorial_web.md` y decir qué no coincide: sirve para ordenar H2.
+
+## 6. Cómo se hizo este inventario
+
+- Recorrido de `docs/tutorial_gui.md` (secciones 1–12 y «Lo que falta»), de `src/afm/gui/window.py` (cabecera, atajos `_on_key`), de `steps/{figura,planos,miembros,parametros,recortes,generar,catalogo,rail}.py` (widgets y claves `tr()`), del encabezado de cada módulo de `src/afm/gui/` y de `controller.Mode`.
+- Web: `web/index.html` (ids), `web/app.js`, `src/afm/webapi.py` (métodos: `load_stl`, `decimate_loaded`, `figure_frame`, `new_project`, `new_limb`, `new_head`, `new_waist`, `add_files`, `add_catalog`, `catalog_info`, `armar`, `project_files`, `build`, `limb_editor`, `trim_editor`, `demo`, `preview_pose`, `make_test_coupons`, `close`).
+- Importabilidad sin GTK: `sys.modules["gi"] = None` + `importlib.import_module` por módulo: 42 de 61 importan; `Controller()` se instancia. **No** se comprobó que el `Controller` corra completo bajo Pyodide ni cuánto pesa: es lo que mide S0.
+- Los conteos de la tabla del §1 salen de las filas del §3; las filas «CAT-17…30» agrupan funciones de menú que se detallarán al hacer CAT-1 **[I]**.
+- Estimaciones de esfuerzo: por tamaño del módulo del escritorio y por el costo real de G1–G5; no medidas **[I]**.
