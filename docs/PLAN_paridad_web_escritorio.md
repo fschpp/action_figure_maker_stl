@@ -3,7 +3,7 @@
 Repo: https://github.com/fschpp/action_figure_maker_stl
 Pedido del dueño (2026-12-13): «fijarse qué otra función de la GUI no existe en la web, hacer una lista de cada función que falta y escribirla en un plan, tiene que ser lo más similar posible».
 
-**Versión:** 1.0 — 2026-12-13, sobre `main` `aeda4df` (G1–G5 mergeados + guía `tutorial_web.md`).
+**Versión:** 1.1 — 2026-12-14 (decisiones del dueño y entrega H0), sobre `main` `a2e7ebf`; v1.0 2026-12-13 sobre `aeda4df` (G1–G5 mergeados + guía `tutorial_web.md`).
 **Marcas:** **[V]** comprobado en el código o medido en esta revisión · **[I]** inferido, a validar · **[P]** pendiente de decidir o medir.
 **Estado:** ✔ la web ya lo tiene · ◐ lo tiene a medias · ✘ no existe en la web.
 **Prioridad:** **P0** sin esto la salida de la web difiere de la del escritorio o el flujo no se puede completar · **P1** flujo diario del dueño (héroes de la línea Próceres, color Bambu, Firefox) · **P2** comodidad y parecido · **P3** avanzado o poco usado.
@@ -24,12 +24,12 @@ El escritorio tiene **~35 000 líneas de GUI** (`src/afm/gui/`, 61 módulos) y e
 | Parámetros (PAR) | 6 | 2 | 2 | 2 | tipo de articulación por lugar, vista previa de la articulación |
 | Recortes (REC) | 4 | 3 | 0 | 1 | recorte de torso asimétrico |
 | Generar (GEN) | 9 | 2 | 3 | 4 | corregir tolerancias, altura del corte, clic del brazo, Bambu de una figura |
-| Catálogo (CAT) | 30 | 1 | 1 | 28 | catalogar, guía de cortes, administrar, héroe nuevo |
+| Catálogo (CAT) | 30 | 3 | 1 | 26 | catalogar, guía de cortes, administrar, héroe nuevo |
 | Color y retoque (COL) | 10 | 1 | 3 | 6 | retocar color, paleta, roles desde FBX |
 | Accesorios (ACC) | 12 | 0 | 1 | 11 | agarre, armas, cabalgadura, montura |
 | Visor y ayudas (VIS) | 14 | 2 | 6 | 6 | lista de planos, barra contextual, teclado, Estado |
 | Compartir y extensiones (EXT) | 7 | 2 | 0 | 5 | explorar en línea ya existe aparte; instalar, publicar, plugins |
-| **Total** | **149** | **26** | **30** | **93** | |
+| **Total** | **149** | **28** | **30** | **91** | |
 
 **Lo que cambia la estimación [V].** De los 61 módulos de `src/afm/gui/`, **42 se importan sin GTK** (probado con `sys.modules["gi"] = None`): `controller`, `session`, `figure_builder`, `catalog_manager`, `catalog_import`, `retouch_session`, `retouch_editor`, `palette_editor`, `roles_wizard`, `hero_wizard`, `weapon_session`, `ride_pick`, `mount_pick`, `import_zip`, `publish`, `installed_packages`, `step_state`, `picking`, `param_meta`, `render`… Solo las ventanas (`*_window.py`, `window.py`, `widgets.py`, `progress_panel`, `param_diagram_view`…) necesitan GTK. Y **`Controller()` se instancia sin GTK** (470 miembros públicos, modo `Mode.VIEW`). O sea: casi toda la *lógica* de lo que falta ya está escrita y probada (`tests/test_gui_*.py`); lo que falta es la *vista* en HTML y el puente al worker. Esa es la base de «lo más parecido posible»: mismo código, no una segunda implementación que se desvíe.
 
@@ -62,7 +62,7 @@ Cada fila: **función del escritorio** (con el módulo donde vive) · **web hoy*
 | HDR-4 | **Guardar** (sobrescribe el proyecto abierto) y **Guardar como** (copia con otro nombre) | ◐ solo baja `<stl>.proyecto` | P2 · S | Pedir el nombre antes de bajar («Guardar como…») y recordar el último. El navegador del dueño (Firefox) **no** tiene File System Access API: sobrescribir en el sitio no es posible; se dice en la ayuda. En Chrome se puede ofrecer con `showSaveFilePicker` **[I]**. |
 | HDR-5 | **Título con `*`** y aviso de «cambios sin guardar» al nuevo/abrir/cerrar (`gui/test_gui_dirty`) | ✘ | **P1 · S** | Comparar `edits` + parámetros con lo último guardado (ya existe la «huella» de figura desactualizada); `document.title` con `*`; `beforeunload` y confirmación en «Proyecto nuevo»/«Abrir». Hoy recargar la pestaña pierde todo sin aviso. |
 | HDR-6 | **Nuevo** (descarta la figura y vuelve al inicio) | ◐ «Abrir ▾ → Proyecto nuevo» crea un proyecto de valores por defecto, no vuelve al inicio | P2 · S | Botón «Nuevo» propio en la barra; con confirmación de HDR-5. |
-| HDR-7 | **Idioma** es/en/pt, cambio en caliente (`afm.i18n`) | ✘ (todo en español, escrito a mano en `index.html`/`app.js`) | P2 (P3 para el dueño) · L | Exportar los catálogos de `afm.i18n` a `web/i18n.json` (generado, con test de «está al día»), `data-i18n` en el HTML y `t()` en el JS; selector en la barra; `localStorage` recuerda la elección. Es la tarea que más toca todos los archivos: hacerla **después** de las pantallas nuevas para no traducir dos veces. |
+| HDR-7 | **Idioma** es/en/pt, cambio en caliente (`afm.i18n`) | ✘ (todo en español, escrito a mano en `index.html`/`app.js`) | **P1** (decidido 2026-12-14) · L | Exportar los catálogos de `afm.i18n` a `web/i18n.json` (generado, con test de «está al día»), `data-i18n` en el HTML y `t()` en el JS; selector en la barra; `localStorage` recuerda la elección. Es la tarea que más toca todos los archivos: hacerla **después** de las pantallas nuevas para no traducir dos veces. |
 | HDR-8 | **Arrastrar y soltar** STL, `.proyecto` y zip de catálogo sobre la ventana | ✘ | P2 · S | `dragover/drop` en `#app`; decidir por extensión; el zip va a CAT-13. |
 | HDR-9 | **Autoguardado** | ✘ en ambos; **solo web**: el navegador puede descartar la pestaña (R6) | **P1 · M** | `IndexedDB` con el proyecto + `edits` cada 30 s; al abrir, «Recuperar la sesión anterior». No existe en el escritorio: se agrega porque en el navegador perder la pestaña es más probable. |
 
@@ -171,9 +171,9 @@ La web tiene F2/F3 («Armar desde un catálogo», carpeta local o GitHub) y una 
 
 | ID | Función | Web hoy | Prio/Esf. | Cómo |
 |---|---|---|---|---|
-| CAT-1 | **Abrir un catálogo** (carpeta del cliente, GitHub) para usarlo en todos los pasos | ◐ solo dentro de «Armar» | **P1 · M** | Un catálogo «activo» de la sesión (`EngineSession.add_catalog` ya existe) visible desde Figura, Planos y Parámetros; es la llave de PLA-13, PLA-20, PAR-6, CAT-*. |
-| CAT-2 | **Crear catálogo** | ✘ | P2 · M | `catalog_manager.create`; escribe en el disco en memoria; «Bajar catálogo» como zip. |
-| CAT-3 | **Catalogar esta figura** (`btn_cat_add`) | ✘ | **P1 · L** | `catalog_manager.add_piece`; la figura generada se guarda en el catálogo activo (IndexedDB) y se baja con él. |
+| CAT-1 | **Abrir un catálogo** (carpeta del cliente, GitHub) para usarlo en todos los pasos | ◐ sirve para armar y para catalogar (H0); falta usarlo en Planos/Parámetros | **P1 · M** | Un catálogo «activo» de la sesión (`EngineSession.add_catalog` ya existe) visible desde Figura, Planos y Parámetros; es la llave de PLA-13, PLA-20, PAR-6, CAT-*. |
+| CAT-2 | **Crear catálogo** | ✔ (H0, 2026-12-14) | — | `EngineSession.new_catalog` + «Bajar el catálogo (ZIP)». |
+| CAT-3 | **Catalogar esta figura** (`btn_cat_add`) | ✔ (H0, 2026-12-14) | — | `EngineSession.catalog_add` → `Session.catalog_add` del escritorio. Falta la mano/el pie (PLA-16/17) y la miniatura. |
 | CAT-4 | **Guía de cortes** («cuánto del catálogo» cabe, `btn_cat_guide`) | ✘ | P2 · M | Motor: `catalog_ops`; vista: tabla. |
 | CAT-5 | **Nuevo héroe desde el patrón** (`hero_wizard.py`, asistente de varios pasos) | ✘ | P1 · XL | Asistente multipaso; la lógica está en `hero_wizard.py` (sin GTK, 208 líneas). La vista son ~4 pantallas de formulario. |
 | CAT-6 | **Elegir piezas por lugar** con miniaturas (cabeza, torso, brazos, piernas, manos… del catálogo) | ✘ | P1 · L | `figure_builder.py` (1 325 líneas, sin GTK) arma la figura; falta el selector con miniaturas (`thumbnails.py`). Hoy la web solo arma recetas ya hechas. |
@@ -186,7 +186,7 @@ La web tiene F2/F3 («Armar desde un catálogo», carpeta local o GitHub) y una 
 | CAT-13 | **Importar zip de catálogo** (`import_zip.py`, con confirmación de instalación, `install_confirm`) | ✘ | P1 · M | Soltar un zip (HDR-8); mostrar qué trae y pedir confirmación como el escritorio, antes de copiarlo al almacén. |
 | CAT-14 | **Paquetes instalados** (`installed_packages.py`: ver, desinstalar, actualizar) | ✘ | P2 · M | Lista sobre IndexedDB. |
 | CAT-15 | **Publicar** (`publish.py`, `publish_window.py`) | ✘ | P3 · L | Armar el zip y las instrucciones; subir a GitHub requiere token (se hace afuera). |
-| CAT-16 | **Plugins de articulación** (`plugins_state`, `plugins_window`) | ✘ | P3 · L | Ejecutar código de terceros dentro del worker es un riesgo: **no** se hace sin decisión de seguridad **[P]**. |
+| CAT-16 | **Plugins de articulación** (`plugins_state`, `plugins_window`) | ✘ | **descartado** (2026-12-14) | Ejecutar código de terceros dentro del worker: no se hace. |
 | CAT-17…30 | Resto de acciones del menú Catálogo (cargar/guardar piezas, miniaturas de héroes, enlaces con la línea, reglas de compatibilidad por rol, etc.) | ✘ | P3 | Se detallan cuando se haga CAT-1; muchas salen gratis al exponer `catalog_manager`. |
 
 ### COL — Color y retoque
@@ -265,7 +265,11 @@ Cada entrega es un parche `git am` autónomo con sus pruebas, como G1–G5.
 - **B: un método de `EngineSession` por función**, como hasta G5. Más código por función pero cada pieza se prueba aislada y no arrastra el estado de GTK del `Controller`.
 Se puede mezclar: A para lo que ya es un modo (PLA, MIE, FIG), B para catálogo y color.
 
+**H0 · Catalogar la figura cortada (pedido del dueño, hecho).** Ver §5.
+
 **H1 · Salida igual a la del escritorio (P0).** FIG-3 altura de la figura, PLA-1 simetría automática, GEN-3 corregir tolerancias (pasar `EngineSession.build` por `Session.build`). Es lo único que hoy hace que **la misma figura dé otra pieza** en la web. 3–5 días **[I]**.
+
+**H1b · Idioma (P1, decidido el 2026-12-14).** HDR-7 completo: JSON de textos generado, `t()`, selector y paso de las pantallas existentes. 3–4 días.
 
 **H2 · No perder trabajo y teclas (P1).** HDR-5 cambios sin guardar, HDR-9 autoguardado, VIS-5 teclas, VIS-4 barra contextual, VIS-2 «Siguiente pendiente», VIS-9, PLA-22 lista de planos. 4–6 días.
 
@@ -279,19 +283,26 @@ Se puede mezclar: A para lo que ya es un modo (PLA, MIE, FIG), B para catálogo 
 
 **H7 · Héroe nuevo y retoque (P1).** CAT-5 asistente, COL-2 retocar. 10–15 días.
 
-**H8 · Parecido fino (P2).** FIG-4/5/6/7/8, PAR-2/4, VIS-3/6/8/10, HDR-7 idioma, HDR-4, HDR-6, HDR-8. 8–12 días.
+**H8 · Parecido fino (P2).** FIG-4/5/6/7/8, PAR-2/4, VIS-3/6/8/10, HDR-4, HDR-6, HDR-8. 8–12 días.
 
-**H9 · Avanzado (P3, solo si el dueño lo pide).** ACC-*, CAT-8/15/16, COL-4/5, EXT-4/5, PLA-9/10/23. Cada uno se estima aparte; COL-4/5 y CAT-16 necesitan decisión previa.
+**H9 · Avanzado (P3, solo si el dueño lo pide).** ACC-*, CAT-8/15, EXT-4, PLA-9/10/23. Cada uno se estima aparte. COL-4/5 (FBX) se mide primero (§5.2); CAT-16/EXT-5 (plugins) están descartados.
 
 **Total orientativo [I]:** unas **9–13 semanas** de trabajo para P0 y P1 completos (H1–H7) y otras 2–3 para P2; la mayor incertidumbre es H4 (pasadores) y H7 (retoque).
 
-## 5. Qué hace falta del dueño
+## 5. Decisiones del dueño (2026-12-14)
 
-1. **[P]** ¿Se arranca por S0 y H1? (es lo que corrige diferencias en la salida).
-2. **[P]** ¿Qué es P1 de verdad para él? Esta lista supone «armar héroes de la línea Próceres con color Bambu desde Firefox»; si el flujo es otro (por ejemplo, partir siempre de un STL propio sin catálogo), H6 y H7 bajan y H3 y H4 suben.
-3. **[P]** COL-4/COL-5 (FBX) y CAT-16 (plugins): ¿se descartan en la web? Recomendado: sí, con un mensaje que lo diga y remita al escritorio.
-4. **[P]** ¿El idioma (HDR-7) importa? Si no, no se hace.
-5. Probar en su Firefox lo de G1–G5 y la guía `tutorial_web.md` y decir qué no coincide: sirve para ordenar H2.
+1. **Lo prioritario es «catalogar una figura que corté».** Pasa a ser la **primera entrega, H0** (antes de H1): CAT-2 (crear catálogo) y CAT-3 (catalogar esta figura), con el catálogo abierto desde carpeta o GitHub (CAT-1 en su forma mínima: el mismo catálogo sirve para armar y para catalogar). Después sigue lo que hace falta para que esa figura cortada llegue completa: PLA-1 simetría automática, FIG-3 altura, PLA-12 «Corte a», PLA-20 ajustar cintura y muñeca al patrón, CAT-4 guía de cortes y CAT-6 elegir piezas por lugar.
+2. **El color FBX (COL-4, COL-5) NO se descarta.** Queda como P2 con una condición: medir antes cuánto pesa el lector de FBX bajo Pyodide y la memoria que pide (§1 de la fase F ya estimó 25–50 MB por FBX); si no entra en el navegador del dueño (Firefox, 15 GB de RAM), se ofrece solo en el escritorio con un mensaje claro.
+3. **Los plugins de articulación (CAT-16, EXT-5) se descartan** en la web: ejecutar código de terceros dentro del worker no se hace. La página debe decirlo si un catálogo los trae.
+4. **El idioma sí importa:** HDR-7 pasa de P3 a **P1**. Para no traducir dos veces, la infraestructura (textos exportados de `afm.i18n` a un JSON generado, `t()` en el JS) se hace **antes** de las pantallas grandes (H4 pasadores, H7 retoque) y las pantallas nuevas ya nacen con `data-i18n`; las existentes se pasan en una entrega propia (H1b).
+5. Falta: probar en su Firefox lo de G1–G5, la guía `tutorial_web.md` y la entrega H0.
+
+### Entrega H0 — Catalogar la figura cortada (hecha en la rama `web_v`)
+
+- **Motor** (`src/afm/webapi.py`): `new_catalog` (línea vacía en el disco en memoria), `catalog_add_options` y `catalog_add` (llaman al mismo `Session.catalog_add` del escritorio: `extract_all` + `Catalog.add_piece`; mismos duplicados, «versión nueva» y avisos), `catalog_changed`/`catalog_read` (la página trae lo que el motor creó, así sobrevive a «Cancelar»), `catalog_zip` (el catálogo con lo catalogado, para bajarlo) y `catalog_info` ahora lista las piezas.
+- **Página** (`web/catalogar.js`, `web/app.js`, panel «Catálogo»): sección «Catalogar la figura cortada» con «Crear catálogo», «Catalogar esta figura…» (casillas por lugar, nota de cabeza de reemplazo, «versión nueva» que se marca sola), resultado y «Bajar el catálogo (ZIP)». El catálogo que se abre arriba (carpeta o GitHub) es el mismo.
+- **Límites conocidos:** la web no escribe en la carpeta del catálogo (el navegador no puede): el ZIP se descomprime a mano sobre la carpeta; catalogar carga la figura dos veces (opciones y guardado), unos segundos de más; con la mano o el pie de la figura el escritorio también saca la mano/el pie (PLA-16/17 todavía no están: salen en la pieza «brazo»/«pierna» como en el proyecto).
+- **Pruebas:** `tests/test_webapi_catalogo.py` (+6, nativas), `web/tests/catalogar_node.mjs` (7), un paso nuevo de `browser_dom.mjs` (crear, elegir, versión nueva, ZIP, «Cancelar» con reenvío) y una corrida con Pyodide real.
 
 ## 6. Cómo se hizo este inventario
 

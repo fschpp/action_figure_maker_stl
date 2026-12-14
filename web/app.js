@@ -2,6 +2,7 @@ import { planeFromPoints, mergeProject, toFigure } from "./planes.js";
 import { referencedFiles, refsProblem, baseName } from "./refs.js";
 import { initVersionUI } from "./version.js";
 import { downloadCatalog, listCatalog, parseRepo } from "./github.js";
+import { LUGARES, catalogProblem, defaultPlaces, figureName, needsNewVersion, placeLabel, summarize } from "./catalogar.js";
 import { wantedFile, describeCatalog, baseColors, colorChanges, bambuOptions, batches, MAX_CATALOG_BYTES, MAX_FILE_BYTES } from "./armar.js";
 import { clampValue, effective, formatValue, isModified, matches, modifiedKeys, sameValue, withParams } from "./params.js";
 import { cleanName, extractProfile, applyProfile, loadProfiles, storeProfiles, exportProfiles, importProfiles } from "./profiles.js";
@@ -67,7 +68,7 @@ const send = (type, extra = {}, transfer = []) => new Promise((resolve, reject) 
 });
 // Tras «Cancelar» el worker nuevo arranca vacío: antes de la primera acción que necesita el STL se vuelve a cargar el que tiene
 // la página (`stlBytes`, que ya incluye una reducción si se hizo). Los adjuntos se reenvían al generar (`sendRefs`).
-const NEEDS_STL = new Set(["build", "decimate_stl", "preview_pose", "frame", "new_limb", "new_head", "new_waist", "limb_editor", "trim_editor"]);
+const NEEDS_STL = new Set(["build", "catalog_add", "catalog_add_options", "decimate_stl", "preview_pose", "frame", "new_limb", "new_head", "new_waist", "limb_editor", "trim_editor"]);
 let stlStale = false;
 const call = async (type, extra = {}, transfer = []) => {
   if (stlStale && stlBytes && NEEDS_STL.has(type)) {
@@ -121,6 +122,7 @@ function sync() {
   renderParams();
   $("#cat-build").disabled = running || !cat?.recetas.length;
   $("#cat-gh-load").disabled = running || catBusy;
+  renderCatalogar();
   renderShell();
 }
 
@@ -653,10 +655,10 @@ $("#cat-dir").addEventListener("change", async (ev) => {
   await adoptCatalog(bytes);
 });
 // Un catálogo ya leído (de una carpeta o de GitHub): ruta relativa → bytes. Lo describe, llena la lista de figuras y deja todo listo para armar.
-async function adoptCatalog(bytes) {
+async function adoptCatalog(bytes, sent = false) {
   catFiles.clear(); cat = null;
   try {
-    for (const [p, b] of bytes) catFiles.set(p, { bytes: b, sent: false });
+    for (const [p, b] of bytes) catFiles.set(p, { bytes: b, sent });
     const td = new TextDecoder();
     cat = await describeCatalog([...catFiles.keys()], async (p) => td.decode(catFiles.get(p).bytes));
   } catch (e) { catFiles.clear(); cat = null; catInfo(e.message); sync(); return; }
@@ -665,7 +667,7 @@ async function adoptCatalog(bytes) {
   const mb = ([...catFiles.values()].reduce((a, f) => a + f.bytes.length, 0) / 1048576).toFixed(1);
   catInfo(cat.recetas.length
     ? `Línea «${cat.linea.nombre}»${cat.linea.altura_mm ? ` de ${cat.linea.altura_mm} mm` : ""}: ${cat.recetas.length} figuras, ${cat.roles.length} colores de paleta, ${catFiles.size} archivos (${mb} MB).`
-    : `Línea «${cat.linea.nombre}»: la carpeta no trae figuras (recetas) para armar; busqué en figuras/ y recetas/.`);
+    : `Línea «${cat.linea.nombre}»${cat.linea.altura_mm ? ` de ${cat.linea.altura_mm} mm` : ""}: todavía no trae figuras (recetas) para armar; busqué en figuras/ y recetas/. Se puede catalogar la figura abierta en esta línea.`);
   $("#cat-opts").hidden = !cat.recetas.length;
   renderCatRoles(); sync();
 }
@@ -704,6 +706,69 @@ $("#cat-build").addEventListener("click", () => run(async () => {
   await logBench("después");
   for (const a of r.avisos ?? []) log("Aviso: " + a);
   showResult(r, { pose: false });
+}));
+
+// --- Catalogar la figura cortada (CAT-2/CAT-3): crear la línea, elegir los lugares y guardar las piezas con el código del escritorio ---
+let cnOpts = null;
+function cnProblem() { return catalogProblem({ hasStl: !!stlBytes, hasProject: !!projText, hasCatalog: !!cat, running }); }
+function renderCatalogar() {
+  const problem = cnProblem();
+  $("#cn-open").disabled = !!problem;
+  $("#cn-hint").textContent = problem ? `(${problem})` : "";
+  $("#cn-create").disabled = running || !!cat;
+  $("#cn-go").disabled = running;
+  $("#cn-zip").disabled = running;
+}
+// Los archivos que el motor creó (línea nueva, piezas) se traen a la página: así sobreviven a «Cancelar» y se pueden bajar.
+async function pullCatalogChanges() {
+  for (const rel of await call("catalog_changed")) catFiles.set(rel, { bytes: new Uint8Array(await call("catalog_read", { rel })), sent: true });
+}
+$("#cn-create").addEventListener("click", () => run(async () => {
+  const nombre = $("#cn-name").value.trim(), alto = +$("#cn-h").value;
+  if (!nombre) throw new Error("Escribí el nombre de la línea nueva.");
+  if (!(alto > 0)) throw new Error("La altura de la línea tiene que ser mayor que 0.");
+  if (cat) throw new Error("Ya hay un catálogo abierto.");
+  await call("new_catalog", { nombre, altura_mm: alto });
+  await pullCatalogChanges();
+  await adoptCatalog(new Map([...catFiles].map(([p, f]) => [p, f.bytes])), true);
+  $("#cn-result").hidden = true;
+}));
+$("#cn-open").addEventListener("click", () => run(async () => {
+  await sendCatalog(); await sendRefs();
+  log("Revisando qué piezas salen de la figura…");
+  const opts = cnOpts = await call("catalog_add_options", { project: await projectWithPicks(), name: figureName(stlFileName) });
+  $("#cn-prefix").textContent = `Piezas que se guardan en el catálogo (ids «tipo-${opts.prefijo}-01»)`;
+  const box = $("#cn-places"); box.textContent = "";
+  const on = new Set(defaultPlaces(opts));
+  for (const r of opts.lugares.filter((x) => LUGARES.includes(x.lugar))) {
+    const input = Object.assign(document.createElement("input"), { type: "checkbox", checked: on.has(r.lugar), disabled: !r.disponible });
+    input.dataset.lugar = r.lugar; input.addEventListener("change", syncNewVersion);
+    const label = document.createElement("label"); label.append(input, " " + placeLabel(r)); box.append(label, document.createElement("br"));
+  }
+  $("#cn-note").textContent = (opts.cabeza_reemplazo ? `La cabeza que se guarda es la de reemplazo (${opts.cabeza_reemplazo}). ` : "")
+    + "Para subir solo una cabeza nueva, dejá marcada solo la cabeza: no hace falta que el resto de la figura esté terminado.";
+  $("#cn-opts").hidden = false; $("#cn-result").hidden = true; syncNewVersion();
+}));
+const cnSelected = () => [...document.querySelectorAll("#cn-places input:checked")].map((i) => i.dataset.lugar);
+function syncNewVersion() { if (cnOpts && needsNewVersion(cnOpts, cnSelected())) $("#cn-newv").checked = true; }
+$("#cn-go").addEventListener("click", () => run(async () => {
+  const places = cnSelected();
+  if (!places.length) throw new Error("Marcá al menos una pieza para catalogar.");
+  await sendCatalog(); await sendRefs();
+  const res = await call("catalog_add", { project: await projectWithPicks(), name: figureName(stlFileName), places, new_version: $("#cn-newv").checked });
+  await pullCatalogChanges();
+  const s = summarize(res);
+  for (const a of s.avisos) log("Aviso: " + a);
+  const ul = $("#cn-list"); ul.textContent = "";
+  for (const p of s.piezas) ul.append(Object.assign(document.createElement("li"), { textContent: p }));
+  $("#cn-done").textContent = `Catalogadas ${s.piezas.length} piezas en la línea «${res.catalogo.linea.nombre}» (ahora tiene ${res.catalogo.piezas.length}). Bajá el catálogo para llevarlo a tu carpeta.`;
+  $("#cn-opts").hidden = true; $("#cn-result").hidden = false;
+}));
+$("#cn-zip").addEventListener("click", () => run(async () => {
+  await sendCatalog();
+  const { zip, nombre } = await call("catalog_zip");
+  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([zip], { type: "application/zip" })), download: `${nombre}.zip` });
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }));
 
 // Lo elegido en el visor está en coordenadas del STL crudo; los planos del proyecto, en el marco de la figura

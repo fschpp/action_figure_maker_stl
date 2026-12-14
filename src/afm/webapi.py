@@ -95,6 +95,7 @@ class EngineSession:
         self._last: dict | None = None
         self._adj = os.path.join(self._dir, "adjuntos")     # archivos que el proyecto referencia (cabeza, mano, pie)
         self._cat = os.path.join(self._dir, "catalogo")     # carpeta del catálogo (linea.json, paleta.json, piezas/, recetas/), copiada de la página
+        self._cat_seen: dict[str, tuple] = {}               # archivo del catálogo → (tamaño, mtime) que la página ya tiene (la copió o la leyó con `catalog_read`)
 
     # ------------------------------------------------------------------ entrada
     def load_stl(self, data: bytes) -> dict:
@@ -292,7 +293,33 @@ class EngineSession:
             os.makedirs(os.path.dirname(dest), exist_ok=True)
             with open(dest, "wb") as f:
                 f.write(data)
+            self._cat_seen[rel] = self._cat_stat(rel)
         return self.catalog_info()
+
+    def _cat_stat(self, rel: str) -> tuple:
+        st = os.stat(os.path.join(self._cat, *rel.split("/")))
+        return (st.st_size, st.st_mtime_ns)
+
+    def catalog_changed(self) -> list:
+        """Archivos del catálogo que la página todavía no tiene (los que crea `new_catalog` o `catalog_add`), para que los traiga con `catalog_read`: así
+        el catálogo sobrevive a «Cancelar» (el worker nuevo arranca vacío y la página reenvía lo que guardó)."""
+        out = []
+        for r, _d, fs in os.walk(self._cat):
+            for fn in fs:
+                rel = os.path.relpath(os.path.join(r, fn), self._cat).replace(os.sep, "/")
+                if self._cat_seen.get(rel) != self._cat_stat(rel):
+                    out.append(rel)
+        return sorted(out)
+
+    def catalog_read(self, rel: str) -> bytes:
+        """Un archivo del catálogo (ruta de `catalog_changed`); queda anotado como entregado."""
+        rel = "/".join(t for t in str(rel).replace("\\", "/").split("/") if t not in ("", "."))
+        if not rel or ".." in rel.split("/"):
+            raise ValueError(f"ruta de catálogo no válida: {rel!r}")
+        with open(os.path.join(self._cat, *rel.split("/")), "rb") as f:
+            data = f.read()
+        self._cat_seen[rel] = self._cat_stat(rel)
+        return data
 
     def _catalog_root(self) -> str | None:
         """La carpeta más cercana a la raíz que tiene `linea.json` (la persona puede haber elegido la carpeta de arriba)."""
@@ -325,8 +352,86 @@ class EngineSession:
                 roles = [{"id": r["id"], "nombre": r.get("nombre", r["id"]), "hex": r["hex"]} for r in json.load(f).get("roles", []) if r.get("id") and r.get("hex")]
         except (OSError, ValueError, AttributeError):
             pass                              # sin paleta (o ilegible): la figura sale con el color que traigan las piezas
-        return {"linea": {"nombre": linea.get("nombre"), "altura_mm": linea.get("altura_mm")}, "recetas": recetas,
+        piezas = []
+        try:
+            from .catalog import Catalog
+
+            piezas = [{"ref": m.ref, "id": m.id, "version": m.version, "tipo": m.tipo} for m in Catalog.open(root).list(all_versions=True)]
+        except Exception:                     # noqa: BLE001 — un catálogo a medio copiar no rompe el resumen
+            pass
+        return {"linea": {"nombre": linea.get("nombre"), "altura_mm": linea.get("altura_mm")}, "recetas": recetas, "piezas": piezas,
                 "paleta": os.path.isfile(os.path.join(root, "paleta.json")), "roles": roles, "archivos": n, "bytes": size}
+
+    # ------------------------------------------------------------------ catalogar la figura cortada
+    def new_catalog(self, nombre: str, altura_mm: float = 100.0) -> dict:
+        """«Crear catálogo» (CAT-2): una línea vacía en el disco en memoria, para catalogar la figura cuando todavía no hay una abierta."""
+        from .catalog import Catalog, CatalogError
+
+        if self._catalog_root() is not None:
+            raise ValueError("ya hay un catálogo abierto: cerralo (o recargá la página) antes de crear otro")
+        nombre = str(nombre or "").strip()
+        try:
+            Catalog.create(os.path.join(self._cat, nombre or "linea"), nombre, float(altura_mm))
+        except CatalogError as exc:
+            raise ValueError(str(exc)) from exc
+        return self.catalog_info()
+
+    def _catalog_session(self, project: str | dict, name: str, progress_cb: ProgressCb | None = None):
+        """El `Session` del escritorio con la figura cargada, el proyecto de la página y el catálogo abierto: lo que usa «Catalogar esta figura»."""
+        from .gui.session import Session
+        from .project import Project
+
+        if self._stl_path is None:
+            raise RuntimeError("primero hay que cargar un STL (load_stl)")
+        root = self._catalog_root()
+        if root is None:
+            raise ValueError("primero abrí un catálogo (carpeta o GitHub) o creá uno nuevo")
+        progress = _progress(progress_cb)
+        data = json.loads(project) if isinstance(project, (str, bytes)) else project
+        data, avisos = self._attach_paths(data)
+        proj = Project.from_dict(data)
+        sess = Session(proj)
+        progress("Cargando la figura…")
+        sess.load(self._stl_path, crown_z=proj.crown_z)
+        for limb in [l.name for l in proj.limbs if len(l.polygon) == 0]:     # miembros sin silueta: la propone `autosil`, como al generar
+            progress(f"Proponiendo la silueta de «{limb}»…")
+            try:
+                sess.propose_silhouette(limb)
+            except ValueError as exc:
+                raise ValueError(f"no se pudo proponer la silueta de «{limb}»: {exc}") from exc
+        sess.open_catalog(root)
+        sess.stl_path = str(name or "figura") + ".stl"       # el prefijo de los ids y el origen de las piezas salen del nombre (no de figura.stl)
+        return sess, avisos
+
+    def catalog_add_options(self, project: str | dict, name: str = "figura") -> dict:
+        """Lo que ofrece «Catalogar esta figura…»: prefijo, los lugares (cabeza, torso, brazo, pierna) con si están disponibles y las piezas que
+        ya salieron de esta figura (`Session.catalog_add_options`)."""
+        sess, _ = self._catalog_session(project, name)
+        return sess.catalog_add_options()
+
+    def catalog_add(self, project: str | dict, name: str = "figura", places=None, new_version: bool = False, progress_cb: ProgressCb | None = None) -> dict:
+        """«Catalogar esta figura» (CAT-3): saca las piezas crudas con puertos de la figura cortada y las guarda en el catálogo copiado, con el
+        mismo código del escritorio (`Session.catalog_add` → `extract_all` + `Catalog.add_piece`). Devuelve {piezas, avisos, catalogo}."""
+        sess, avisos = self._catalog_session(project, name, progress_cb)
+        _progress(progress_cb)("Sacando las piezas…")
+        res = sess.catalog_add(sess.catalog_prefix(), places=list(places) if places else None, new_version=bool(new_version))
+        piezas = [{"ref": m.ref, "id": m.id, "version": m.version, "tipo": m.tipo} for m in res["piezas"]]
+        return {"piezas": piezas, "avisos": avisos + list(res["avisos"]), "catalogo": self.catalog_info()}
+
+    def catalog_zip(self) -> dict:
+        """El catálogo copiado (con lo catalogado) como ZIP, para bajarlo y llevarlo a su carpeta: el navegador no puede escribir en ella."""
+        root = self._catalog_root()
+        if root is None:
+            raise RuntimeError("no hay catálogo")
+        base = os.path.basename(root.rstrip(os.sep)) or "catalogo"
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            for r, dirs, files in os.walk(root):
+                dirs[:] = sorted(d for d in dirs if d != ".git")
+                for fn in sorted(files):
+                    full = os.path.join(r, fn)
+                    z.write(full, base + "/" + os.path.relpath(full, root).replace(os.sep, "/"))
+        return {"zip": buf.getvalue(), "nombre": base}
 
     def armar(self, receta: str | dict, progress_cb: ProgressCb | None = None, name: str | None = None, color_overrides: dict | None = None,
               bambu: dict | None = None, orient: bool | str = False, flat: bool = False, fill_hip: bool = False) -> dict:

@@ -1,3 +1,23 @@
+## Current Focus — Paridad web ↔ escritorio, entrega H0: catalogar la figura cortada (2026-12-14, rama `web_v`, sobre origin/main a2e7ebf)
+**Objetivo inmediato.** Lo que el dueño marcó como prioritario: «catalogar una figura que corté». La web puede crear una línea de catálogo y catalogar la figura abierta con el mismo código del escritorio (`Session.catalog_add`), y bajar el catálogo en un ZIP.
+
+### Todo List
+- [x] Done: origin/main = a2e7ebf (el plan de paridad ya está mergeado)
+- [x] Done: decisiones del dueño anotadas en `docs/PLAN_paridad_web_escritorio.md` §5: catalogar primero; FBX no se descarta (se mide antes); plugins descartados; idioma pasa a P1
+- [x] Done: motor `EngineSession.new_catalog / catalog_add_options / catalog_add / catalog_changed / catalog_read / catalog_zip` y `catalog_info` con `piezas`; puente en `engine.js` y `worker.js`
+- [x] Done: página: `web/catalogar.js` (lógica pura) + sección «Catalogar la figura cortada» en el paso «Catálogo»
+- [x] Done: pruebas: `tests/test_webapi_catalogo.py` 19 ✓ (+6), `tests/test_webapi.py` + `test_webparams.py` 50 ✓ en total, `catalogar_node.mjs` 7 ✓, `engine_node.mjs` con Pyodide real 47 ✓ (catalogar en 0,2 s con el muñeco), `browser_dom.mjs` con paso nuevo
+- [ ] Todo: probar en el Firefox del dueño con una figura real cortada (tiempo y memoria; el muñeco es pequeño)
+- [ ] Todo: siguiente según el plan: H1 (altura de la figura, simetría automática, corregir tolerancias) o H1b (idioma)
+
+### Latest Blockers/Discoveries
+- Las piezas de catálogo viven en `piezas/<tipo>/<id>@<v>.stl`, y catalogar también reescribe `CATALOGO.md`: `catalog_changed` lo cuenta como archivo cambiado (5 archivos nuevos al catalogar cabeza y pierna).
+- El worker se mata con «Cancelar»: por eso la página trae a su memoria todo lo que el motor crea (`catalog_changed`/`catalog_read`) y lo reenvía con el resto del catálogo.
+- Catalogar carga la figura dos veces (opciones y guardado): unos segundos de más; mejorable guardando la sesión.
+- La web no puede escribir en la carpeta del catálogo (el navegador no lo permite): el ZIP se descomprime a mano.
+- Error de TDZ en `app.js` (`const` usada por `sync()` antes de definirse): las funciones que `sync()` llama deben ser `function` declaradas.
+- El Stop hook pide push; no se hace (el dueño recibe parches `git am`).
+
 ## Current Focus — Plan de paridad web ↔ escritorio (2026-12-14, rama `web_u`, sobre origin/main aeda4df)
 **Objetivo inmediato.** El dueño pidió una lista de cada función de la GUI de escritorio que no existe en la web, escrita en un plan, «lo más similar posible»: `docs/PLAN_paridad_web_escritorio.md`.
 

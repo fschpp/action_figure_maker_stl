@@ -1,5 +1,5 @@
 // Web Worker: carga Pyodide y atiende mensajes {id, type, ...}.
-// Protocolo: init, bench, load_stl, add_file, project_files, decimate_stl, frame, new_project, new_limb, new_head, new_waist, limb_editor, trim_editor, preview_pose, make_test_coupons, build, demo, add_catalog, armar → progress / result / error.
+// Protocolo: init, bench, load_stl, add_file, project_files, decimate_stl, frame, new_project, new_limb, new_head, new_waist, limb_editor, trim_editor, preview_pose, make_test_coupons, build, demo, add_catalog, new_catalog, catalog_add_options, catalog_add, catalog_changed, catalog_read, catalog_zip, armar → progress / result / error.
 import { PYODIDE_BASE, PYODIDE_PACKAGES, MICROPIP_PACKAGES, WHEELS_MANIFEST } from "./config.js";
 import { createEngine } from "./engine.js";
 
@@ -35,6 +35,15 @@ self.onmessage = async (ev) => {
     else if (type === "load_stl") { post({ id, type: "result", value: engine.loadStl(ev.data.bytes) }); }
     else if (type === "add_file") { post({ id, type: "result", value: engine.addFile(ev.data.name, ev.data.bytes) }); }
     else if (type === "add_catalog") { post({ id, type: "result", value: engine.addCatalog(ev.data.files) }); }
+    else if (type === "new_catalog") { post({ id, type: "result", value: engine.newCatalog(ev.data.nombre, ev.data.altura_mm) }); }
+    else if (type === "catalog_add_options") { post({ id, type: "result", value: engine.catalogAddOptions(ev.data.project, ev.data.name) }); }
+    else if (type === "catalog_add") {
+      post({ id, type: "result", value: engine.catalogAdd(ev.data.project, { onMessage: (m) => post({ type: "progress", stage: String(m), pct: null }),
+        name: ev.data.name, places: ev.data.places, newVersion: ev.data.new_version }) });
+    }
+    else if (type === "catalog_changed") { post({ id, type: "result", value: engine.catalogChanged() }); }
+    else if (type === "catalog_read") { const b = engine.catalogRead(ev.data.rel); post({ id, type: "result", value: b }, [b.buffer]); }
+    else if (type === "catalog_zip") { const v = engine.catalogZip(); post({ id, type: "result", value: v }, [v.zip.buffer]); }
     else if (type === "armar") {
       const v = unpack(engine.armar(ev.data.receta, { onMessage: (m) => post({ type: "progress", stage: String(m), pct: null }),
         name: ev.data.name, colorOverrides: ev.data.color_overrides, bambu: ev.data.bambu,

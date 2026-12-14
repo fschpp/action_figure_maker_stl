@@ -239,6 +239,24 @@ json.dumps({"mano_std": float(_hand.volume()), "cuerpo": float(_hb.body.volume()
   check(rejects(() => eng.armar({ ...ci.recetas[0].receta, lugares: { ...ci.recetas[0].receta.lugares, cabeza: "no-existe@1" } }, {}), /no-existe/),
     "armar con una pieza que no está en el catálogo → error legible (nombra la pieza)");
 
+  // Catalogar la figura cortada (CAT-2/CAT-3): `Session.catalog_add` del escritorio (extract_all + Catalog.add_piece) bajo Pyodide.
+  eng.loadStl(stl);
+  check(rejects(() => eng.newCatalog("otra", 100), /ya hay un catálogo abierto/), "crear catálogo con otro abierto → error legible");
+  const co = eng.catalogAddOptions(demoProj, "otro");
+  check(co.prefijo === "otro" && co.lugares.length === 4 && co.lugares.every((l) => l.disponible && l.existentes.length === 0), "catalogar: opciones de los 4 lugares, todos disponibles");
+  eng.catalogChanged().forEach((r) => eng.catalogRead(r));       // lo copiado con addCatalog ya lo tiene la página
+  const tk = performance.now(), kmsgs = [];
+  const ca = eng.catalogAdd(demoProj, { name: "otro", places: ["cabeza", "pierna"], onMessage: (m) => kmsgs.push(String(m)) });
+  check(ca.piezas.map((p) => p.ref).sort().join() === "cabeza-otro-01@1,pierna-otro-01@1" && ca.catalogo.piezas.length === ci.piezas.length + 2 && kmsgs.length > 0,
+    `catalogar la figura bajo Pyodide: ${ca.piezas.map((p) => p.ref).join(", ")} (${((performance.now() - tk) / 1000).toFixed(1)} s)`);
+  const nuevos = eng.catalogChanged();
+  const stlNuevo = nuevos.find((r) => /cabeza-otro-01@1\.stl$/.test(r));
+  const bytesNuevo = stlNuevo ? eng.catalogRead(stlNuevo) : null;
+  check(nuevos.length >= 4 && bytesNuevo?.byteLength > 1000 && eng.catalogChanged().length === nuevos.length - 1, `catalogar: la página recibe ${nuevos.length} archivos nuevos (ficha y STL de cada pieza) y quedan anotados al leerlos`);
+  check(rejects(() => eng.catalogAdd(demoProj, { name: "otro", places: ["cabeza"] }), /ya están en el catálogo/), "catalogar dos veces lo mismo → pide versión nueva");
+  const cz = eng.catalogZip();
+  check(cz.nombre === "ejemplo" && cz.zip.byteLength > 5000, `catálogo en ZIP: ${cz.nombre}.zip de ${(cz.zip.byteLength / 1024).toFixed(0)} KB`);
+
   // Silueta automática (`_fill_silhouettes` → `afm.gui.session`, módulo del motor sin GTK): miembros creados en el visor con
   // 3 puntos llegan sin polígono. Pierna: el motor la propone y construye; brazo del muñeco: no tiene tramo libre → error legible.
   eng.loadStl(stl);

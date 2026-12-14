@@ -41,6 +41,8 @@ const PROJECT = JSON.stringify({ version: 1, symmetry: null, crown_z: null, fron
 const STUB_WORKER = `
 let stlCargado = false;   // ¿este worker ya recibió un STL? (un worker nuevo, tras «Cancelar», arranca vacío)
 const catalogo = [];   // rutas recibidas con add_catalog (un worker nuevo, tras «Cancelar», arranca sin catálogo)
+const nuevos = new Map(), leidos = new Set();   // archivos que «crea» este worker (new_catalog, catalog_add) y los que la página ya leyó
+let ultimoAdd = null;
 const adjuntos = [];   // nombres recibidos con add_file (el build los devuelve en «avisos» para poder comprobarlos)
 self.onmessage = (ev) => {
   const { id, type } = ev.data;
@@ -71,6 +73,31 @@ self.onmessage = (ev) => {
   if (type === "bench") return post({ numpy_ms: 41, python_ms: 18, heap_mb: 120 });
   if (type === "new_project") return post(JSON.stringify({ version: 1, symmetry: null, crown_z: null, front: "+Y", params: { ref_height: 100 }, limbs: [] }));
   if (type === "add_catalog") { catalogo.push(...Object.keys(ev.data.files)); return post({ archivos: catalogo.length }); }
+  // Catalogar la figura cortada: el motor de mentira crea los archivos nuevos y la página los trae con catalog_changed / catalog_read.
+  if (type === "new_catalog") {
+    if (catalogo.some((r) => r.endsWith("linea.json"))) return self.postMessage({ id, type: "error", message: "ya hay un catálogo abierto" });
+    nuevos.set(ev.data.nombre + "/linea.json", JSON.stringify({ nombre: ev.data.nombre, altura_mm: ev.data.altura_mm }));
+    catalogo.push(ev.data.nombre + "/linea.json");
+    return post({ linea: { nombre: ev.data.nombre, altura_mm: ev.data.altura_mm }, piezas: [] });
+  }
+  if (type === "catalog_add_options") return post({ prefijo: ev.data.name, cabeza_reemplazo: null, lugares: [
+    { lugar: "cabeza", disponible: true, nota: "", existentes: [] },
+    { lugar: "torso", disponible: true, nota: "", existentes: ["torso-" + ev.data.name + "-01@1"] },
+    { lugar: "brazo", disponible: false, nota: "el proyecto no define un brazo", existentes: [] },
+    { lugar: "pierna", disponible: true, nota: "", existentes: [] }] });
+  if (type === "catalog_add") {
+    if (!stlCargado) return self.postMessage({ id, type: "error", message: "el motor no tiene STL cargado" });
+    self.postMessage({ type: "progress", stage: "Catalogando con " + catalogo.length + " archivos en el catálogo", pct: null });
+    if (ev.data.project.includes("__colgar__")) return;            // nunca termina: para probar «Cancelar»
+    ultimoAdd = { places: ev.data.places, new_version: ev.data.new_version, name: ev.data.name, catalogo: catalogo.length, project: ev.data.project.length };
+    const piezas = ev.data.places.map((l) => ({ ref: l + "-" + ev.data.name + "-01@1", id: l + "-" + ev.data.name + "-01", version: 1, tipo: l }));
+    for (const p of piezas) nuevos.set("prueba/piezas/" + p.tipo + "/" + p.ref + ".stl", "solid x\\nendsolid x\\n");
+    for (const k of nuevos.keys()) if (!catalogo.includes(k)) catalogo.push(k);
+    return post({ piezas, avisos: ["aviso de prueba"], catalogo: { linea: { nombre: "prueba", altura_mm: 100 }, piezas } });
+  }
+  if (type === "catalog_changed") return post([...nuevos.keys()].filter((k) => !leidos.has(k)).sort());
+  if (type === "catalog_read") { leidos.add(ev.data.rel); const b = new TextEncoder().encode(nuevos.get(ev.data.rel)); return post(b.buffer, [b.buffer]); }
+  if (type === "catalog_zip") { const b = new Uint8Array([80, 75, 5, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]); return post({ zip: b, nombre: "prueba", ultimo: ultimoAdd }, [b.buffer]); }
   if (type === "armar") {
     self.postMessage({ type: "progress", stage: "Armando la figura…", pct: null });
     if (JSON.stringify(ev.data.receta).includes("__colgar__")) return;            // una figura que nunca termina: para probar «Cancelar»
@@ -157,6 +184,7 @@ await page.route(/\/(version\.json|build-info\.js)/, (r) => r.fulfill({ status: 
 
 let passed = 0;
 const step = async (name, fn) => {
+  if (process.env.ONLY && !name.includes(process.env.ONLY)) return;      // ONLY=texto: corre solo los pasos cuyo nombre lo contiene (para depurar)
   try { await fn(); passed++; console.log("  ✓ " + name); }
   catch (e) { console.error("  ✗ " + name + "\n    " + (e.stack ?? e).toString().split("\n").slice(0, 6).join("\n    ")); process.exitCode = 1;
     const log = await page.locator("#log").innerText().catch(() => "");
@@ -1017,6 +1045,67 @@ try {
     assert.deepEqual(pg.errs, []);
     await pg.close();
     fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  await step("«Catalogar la figura cortada»: crear la línea, elegir lugares, versión nueva sola, el ZIP y el catálogo sobrevive a «Cancelar»", async () => {
+    const pg = await pageWith(STUB_WORKER);
+    const hint = () => pg.locator("#cn-hint").innerText();
+    assert.match(await hint(), /falta cargar el STL/);
+    await pg.locator("#stl").setInputFiles({ name: "Mi Muñeco.stl", mimeType: "model/stl", buffer: boxStl() });
+    await waitOn(pg, () => document.querySelector("#stlinfo").textContent !== "", "el STL cargado");
+    await waitOn(pg, () => !document.querySelector("#build").disabled, "el proyecto nuevo");
+    assert.match(await hint(), /falta abrir un catálogo o crear uno nuevo/);
+    assert.equal(await pg.locator("#cn-open").isDisabled(), true);
+    // Crear la línea: nombre obligatorio y válido para el motor; la página trae el linea.json y lo adopta.
+    await pg.click("#cn-create");
+    await waitOn(pg, () => document.querySelector("#log").textContent.includes("Escribí el nombre de la línea nueva"), "el aviso de nombre vacío");
+    await pg.locator("#cn-name").fill("prueba"); await pg.locator("#cn-h").fill("100");
+    await pg.click("#cn-create");
+    await waitOn(pg, () => document.querySelector("#cn-open") && !document.querySelector("#cn-open").disabled, "catalogar habilitado");
+    assert.match(await pg.locator("#cat-info").innerText(), /Línea «prueba» de 100 mm: todavía no trae figuras/);
+    assert.equal(await pg.locator("#cat-opts").isHidden(), true, "sin recetas no hay «Armar»");
+    assert.equal(await pg.locator("#cn-create").isDisabled(), true, "ya hay un catálogo: no se crea otro");
+    // Abrir el diálogo: el nombre sale del STL; lo disponible y no existente viene marcado; el brazo no está disponible.
+    await pg.click("#cn-open");
+    await waitOn(pg, () => !document.querySelector("#cn-opts").hidden, "las opciones de catalogar");
+    assert.match(await pg.locator("#cn-prefix").innerText(), /tipo-Mi Muñeco-01/);
+    assert.deepEqual(await pg.locator("#cn-places input").evaluateAll((l) => l.map((i) => [i.dataset.lugar, i.checked, i.disabled])),
+      [["cabeza", true, false], ["torso", false, false], ["brazo", false, true], ["pierna", true, false]]);
+    assert.match(await pg.locator("#cn-places").innerText(), /Torso\s+\(ya está: torso-Mi Muñeco-01@1\)/);
+    assert.match(await pg.locator("#cn-places").innerText(), /Brazo — el proyecto no define un brazo/);
+    assert.equal(await pg.locator("#cn-newv").isChecked(), false);
+    await pg.locator('#cn-places input[data-lugar="torso"]').check();
+    assert.equal(await pg.locator("#cn-newv").isChecked(), true, "elegir algo que ya está marca «versión nueva»");
+    await pg.locator('#cn-places input[data-lugar="torso"]').uncheck();
+    await pg.locator("#cn-newv").uncheck();
+    // Catalogar: viajan los lugares marcados, la página trae las piezas nuevas y muestra el resultado.
+    await pg.click("#cn-go");
+    await waitOn(pg, () => !document.querySelector("#cn-result").hidden, "el resultado de catalogar");
+    assert.deepEqual(await pg.locator("#cn-list li").allInnerTexts(), ["cabeza-Mi Muñeco-01@1 (cabeza)", "pierna-Mi Muñeco-01@1 (pierna)"]);
+    assert.match(await pg.locator("#cn-done").innerText(), /Catalogadas 2 piezas en la línea «prueba» \(ahora tiene 2\)/);
+    assert.match(await pg.locator("#log").innerText(), /Aviso: aviso de prueba/);
+    assert.equal(await pg.locator("#cn-opts").isHidden(), true);
+    // El ZIP: se baja y el motor sabe lo último que se catalogó.
+    const [dl] = await Promise.all([pg.waitForEvent("download"), pg.click("#cn-zip")]);
+    assert.equal(dl.suggestedFilename(), "prueba.zip");
+    // «Cancelar» a mitad de catalogar: el worker nuevo arranca vacío y la página le manda lo catalogado (línea + 2 piezas = 3 archivos).
+    await pg.locator("#proj").setInputFiles({ name: "colgada.proyecto", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ version: 1, symmetry: null, crown_z: null, front: "+Y", params: { ref_height: 100 }, limbs: [], marca: "__colgar__" })) });
+    await pg.click("#cn-open");
+    await waitOn(pg, () => !document.querySelector("#cn-opts").hidden, "las opciones otra vez");
+    await pg.click("#cn-go");
+    await pg.locator("#cancel").waitFor({ state: "visible" });
+    await waitOn(pg, () => document.querySelector("#stage").textContent.includes("Catalogando con 3 archivos"), "la etapa de catalogar");
+    await pg.click("#cancel");
+    await waitOn(pg, () => document.querySelector("#log").textContent.includes("Cancelado"), "la cancelación");
+    await pg.locator("#proj").setInputFiles({ name: "buena.proyecto", mimeType: "application/json", buffer: Buffer.from(PROJECT) });
+    await waitOn(pg, () => !document.querySelector("#cn-open").disabled, "la página libre");
+    await pg.click("#cn-open");
+    await waitOn(pg, () => !document.querySelector("#cn-opts").hidden, "las opciones tras cancelar");
+    await pg.click("#cn-go");
+    await waitOn(pg, () => !document.querySelector("#cn-result").hidden, "catalogar tras cancelar");
+    assert.match(await pg.locator("#log").innerText(), /Catalogando con 3 archivos en el catálogo/, "el worker nuevo recibió de nuevo la línea y las piezas");
+    assert.deepEqual(pg.errs, []);
+    await pg.close();
   });
 
   await step("«Bajar de GitHub»: lista con la API, baja solo lo que usa el motor, arma, y los errores de GitHub se explican", async () => {

@@ -89,3 +89,95 @@ def test_catalog_info_lists_the_palette_roles():
     assert info["paleta"] is True
     assert info["roles"] == [{"id": "piel", "nombre": "piel", "hex": "#EABF97"}, {"id": "rojo", "nombre": "rojo", "hex": "#E01B24"}]
     assert EngineSession().catalog_info()["roles"] == []
+
+
+# ------------------------------------------------------------------ catalogar la figura cortada (CAT-2, CAT-3)
+@pytest.fixture(scope="module")
+def doll_bytes(tmp_path_factory):
+    from afm.testfigure import make_doll
+
+    path = str(tmp_path_factory.mktemp("doll") / "muneco.stl")
+    make_doll().export(path)
+    with open(path, "rb") as f:
+        return f.read()
+
+
+def _doll_session(doll_bytes) -> EngineSession:
+    s = EngineSession()
+    s.load_stl(doll_bytes)
+    return s
+
+
+def test_catalog_add_needs_a_catalog_and_a_stl(doll_bytes):
+    from afm.project import demo_project
+
+    with pytest.raises(RuntimeError, match="cargar un STL"):
+        EngineSession().catalog_add(demo_project().to_dict(), "muneco")
+    with pytest.raises(ValueError, match="abrí un catálogo"):
+        _doll_session(doll_bytes).catalog_add(demo_project().to_dict(), "muneco")
+
+
+def test_new_catalog_validates_the_name_and_refuses_a_second_one(doll_bytes):
+    s = _doll_session(doll_bytes)
+    with pytest.raises(ValueError, match="nombre de línea inválido"):
+        s.new_catalog("con espacios", 100)
+    info = s.new_catalog("prueba", 100)
+    assert info["linea"] == {"nombre": "prueba", "altura_mm": 100.0} and info["piezas"] == []
+    with pytest.raises(ValueError, match="ya hay un catálogo"):
+        s.new_catalog("otra", 100)
+
+
+def test_catalog_the_cut_figure_with_the_desktop_code(doll_bytes):
+    from afm.project import demo_project
+
+    s = _doll_session(doll_bytes)
+    s.new_catalog("prueba", 100)
+    proj = demo_project().to_dict()
+    opts = s.catalog_add_options(proj, "muneco")
+    assert opts["prefijo"] == "muneco" and [r["lugar"] for r in opts["lugares"]] == ["cabeza", "torso", "brazo", "pierna"]
+    assert all(r["disponible"] and not r["existentes"] for r in opts["lugares"])
+    res = s.catalog_add(proj, "muneco", places=["brazo", "pierna"])
+    assert sorted(p["ref"] for p in res["piezas"]) == ["brazo-muneco-01@1", "pierna-muneco-01@1"]
+    assert sorted(p["ref"] for p in res["catalogo"]["piezas"]) == ["brazo-muneco-01@1", "pierna-muneco-01@1"]
+    again = s.catalog_add_options(proj, "muneco")
+    assert {r["lugar"]: r["existentes"] for r in again["lugares"]}["brazo"] == ["brazo-muneco-01@1"]
+    with pytest.raises(ValueError, match="ya están en el catálogo"):
+        s.catalog_add(proj, "muneco", places=["brazo"])
+    v2 = s.catalog_add(proj, "muneco", places=["brazo"], new_version=True)
+    assert [p["ref"] for p in v2["piezas"]] == ["brazo-muneco-01@2"]
+
+
+def test_catalogued_pieces_reach_the_page_and_survive_a_new_worker(doll_bytes):
+    """Lo catalogado se entrega por `catalog_changed`/`catalog_read`; otro motor que reciba esos archivos ve las mismas piezas."""
+    from afm.project import demo_project
+
+    s = _doll_session(doll_bytes)
+    s.add_catalog(_files())                              # lo que la página ya tiene
+    assert s.catalog_changed() == []
+    s2 = EngineSession()
+    s2.load_stl(doll_bytes)
+    s2.new_catalog("prueba", 100)
+    s2.catalog_add(demo_project().to_dict(), "muneco", places=["cabeza"])
+    changed = s2.catalog_changed()
+    assert "prueba/linea.json" in changed and any(c.startswith("prueba/piezas/cabeza/cabeza-muneco-01") and c.endswith(".stl") for c in changed)
+    files = {c: s2.catalog_read(c) for c in changed}
+    assert s2.catalog_changed() == []
+    s3 = EngineSession()
+    info = s3.add_catalog(files)
+    assert [p["ref"] for p in info["piezas"]] == ["cabeza-muneco-01@1"] and s3.catalog_changed() == []
+    with pytest.raises(ValueError, match="no válida"):
+        s2.catalog_read("../x")
+
+
+def test_catalog_zip_has_the_line_and_the_pieces(doll_bytes):
+    import io
+    import zipfile
+
+    from afm.project import demo_project
+
+    s = _doll_session(doll_bytes)
+    s.new_catalog("prueba", 100)
+    s.catalog_add(demo_project().to_dict(), "muneco", places=["cabeza"])
+    z = s.catalog_zip()
+    names = zipfile.ZipFile(io.BytesIO(z["zip"])).namelist()
+    assert z["nombre"] == "prueba" and "prueba/linea.json" in names and any(n.startswith("prueba/piezas/cabeza/cabeza-muneco-01") for n in names)

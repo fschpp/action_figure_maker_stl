@@ -210,6 +210,28 @@
         <button id="cat-build">Armar la figura</button>
       </div>
         </section>
+        <section id="catalogar">
+          <h2>Catalogar la figura cortada</h2>
+          <p class="hint">Guarda en un catálogo las piezas de la figura abierta (cabeza, torso, brazo, pierna) con sus puertos, como «Catalogar esta figura…» del escritorio. Hace falta el STL, el proyecto con sus planos y siluetas, y un catálogo: abrí uno arriba o creá una línea nueva. La web no escribe en tu carpeta: al terminar bajá el catálogo en un ZIP.</p>
+          <div class="barra">
+            <label>Línea nueva <input id="cn-name" type="text" size="16" spellcheck="false" autocomplete="off" placeholder="p. ej. proceres-127"></label>
+            <label>Altura (mm) <input id="cn-h" type="number" value="100" min="1" max="1000" step="1"></label>
+            <button id="cn-create" type="button">Crear catálogo</button>
+          </div>
+          <button id="cn-open" type="button">Catalogar esta figura…</button> <span id="cn-hint" class="hint"></span>
+          <fieldset id="cn-opts" hidden>
+            <legend id="cn-prefix">Piezas que se guardan</legend>
+            <div id="cn-places"></div>
+            <label><input id="cn-newv" type="checkbox"> Guardar como versión nueva si la pieza ya está</label>
+            <p id="cn-note" class="hint"></p>
+            <button id="cn-go" type="button">Catalogar</button>
+          </fieldset>
+          <div id="cn-result" hidden>
+            <p id="cn-done" class="hint"></p>
+            <ul id="cn-list"></ul>
+            <button id="cn-zip" type="button">Bajar el catálogo (ZIP)</button>
+          </div>
+        </section>
       </div>
 
       <div class="panel" data-panel="probetas" hidden>

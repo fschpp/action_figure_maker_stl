@@ -21,6 +21,8 @@ _s = EngineSession()
 def _pack(r):
     return to_js({"zip": to_js(r["zip"]), "archivos": r["archivos"], "informe": json.dumps(r["informe"]), "avisos": r.get("avisos", [])},
                  dict_converter=__import__("js").Object.fromEntries)
+def _pack_cz(r):
+    return to_js({"zip": to_js(r["zip"]), "nombre": r["nombre"]}, dict_converter=__import__("js").Object.fromEntries)
 def _pack_stl(r):
     stl = r.pop("stl")
     return to_js({"info": json.dumps(r), "stl": to_js(stl) if stl is not None else None},
@@ -76,6 +78,22 @@ def _pack_pose(r):
       return info ?? this.catalogInfo();
     },
     catalogInfo() { return JSON.parse(py.runPython("json.dumps(_s.catalog_info())")); },
+    // Catalogar la figura cortada (afm.webapi: new_catalog, catalog_add_options, catalog_add, catalog_changed, catalog_read, catalog_zip).
+    newCatalog(nombre, alturaMm) {
+      g.set("_arg", JSON.stringify({ nombre, altura_mm: alturaMm }));
+      return JSON.parse(py.runPython("json.dumps(_s.new_catalog(**json.loads(_arg)))"));
+    },
+    catalogAddOptions(projectText, name) {
+      g.set("_proj", projectText); g.set("_name", name);
+      return JSON.parse(py.runPython("json.dumps(_s.catalog_add_options(_proj, _name))"));
+    },
+    catalogAdd(projectText, { onMessage, name = "figura", places = null, newVersion = false } = {}) {
+      g.set("_proj", projectText); g.set("_name", name); g.set("_opts", JSON.stringify({ places, new_version: newVersion })); withProgress(onMessage);
+      return JSON.parse(py.runPython("json.dumps(_s.catalog_add(_proj, _name, progress_cb=_pcb, **json.loads(_opts)))"));
+    },
+    catalogChanged() { return JSON.parse(py.runPython("json.dumps(_s.catalog_changed())")); },
+    catalogRead(rel) { g.set("_arg", rel); return py.runPython("to_js(_s.catalog_read(_arg))").slice(); },
+    catalogZip() { const r = py.runPython("_pack_cz(_s.catalog_zip())"); return { zip: r.zip.slice(), nombre: r.nombre }; },
     // Arma la figura de una receta con piezas del catálogo (`afm armar`): color de las piezas y, con `bambu`, el 3MF. = mismo resultado que `build`.
     armar(receta, { onMessage, name = null, colorOverrides = null, bambu = null, orient = false, flat = false, fillHip = false } = {}) {
       g.set("_rec", typeof receta === "string" ? receta : JSON.stringify(receta)); g.set("_name", name);
