@@ -1,3 +1,18 @@
+## Current Focus — Guía de uso de la web (2026-12-13, rama `web_t`, sobre origin/main 1679113)
+**Objetivo inmediato.** La web no tenía ninguna guía de uso y la interfaz cambió mucho con G1–G5: escribir `docs/tutorial_web.md` y enlazarla desde el README.
+
+### Todo List
+- [x] Done: origin/main = 1679113 (G5 mergeado)
+- [x] Done: revisada la primera carga (≈54 MB): no se saca `networkx` (decisión de tamaño contra riesgo; queda para el dueño)
+- [x] Done: `docs/tutorial_web.md` (barra superior, riel de pasos, flujo típico, límites frente al escritorio, solución de problemas) + enlace en `README.md` y nota en `docs/PLAN_port_pyodide.md`
+- [ ] Todo: que el dueño la lea con el sitio abierto y diga qué no coincide con lo que ve en Firefox
+- [ ] Todo (sin hacer): «Corregir tolerancias automáticamente», «Ajustar la altura del corte» con vista, «Ajustar el clic del brazo», tipo de articulación por lugar
+
+### Latest Blockers/Discoveries
+- La guía solo documenta lo que está en `web/index.html` y `web/app.js` a esta fecha; los atajos del escritorio (Retroceso, Esc en los editores) no existen en la web y no se prometen.
+- Solo cambia documentación: no hubo tests que correr.
+- El Stop hook pide push; no se hace (el dueño recibe parches `git am`).
+
 ## Current Focus — Interfaz tipo escritorio, entrega G5: opciones de exportación de «Generar» (2026-12-13, rama `web_s`, sobre origin/main 541d880)
 **Objetivo inmediato.** Que el panel «Generar» de la web tenga las «Opciones de exportación» del escritorio (apoyar en la cama, imprimir sin soportes, rellenar muslos), que el motor ya soportaba pero la página no usaba.
 

@@ -140,7 +140,7 @@ This adds *Action Figure Maker* to your application menu.
 2. Mark where the arms, legs, neck and waist are cut.
 3. Generate and export. You get STL files ready to print, in a single print.
 
-Step-by-step guide (Spanish): [`docs/tutorial_gui.md`](docs/tutorial_gui.md) · One-page summary: [`docs/manual_corto.md`](docs/manual_corto.md)
+Step-by-step guide (Spanish): [`docs/tutorial_gui.md`](docs/tutorial_gui.md) · One-page summary: [`docs/manual_corto.md`](docs/manual_corto.md) · Web: [`docs/tutorial_web.md`](docs/tutorial_web.md)
 
 The interface speaks English, Spanish and Portuguese. Switch it with the language button at the top, or start with `afm-gui --lang en`.
 

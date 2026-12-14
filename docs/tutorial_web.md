@@ -1,0 +1,52 @@
+# Action Figure Maker en el navegador — guía de uso
+
+La versión web hace en tu navegador (sin instalar nada y sin subir tu figura a ningún servidor) lo mismo que el programa de escritorio: convierte el STL de una figura de una sola pieza en una figura **articulada** y deja un ZIP con un STL por pieza, el ensamblado, el informe de validación y el proyecto. La ventana está armada igual que la del escritorio ([`tutorial_gui.md`](tutorial_gui.md)): arriba la barra de acciones, en el centro el visor 3D y a la derecha el **riel de pasos** con el panel del paso elegido.
+
+> **Navegador:** Firefox o Chrome de escritorio. La primera visita baja ≈54 MB (el motor de Python) y queda en la caché; la figura se procesa en tu equipo, así que necesita memoria (una figura pesada puede pasar de 1,5 GB). Si el STL pesa mucho, el panel «Figura» ofrece **Reducir el STL a ~10 000 triángulos**.
+
+## Barra superior
+
+| Botón | Qué hace |
+|---|---|
+| **Abrir ▾** | *Abrir STL…*, *Abrir proyecto…*, *Figura de demostración*, *Proyecto nuevo (valores por defecto)* y *Armar desde un catálogo…* |
+| **↶ ↷** | Deshacer / rehacer lo elegido en el visor (planos, coronilla, frente, siluetas, recortes) y los parámetros cambiados. También **Ctrl+Z**, **Ctrl+Mayús+Z** y **Ctrl+Y** (fuera de los campos de texto, donde Ctrl+Z es del propio campo). Quedan apagados mientras hay un editor 2D abierto o una acción en curso. |
+| **Guardar proyecto** | Baja `<nombre del STL>.proyecto` en el mismo formato que el escritorio: el proyecto abierto más lo que marcaste en el visor y los parámetros que cambiaste. |
+| **Generar de nuevo** | Aparece junto al aviso de **figura desactualizada**: cualquier cambio (un plano, una silueta, un parámetro, una opción de exportación) deja obsoleto el resultado y hay que generar otra vez. |
+
+Abajo está la **barra de estado**: lo que hay bajo el puntero, la barra de progreso de la acción en curso con **Cancelar**, y el **Registro** (tiempos y avisos del motor; es lo que conviene pegar si algo falla).
+
+## El riel de pasos
+
+Los pasos se marcan con un icono: ○ pendiente, ✓ listo, ⚠ falta algo, ⟳ desactualizado, ▶ para generar. El paso elegido queda en la dirección de la página (`#planos`, …), así que al recargar volvés al mismo lugar.
+
+1. **Figura.** Abrí el STL (o probá con la figura de demostración). Si tenés un proyecto, abrilo también; **con solo el STL se crea un proyecto nuevo con los valores por defecto**, como en el escritorio. *Archivos que cita el proyecto* adjunta la cabeza, la mano o el pie de reemplazo por nombre. Elegí hacia dónde mira la figura (*Frente +Y / −Y*) y, si lleva sombrero u orejas, **Marcar coronilla** (1 clic).
+2. **Planos.** Con 3 clics sobre la figura: plano de **simetría**, del **brazo**, de la **pierna**, del **cuello** y de la **cintura**. El **cubo de vista** (arriba a la izquierda del visor) lleva la cámara a una cara con un clic; **Encuadrar** deshace el zoom; *Atenuar una mitad* ayuda a ver los planos.
+3. **Miembros.** Elegí un miembro y **Abrir el editor**: la silueta se dibuja sobre su plano (*Proponer silueta*, *Empezar de cero*, *Deshacer*, *Usar esta silueta*). Los miembros sin silueta reciben una propuesta automática al generar.
+4. **Parámetros.** Los 49 parámetros del escritorio (holgura, rebaba, pose sentada, pasadores, clic, rodilla y codo, cintura, mano y pie) en grupos plegables, con búsqueda, ayuda al pasar el puntero y un **↺** por fila. Lo que ya trae el proyecto abierto es la base; en azul quedan marcados los valores distintos del de fábrica.
+5. **Recortes.** Recortes manuales (*Restar* o *Unir*) dibujados sobre un plano, con espesor y simetría opcional.
+6. **Generar.** El botón **Generar** (tarda de decenas de segundos a varios minutos; **Cancelar** corta a mitad). Al terminar: informe de validación, el **ZIP** para descargar y la **pose** con un deslizador de cadera para revisar colisiones. En **Opciones de exportación**:
+   - *Apoyar las piezas en la cama*: sentada, cabeza arriba, listas para el laminador (viene activada, como en el escritorio).
+   - *Modificar para imprimir sin soportes*: aplana piernas y cola con un corte horizontal (la altura es el parámetro «Sin soportes») y gira los brazos hasta apoyarlos.
+   - *Rellenar los muslos hasta la pelvis*: solo con «sin soportes».
+7. **Catálogo** (pestaña aparte). **Armar desde un catálogo**: *Bajar de GitHub* (por defecto `fschpp/action_figures`; admite `dueño/repositorio@rama`) o *la carpeta del catálogo* de tu disco (la que tiene `linea.json`). Elegís la figura, cambiás los colores de la receta si querés y **Armar la figura**; con *3MF para Bambu Studio* sale además el `.3mf` con un color plano por triángulo (cuántos colores como máximo y el área mínima por color). Usa las mismas opciones de exportación que «Generar».
+8. **Probetas** y **Perfiles** (pasos secundarios). *Probetas de calibración* genera las placas de prueba (hongo, bisagra, clic) con la boquilla elegida. *Perfil de línea* guarda los parámetros del proyecto con un nombre, los aplica a otro proyecto y exporta/importa perfiles (también lee el `linea.json` de un catálogo). Aplicar un perfil reemplaza los parámetros: lo cambiado a mano antes se descarta.
+
+## Un flujo típico
+
+1. Abrí el STL (y, si ya lo tenés, el `.proyecto`). Esperá a que diga «Motor cargado».
+2. Marcá coronilla y planos; revisá o dibujá las siluetas de los miembros.
+3. Ajustá los parámetros que la línea necesite (o aplicá un perfil).
+4. **Guardar proyecto** (así retomás sin repetir nada), **Generar**, mirá el informe y la pose, y bajá el ZIP.
+
+## Qué no está (todavía) en la web
+
+- **Tipo de articulación por lugar** (rótula, giro, etc.): se usan los de siempre o los que traiga el proyecto.
+- **Corregir tolerancias automáticamente** y los asistentes de **ajustar la altura del corte** y **el clic del brazo** del escritorio.
+- **Guardado en una carpeta**: el navegador descarga un ZIP; no escribe en tu disco por su cuenta.
+- Safari y móviles no se prueban; el sitio no funciona sin conexión.
+
+## Si algo falla
+
+- Abrí el **Registro** (barra de estado) y copiá su contenido: trae las etapas, los tiempos y el aviso del motor.
+- «Out of memory» o la pestaña se recarga: reducí el STL, cerrá otras pestañas pesadas y volvé a intentar.
+- La página queda en una versión vieja: **Buscar actualización** (abajo a la derecha) o recargá sin caché (Ctrl+Mayús+R).
