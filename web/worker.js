@@ -37,7 +37,8 @@ self.onmessage = async (ev) => {
     else if (type === "add_catalog") { post({ id, type: "result", value: engine.addCatalog(ev.data.files) }); }
     else if (type === "armar") {
       const v = unpack(engine.armar(ev.data.receta, { onMessage: (m) => post({ type: "progress", stage: String(m), pct: null }),
-        name: ev.data.name, colorOverrides: ev.data.color_overrides, bambu: ev.data.bambu }));
+        name: ev.data.name, colorOverrides: ev.data.color_overrides, bambu: ev.data.bambu,
+        orient: ev.data.orient, flat: ev.data.flat, fillHip: ev.data.fill_hip }));
       post({ id, type: "result", value: v }, [v.zip.buffer]);
     }
     else if (type === "project_files") { post({ id, type: "result", value: engine.projectFiles(ev.data.project) }); }
@@ -62,7 +63,7 @@ self.onmessage = async (ev) => {
     }
     else if (type === "build" || type === "demo") {
       const onMessage = (m) => post({ type: "progress", stage: String(m), pct: null });
-      const r = type === "demo" ? engine.demo({ onMessage }) : engine.build(ev.data.project, { onMessage, name: ev.data.name });
+      const r = type === "demo" ? engine.demo({ onMessage }) : engine.build(ev.data.project, { onMessage, name: ev.data.name, orient: ev.data.orient, flat: ev.data.flat, fillHip: ev.data.fill_hip });
       const v = unpack(r);
       post({ id, type: "result", value: v }, [v.zip.buffer]);
     } else throw new Error(`mensaje desconocido: ${type}`);

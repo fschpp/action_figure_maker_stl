@@ -163,6 +163,13 @@
       <div class="panel" data-panel="generar" hidden>
         <h2>Generar</h2>
         <button id="build" disabled>Generar</button> <span id="buildhint" class="hint"></span>
+        <details class="exp-opts" id="exp-opts" open>
+          <summary>Opciones de exportación</summary>
+          <label><input id="opt-orient" type="checkbox" checked> Apoyar las piezas en la cama (sentada, cabeza arriba, listas para el laminador)</label>
+          <label><input id="opt-flat" type="checkbox"> Modificar para imprimir sin soportes (aplana piernas y cola y gira los brazos)</label>
+          <label class="sub"><input id="opt-fill" type="checkbox"> Rellenar los muslos hasta la pelvis</label>
+          <p class="hint">Valen para «Generar» y para armar desde un catálogo. La altura del corte está en «Parámetros → Sin soportes». Cambiarlas deja la figura desactualizada: hay que generar de nuevo.</p>
+        </details>
         <section id="pose" hidden>
           <h3>Pose de la figura generada</h3>
           <canvas id="pose-canvas" width="640" height="480"></canvas>

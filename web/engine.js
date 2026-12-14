@@ -36,7 +36,7 @@ def _bench():
     t = time.perf_counter(); s = 0
     for i in range(200000): s += i * i
     return json.dumps({"numpy_ms": round(m), "python_ms": round((time.perf_counter() - t) * 1000)})
-def _build(proj, cb, name, every=40.0):
+def _build(proj, cb, name, every=40.0, **opts):
     """Genera y, cada «every» s de generación, mide la velocidad del CPU y la anota en el log (el CPU baja la velocidad con el calor al
     encadenar corridas: la calibración del principio es una ráfaga corta y no lo ve). Se mide solo al llegar un mensaje de etapa."""
     import time
@@ -47,7 +47,7 @@ def _build(proj, cb, name, every=40.0):
             b = json.loads(_bench())
             last[0] = time.perf_counter()
             cb(f"Calibración a mitad: numpy {b['numpy_ms']} ms, Python {b['python_ms']} ms")
-    return _pack(_s.build(proj, progress_cb=pcb, name=name))
+    return _pack(_s.build(proj, progress_cb=pcb, name=name, **opts))
 def _pack_pose(r):
     return to_js({"angulo": r["angulo"], "colisiones": json.dumps(r["colisiones"]),
                   "piezas": {k: {"v": to_js(v["v"]), "i": to_js(v["i"])} for k, v in r["piezas"].items()}},
@@ -77,9 +77,9 @@ def _pack_pose(r):
     },
     catalogInfo() { return JSON.parse(py.runPython("json.dumps(_s.catalog_info())")); },
     // Arma la figura de una receta con piezas del catálogo (`afm armar`): color de las piezas y, con `bambu`, el 3MF. = mismo resultado que `build`.
-    armar(receta, { onMessage, name = null, colorOverrides = null, bambu = null } = {}) {
+    armar(receta, { onMessage, name = null, colorOverrides = null, bambu = null, orient = false, flat = false, fillHip = false } = {}) {
       g.set("_rec", typeof receta === "string" ? receta : JSON.stringify(receta)); g.set("_name", name);
-      g.set("_opts", JSON.stringify({ color_overrides: colorOverrides, bambu })); withProgress(onMessage);
+      g.set("_opts", JSON.stringify({ color_overrides: colorOverrides, bambu, orient, flat, fill_hip: fillHip })); withProgress(onMessage);
       return py.runPython("_pack(_s.armar(_rec, progress_cb=_pcb, name=_name, **json.loads(_opts)))");
     },
     loadStl(bytes) {
@@ -102,9 +102,10 @@ def _pack_pose(r):
       g.set("_proj", projectText);
       return JSON.parse(py.runPython("json.dumps(_s.project_files(_proj))"));
     },
-    build(projectText, { onMessage, name = "figura" } = {}) {
-      g.set("_proj", projectText); g.set("_name", name); withProgress(onMessage);
-      return py.runPython("_build(_proj, _pcb, _name)");
+    // `orient`: false | true (apoyar en la cama) | "auto"; `flat`: imprimir sin soportes; `fillHip`: rellenar los muslos (ver EngineSession.build).
+    build(projectText, { onMessage, name = "figura", orient = false, flat = false, fillHip = false } = {}) {
+      g.set("_proj", projectText); g.set("_name", name); g.set("_opts", JSON.stringify({ orient, flat, fill_hip: fillHip })); withProgress(onMessage);
+      return py.runPython("_build(_proj, _pcb, _name, **json.loads(_opts))");
     },
     // Transformación del STL crudo al marco de la figura: figura = k·archivo + offset (afm.webapi.figure_frame).
     figureFrame(crownZ, refHeight) {

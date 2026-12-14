@@ -76,14 +76,14 @@ self.onmessage = (ev) => {
     if (JSON.stringify(ev.data.receta).includes("__colgar__")) return;            // una figura que nunca termina: para probar «Cancelar»
     const zip = new Uint8Array([80, 75, 5, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
     return post({ zip, archivos: ["piezas/torso.stl", "sucre_bambu.3mf"], informe: { validacion: { ok: true, armar: {
-      personaje: ev.data.name, color_overrides: ev.data.color_overrides, bambu: ev.data.bambu, catalogo: [...catalogo].sort() } } }, avisos: [] }, [zip.buffer]);
+      personaje: ev.data.name, color_overrides: ev.data.color_overrides, bambu: ev.data.bambu, catalogo: [...catalogo].sort(), opciones: { orient: ev.data.orient, flat: ev.data.flat, fill_hip: ev.data.fill_hip } } } }, avisos: [] }, [zip.buffer]);
   }
   if (type === "build" || type === "demo") {
     self.postMessage({ type: "progress", stage: "Separando la cabeza…", pct: null });
     if (String(ev.data.project).includes("__colgar__")) return;   // una generación que nunca termina: para probar «Cancelar»
     if (type === "build" && !stlCargado) return self.postMessage({ id, type: "error", message: "el motor no tiene STL cargado" });
     const zip = new Uint8Array([80, 75, 5, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
-    return post({ zip, archivos: ["torso.stl", "brazo_izq.stl"], informe: { validacion: { ok: true, proyecto: ev.data.project ?? null } },
+    return post({ zip, archivos: ["torso.stl", "brazo_izq.stl"], informe: { validacion: { ok: true, proyecto: ev.data.project ?? null, opciones: { orient: ev.data.orient, flat: ev.data.flat, fill_hip: ev.data.fill_hip } } },
       avisos: String(ev.data.project).includes("__estado__") ? ["estado: stl=" + stlCargado + " adjuntos=" + adjuntos.length]
         : adjuntos.length ? ["recibidos: " + adjuntos.join(",")] : [] }, [zip.buffer]);
   }
@@ -812,6 +812,31 @@ try {
     assert.equal(await pg.inputValue("#pm-hip_pin-shaft_d"), "4.5");
     assert.equal(await pg.inputValue("#pm-hip_pin-head_d"), "6.6", "lo que el proyecto no trae vale el valor por defecto");
     assert.match(await pg.locator("#pm-info").innerText(), /2 parámetros distintos/);
+    assert.deepEqual(pg.errs, []);
+    await pg.close();
+  });
+
+  await step("opciones de exportación de «Generar»: apoyar en la cama (como el escritorio), sin soportes y rellenar muslos llegan al motor", async () => {
+    const pg = await pageWith(STUB_WORKER);
+    await pg.locator("#stl").setInputFiles({ name: "caja.stl", mimeType: "model/stl", buffer: boxStl() });
+    await pg.waitForFunction(() => !document.querySelector("#build").disabled && document.querySelector("#stlinfo").textContent);
+    const st = () => pg.evaluate(() => ["#opt-orient", "#opt-flat", "#opt-fill"].map((i) => [document.querySelector(i).checked, document.querySelector(i).disabled]));
+    assert.deepEqual(await st(), [[true, false], [false, false], [false, true]], "como el escritorio: apoyar en la cama viene activada; «rellenar» espera a «sin soportes»");
+    const enviado = async () => {
+      await pg.click("#build");
+      await pg.waitForFunction(() => !document.querySelector("#result").hidden && !document.querySelector("#build").disabled);
+      return JSON.parse(await pg.evaluate(() => document.querySelector("#report").textContent.replace(/^[^\n]*\n/, ""))).opciones;
+    };
+    assert.deepEqual(await enviado(), { orient: true, flat: false, fill_hip: false });
+    assert.equal(await pg.locator("#stale").isHidden(), true);
+    await pg.check("#opt-flat");
+    await pg.waitForFunction(() => !document.querySelector("#stale").hidden);        // las opciones cambian el ZIP: hay que generar de nuevo
+    assert.equal(await pg.isDisabled("#opt-fill"), false);
+    await pg.check("#opt-fill");
+    assert.deepEqual(await enviado(), { orient: true, flat: true, fill_hip: true });
+    await pg.uncheck("#opt-orient");                       // sin apoyar en la cama no hay «sin soportes»
+    assert.deepEqual(await st(), [[false, false], [true, true], [true, true]]);
+    assert.deepEqual(await enviado(), { orient: false, flat: false, fill_hip: false });
     assert.deepEqual(pg.errs, []);
     await pg.close();
   });

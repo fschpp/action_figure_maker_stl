@@ -494,3 +494,17 @@ def test_params_changed_in_the_page_reach_the_build():
         echoed = json.loads(z.read("params.proyecto"))["params"]
     assert echoed["clearance"] == 0.6 and echoed["hip_pin"]["head_d"] == 7.0
     s.close()
+
+
+def test_export_options_orient_and_flat_reach_the_export():
+    """«Apoyar en la cama» y «imprimir sin soportes» de «Generar» (como en el escritorio) llegan al export del motor."""
+    from afm.project import demo_project
+
+    s = _doll_session()
+    plain = s.build(demo_project().to_dict(), name="a")
+    assert not {"orientacion", "sin_soportes"} & set(plain["informe"]["archivos"])
+    oriented = _doll_session().build(demo_project().to_dict(), name="b", orient=True)
+    assert "orientacion" in oriented["informe"]["archivos"] and "sin_soportes" not in oriented["informe"]["archivos"]
+    flat = _doll_session().build(demo_project().to_dict(), name="c", orient=True, flat=True, fill_hip=True)
+    sin = flat["informe"]["archivos"]
+    assert sin["sin_soportes"]["corte_sobre_cola_mm"] == 1.0 and "orientacion" in sin       # el corte es `Params.flat_depth`

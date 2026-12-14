@@ -1,3 +1,19 @@
+## Current Focus — Interfaz tipo escritorio, entrega G5: opciones de exportación de «Generar» (2026-12-13, rama `web_s`, sobre origin/main 541d880)
+**Objetivo inmediato.** Que el panel «Generar» de la web tenga las «Opciones de exportación» del escritorio (apoyar en la cama, imprimir sin soportes, rellenar muslos), que el motor ya soportaba pero la página no usaba.
+
+### Todo List
+- [x] Done: origin/main = 541d880 (G4 mergeado)
+- [x] Done: `EngineSession.build/armar/_run` con `orient`, `flat`, `fill_hip`; `engine.js`, `worker.js`; panel `#exp-opts` (`#opt-orient`, `#opt-flat`, `#opt-fill`) en `index.html`/`app.js`/`styles.css`; las opciones entran a la huella de «figura desactualizada»
+- [x] Done: `tests/test_webapi.py::test_export_options_orient_and_flat_reach_the_export` ✓; `browser_dom.mjs` 45 pasos ✓; `browser_cancel_real.mjs` 4 ✓ con Pyodide real (rueda reconstruida)
+- [ ] Todo: probar en el Firefox del dueño con Sucre que «Apoyar en la cama» (ahora activa por defecto) no cambia el tiempo de forma apreciable
+- [ ] Todo (sin hacer): «Corregir tolerancias automáticamente» (está en `Session.build`; la web usa `cli.run`), «Ajustar la altura del corte» con vista, «Ajustar el clic del brazo»
+
+### Latest Blockers/Discoveries
+- Hallazgo: la web exportaba siempre con `orient=False` aunque el escritorio trae «Apoyar las piezas en la cama» activa: salidas distintas de la misma figura. Ahora coinciden por defecto.
+- Las claves del informe están bajo `informe["archivos"]` (`orientacion`, `sin_soportes`), no en el nivel superior.
+- `auto_fix_tolerances` no se aplica en el camino de la web (`cli.run` no pasa por `Session.build`): no se ofrece la casilla para no prometer algo que no hace.
+- El Stop hook pide push; no se hace (el dueño recibe parches `git am`).
+
 ## Current Focus — Interfaz tipo escritorio, entrega G4: paso «Parámetros» (2026-12-13, rama `web_r`, sobre origin/main 5e70bfa)
 **Objetivo inmediato.** Traer a la web el paso «Parámetros» del escritorio (lo único grande que faltaba del riel): la lista de 49 parámetros por grupos, con búsqueda y ↺, integrada al historial, al guardado del proyecto y a «Generar».
 

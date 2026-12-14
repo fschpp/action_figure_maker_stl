@@ -13,6 +13,7 @@ en Pyodide es el sistema de archivos en memoria (nada toca el disco del usuario 
 """
 from __future__ import annotations
 
+import dataclasses
 import io
 import json
 import os
@@ -328,9 +329,11 @@ class EngineSession:
                 "paleta": os.path.isfile(os.path.join(root, "paleta.json")), "roles": roles, "archivos": n, "bytes": size}
 
     def armar(self, receta: str | dict, progress_cb: ProgressCb | None = None, name: str | None = None, color_overrides: dict | None = None,
-              bambu: dict | None = None, orient: bool | str = False) -> dict:
+              bambu: dict | None = None, orient: bool | str = False, flat: bool = False, fill_hip: bool = False) -> dict:
         """`afm armar` en el navegador: arma la figura de la receta solo con piezas del catálogo copiado (`add_catalog`), la valida y exporta con
         el color de las piezas y, si se pide, el 3MF de Bambu (`bambu` = {max_colors, min_area_pct}). `color_overrides` = {rol: "#RRGGBB"}.
+        `orient` apoya las piezas en la cama (sentada, cabeza arriba; "auto" = menor voladizo); `flat` (con `orient`) imprime sin soportes con el corte
+        de `Params.flat_depth` y `fill_hip` rellena los muslos hasta la pelvis (como las opciones de exportación de «Generar» del escritorio).
         Devuelve lo mismo que `build`: el ZIP, la lista de archivos y el informe."""
         from . import cli
 
@@ -343,7 +346,8 @@ class EngineSession:
             f.write(text)
         out = os.path.join(self._dir, "salida")
         shutil.rmtree(out, ignore_errors=True)
-        info = cli.run_armar(path, out, name, root, progress=_progress(progress_cb), orient=orient, color_overrides=color_overrides or None, bambu=bambu)
+        info = cli.run_armar(path, out, name, root, progress=_progress(progress_cb), orient=orient, flat=-1.0 if flat else None, fill_hip=bool(fill_hip and flat),
+                             color_overrides=color_overrides or None, bambu=bambu)
         self._last = None                  # `preview_pose` es del flujo con STL
         res = self._zip_dir(out, progress_cb, info)
         res["avisos"] = []
@@ -382,8 +386,11 @@ class EngineSession:
 
     # ------------------------------------------------------------------ salida
     def build(self, project: str | dict, progress_cb: ProgressCb | None = None, name: str = "figura",
-              orient: bool | str = False) -> dict:
-        """Articula el STL cargado con el proyecto (texto JSON o dict). Devuelve el ZIP con todos los archivos."""
+              orient: bool | str = False, flat: bool = False, fill_hip: bool = False) -> dict:
+        """Articula el STL cargado con el proyecto (texto JSON o dict). Devuelve el ZIP con todos los archivos.
+
+        `orient`: apoya las piezas en la cama (True) o en la orientación de menor voladizo ("auto"). `flat`: imprimir sin soportes (aplana piernas
+        y cola con el corte `Params.flat_depth` y gira los brazos); `fill_hip`: con `flat`, el muslo se queda con la loncha de pelvis que saca el corte."""
         from . import cli
         from .project import Project
 
@@ -392,8 +399,10 @@ class EngineSession:
         data = json.loads(project) if isinstance(project, (str, bytes)) else project
         data, avisos = self._attach_paths(data)
         proj = Project.from_dict(data)
+        if flat and fill_hip:
+            proj.params = dataclasses.replace(proj.params, flat_fill_hip=True)
         self._fill_silhouettes(proj, _progress(progress_cb))
-        res = self._run(self._stl_path, proj, name, progress_cb, orient, cli)
+        res = self._run(self._stl_path, proj, name, progress_cb, orient, cli, proj.params.flat_depth if flat else None)
         res["avisos"] = avisos
         return res
 
@@ -491,12 +500,12 @@ class EngineSession:
         self._stl_path = path
         return self._run(path, demo_project(), "muneco", progress_cb, orient, cli)
 
-    def _run(self, stl_path: str, project, name: str, progress_cb, orient, cli) -> dict:
+    def _run(self, stl_path: str, project, name: str, progress_cb, orient, cli, flat: float | None = None) -> dict:
         out = os.path.join(self._dir, "salida")
         shutil.rmtree(out, ignore_errors=True)
         os.makedirs(out)
         keep: dict = {}
-        info = cli.run(stl_path, project, out, name, progress=_progress(progress_cb), orient=orient, keep=keep)
+        info = cli.run(stl_path, project, out, name, progress=_progress(progress_cb), orient=orient, flat=flat, keep=keep)
         self._last = keep or None          # resultado en memoria para `preview_pose`
         return self._zip_dir(out, progress_cb, info)
 

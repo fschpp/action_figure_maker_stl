@@ -191,9 +191,14 @@ function goStep(name) {
 }
 // Estado de cada paso, con los mismos íconos del escritorio: ○ pendiente · ✓ listo · ⚠ falta algo · ⟳ desactualizado · ▶ listo para generar.
 let builtKey = null;     // huella de lo que se pidió en la última generación con «Generar» (para el aviso de «desactualizada»)
+// Opciones de exportación de «Generar» (como en el escritorio): apoyar en la cama; con eso, imprimir sin soportes; con eso, rellenar los muslos.
+function exportOpts() {
+  const orient = $("#opt-orient").checked, flat = orient && $("#opt-flat").checked;
+  return { orient, flat, fill_hip: flat && $("#opt-fill").checked };
+}
 function fingerprint() {
   const e = edits;
-  return JSON.stringify([projText, stlBytes?.length ?? null, e.symPts, e.crown_z, e.front, [...e.limbs], e.headPts, e.waistPts, [...e.polys], e.trims, [...e.params], [...refFiles.keys()]]);
+  return JSON.stringify([projText, stlBytes?.length ?? null, e.symPts, e.crown_z, e.front, [...e.limbs], e.headPts, e.waistPts, [...e.polys], e.trims, [...e.params], exportOpts(), [...refFiles.keys()]]);
 }
 const isStale = () => builtKey !== null && !running && fingerprint() !== builtKey;
 function stepStates() {
@@ -225,6 +230,8 @@ function renderShell() {
   const dl = $("#download"), ex = $("#export-top"), ok = !$("#result").hidden && !!dl.href;
   ex.setAttribute("aria-disabled", ok ? "false" : "true");
   if (ok) { ex.href = dl.href; ex.download = dl.download || "figura.zip"; } else ex.removeAttribute("href");
+  $("#opt-flat").disabled = !$("#opt-orient").checked;
+  $("#opt-fill").disabled = $("#opt-flat").disabled || !$("#opt-flat").checked;
   const ed = editorOpen();
   $("#undo").disabled = running || ed || hist.i <= 0;
   $("#redo").disabled = running || ed || hist.i >= hist.stack.length - 1;
@@ -604,7 +611,7 @@ if (document.readyState === "complete") restoreFiles(); else window.addEventList
 $("#build").addEventListener("click", () => run(async () => {
   await sendRefs();
   await logBench("antes");
-  const r = await call("build", { project: await projectWithPicks(), name: "figura" });
+  const r = await call("build", { project: await projectWithPicks(), name: "figura", ...exportOpts() });
   await logBench("después");
   for (const a of r.avisos ?? []) log("Aviso: " + a);
   showResult(r);
@@ -693,7 +700,7 @@ $("#cat-build").addEventListener("click", () => run(async () => {
   const bambu = bambuOptions($("#cat-bambu").checked, $("#cat-bambu-n").value, $("#cat-bambu-pct").value);
   await sendCatalog();
   await logBench("antes");
-  const r = await call("armar", { receta: rec.receta, name: rec.personaje, color_overrides, bambu });
+  const r = await call("armar", { receta: rec.receta, name: rec.personaje, color_overrides, bambu, ...exportOpts() });
   await logBench("después");
   for (const a of r.avisos ?? []) log("Aviso: " + a);
   showResult(r, { pose: false });
