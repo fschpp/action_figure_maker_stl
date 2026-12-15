@@ -508,3 +508,23 @@ def test_export_options_orient_and_flat_reach_the_export():
     flat = _doll_session().build(demo_project().to_dict(), name="c", orient=True, flat=True, fill_hip=True)
     sin = flat["informe"]["archivos"]
     assert sin["sin_soportes"]["corte_sobre_cola_mm"] == 1.0 and "orientacion" in sin       # el corte es `Params.flat_depth`
+
+
+def test_scale_project_rescales_the_geometry_like_the_desktop():
+    """FIG-3: cambiar la altura de la figura multiplica planos, siluetas y recortes por k y deja las medidas absolutas (pasadores, holgura)."""
+    from afm.project import demo_project
+
+    proj = demo_project()
+    d0 = proj.to_dict()
+    h0 = d0["params"]["ref_height"]
+    d1 = EngineSession.scale_project(d0, h0 * 1.5)
+    assert d1["params"]["ref_height"] == pytest.approx(h0 * 1.5)
+    assert d1["symmetry"]["origin"] == pytest.approx([c * 1.5 for c in d0["symmetry"]["origin"]])
+    assert d1["limbs"][0]["plane"]["origin"] == pytest.approx([c * 1.5 for c in d0["limbs"][0]["plane"]["origin"]])
+    flat = lambda poly: [x for v in poly for x in v]       # noqa: E731
+    assert flat(d1["limbs"][0]["polygon"]) == pytest.approx([x * 1.5 for x in flat(d0["limbs"][0]["polygon"])])
+    assert d1["params"]["clearance"] == d0["params"]["clearance"]                     # absoluto: no se escala
+    assert flat(EngineSession.scale_project(json.dumps(d0), h0)["limbs"][0]["polygon"]) == pytest.approx(flat(d0["limbs"][0]["polygon"]))   # misma altura: nada
+    for bad in (10, 401, float("nan")):
+        with pytest.raises(ValueError, match="entre 20 y 400"):
+            EngineSession.scale_project(d0, bad)

@@ -102,6 +102,11 @@
           <label>Frente de la figura <select id="front"><option value="+Y">+Y</option><option value="-Y">−Y</option></select></label>
           <button id="pick-crown">Marcar coronilla (1 clic)</button>
         </div>
+        <div class="barra">
+          <label title="Pies a coronilla. Reescala la figura y los planos y siluetas del proyecto; no cambia las medidas absolutas (pasadores, holgura, clic).">Altura de la figura (pies–coronilla, mm) <input id="fig-h" type="number" min="20" max="400" step="1" value="100"></label>
+          <button id="fig-h-apply" type="button">Aplicar</button>
+          <span id="fig-h-info" class="hint" aria-live="polite"></span>
+        </div>
       </div>
 
       <div class="panel" data-panel="planos" hidden>

@@ -56,6 +56,7 @@ self.onmessage = async (ev) => {
       post({ id, type: "result", value: v }, v.stl ? [v.stl.buffer] : []);
     }
     else if (type === "frame") { post({ id, type: "result", value: engine.figureFrame(ev.data.crown_z, ev.data.ref_height) }); }
+    else if (type === "scale_project") { post({ id, type: "result", value: engine.scaleProject(ev.data.project, ev.data.ref_height) }); }
     else if (type === "new_project") { post({ id, type: "result", value: engine.newProject() }); }
     else if (type === "new_limb") { post({ id, type: "result", value: engine.newLimb(ev.data.name, ev.data.kind, ev.data.points) }); }
     else if (type === "new_head") { post({ id, type: "result", value: engine.newHead(ev.data.points) }); }

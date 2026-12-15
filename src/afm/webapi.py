@@ -205,6 +205,28 @@ class EngineSession:
 
         return Project().to_dict()
 
+    @staticmethod
+    def scale_project(project: str | dict, ref_height: float) -> dict:
+        """«Altura de la figura» (FIG-3): lo que hace `Session.set_ref_height` con el proyecto. Cambia `params.ref_height` y multiplica por
+        k = nueva / actual todo lo que está medido sobre la figura (planos, siluetas, recortes, centros de pasador, ejes: `Project.scale_geometry`).
+        Las medidas absolutas de impresión (pasadores, holgura, clic) no se tocan. Mismo rango que el escritorio (`Session.REF_HEIGHT_RANGE`)."""
+        import math
+
+        from .gui.session import Session
+        from .project import Project
+
+        data = json.loads(project) if isinstance(project, (str, bytes)) else project
+        proj = Project.from_dict(data)
+        mm = float(ref_height)
+        lo, hi = Session.REF_HEIGHT_RANGE
+        if not math.isfinite(mm) or not (lo <= mm <= hi):
+            raise ValueError(f"la altura tiene que estar entre {lo:g} y {hi:g} mm")
+        k = mm / float(proj.params.ref_height)
+        if abs(k - 1.0) > 1e-9:
+            proj.scale_geometry(k)
+            proj.params.ref_height = mm
+        return proj.to_dict()
+
     # ------------------------------------------------------------------ miembros
     @staticmethod
     def new_limb(name: str, kind: str, p0, p1, p2, auto: bool = True) -> dict:

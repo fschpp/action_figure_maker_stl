@@ -16,7 +16,7 @@ const pending = new Map();
 let ready = null;          // promesa de init (se inicia con el primer uso)
 const MAX_STL_BYTES = 75 * 1024 * 1024;   // = webapi.MAX_STL_BYTES
 let stlBytes = null, projText = null;
-const edits = { symPts: null, crown_z: null, front: null, limbs: new Map(), headPts: null, waistPts: null, polys: new Map(), trims: [], params: new Map() };   // lo elegido en el visor (puntos crudos) y los parámetros cambiados (clave → valor)
+const edits = { symPts: null, crown_z: null, front: null, limbs: new Map(), headPts: null, waistPts: null, polys: new Map(), trims: [], params: new Map(), refHeight: null };   // lo elegido en el visor (puntos crudos) y los parámetros cambiados (clave → valor)
 const refFiles = new Map();   // archivos que cita el proyecto (cabeza, mano, pie): nombre → { bytes, sent }; `sent` = ya está en el motor
 const catFiles = new Map();   // carpeta del catálogo: ruta relativa → { bytes, sent } (como `refFiles`: `sent` = ya está en el motor)
 let catBusy = false;       // bajando un catálogo de GitHub
@@ -200,7 +200,7 @@ function exportOpts() {
 }
 function fingerprint() {
   const e = edits;
-  return JSON.stringify([projText, stlBytes?.length ?? null, e.symPts, e.crown_z, e.front, [...e.limbs], e.headPts, e.waistPts, [...e.polys], e.trims, [...e.params], exportOpts(), [...refFiles.keys()]]);
+  return JSON.stringify([projText, stlBytes?.length ?? null, e.symPts, e.crown_z, e.front, [...e.limbs], e.headPts, e.waistPts, [...e.polys], e.trims, [...e.params], e.refHeight, exportOpts(), [...refFiles.keys()]]);
 }
 const isStale = () => builtKey !== null && !running && fingerprint() !== builtKey;
 function stepStates() {
@@ -228,6 +228,7 @@ function renderRail() {
 }
 function renderShell() {
   renderRail();
+  renderHeight();
   $("#stale").hidden = !isStale();
   const dl = $("#download"), ex = $("#export-top"), ok = !$("#result").hidden && !!dl.href;
   ex.setAttribute("aria-disabled", ok ? "false" : "true");
@@ -361,9 +362,9 @@ fetch(new URL("param_fields.json", import.meta.url)).then((r) => { if (!r.ok) th
 const HISTORY_MAX = 100;
 const hist = { stack: [], i: -1 };
 const snapEdits = () => JSON.stringify({ symPts: edits.symPts, crown_z: edits.crown_z, front: edits.front, limbs: [...edits.limbs], headPts: edits.headPts,
-  waistPts: edits.waistPts, polys: [...edits.polys], trims: edits.trims, params: [...edits.params] });
+  waistPts: edits.waistPts, polys: [...edits.polys], trims: edits.trims, params: [...edits.params], refHeight: edits.refHeight });
 const EDIT_LABELS = { symPts: "plano de simetría", crown_z: "coronilla", front: "frente", limbs: "plano de un miembro", headPts: "plano del cuello",
-  waistPts: "plano de la cintura", polys: "silueta", trims: "recorte", params: "parámetro" };
+  waistPts: "plano de la cintura", polys: "silueta", trims: "recorte", params: "parámetro", refHeight: "altura de la figura" };
 function describeEdit(prev, next) {
   const a = JSON.parse(prev), b = JSON.parse(next), same = (k) => JSON.stringify(a[k]) === JSON.stringify(b[k]);
   const k = Object.keys(EDIT_LABELS).find((x) => !same(x));
@@ -400,7 +401,7 @@ function drawEditPlanes(oldNames = []) {
   if (edits.waistPts) draw(edits.waistPts, "cintura", 0x7bd88f, "waistPts");
 }
 function applyEdits(d, oldNames) {
-  Object.assign(edits, { symPts: d.symPts, crown_z: d.crown_z, front: d.front, headPts: d.headPts, waistPts: d.waistPts, limbs: new Map(d.limbs), polys: new Map(d.polys), trims: d.trims, params: new Map(d.params ?? []) });
+  Object.assign(edits, { symPts: d.symPts, crown_z: d.crown_z, front: d.front, headPts: d.headPts, waistPts: d.waistPts, limbs: new Map(d.limbs), polys: new Map(d.polys), trims: d.trims, params: new Map(d.params ?? []), refHeight: d.refHeight ?? null });
   drawEditPlanes(oldNames);
   const base = (() => { try { return JSON.parse(projText ?? "{}"); } catch { return {}; } })();
   $("#front").value = edits.front ?? base.front ?? "+Y";
@@ -409,7 +410,7 @@ function applyEdits(d, oldNames) {
 // Vuelve a empezar (STL nuevo, proyecto abierto o nuevo): borra lo elegido y el historial.
 function resetEdits() {
   const old = [...edits.limbs.keys()];
-  applyEdits({ symPts: null, crown_z: null, front: null, headPts: null, waistPts: null, limbs: [], polys: [], trims: [], params: [] }, old);
+  applyEdits({ symPts: null, crown_z: null, front: null, headPts: null, waistPts: null, limbs: [], polys: [], trims: [], params: [], refHeight: null }, old);
   resetHistory(); renderShell();
 }
 function stepHistory(dir) {
@@ -778,9 +779,13 @@ async function projectWithPicks() {
   return edits.params.size && paramFields ? JSON.stringify(withParams(JSON.parse(text), edits.params, paramFields), null, 2) : text;
 }
 async function projectWithPicksCore() {
-  const base = JSON.parse(projText);
+  let base = JSON.parse(projText);
+  // «Altura de la figura»: la geometría del proyecto (planos, siluetas, recortes) se reescala como en el escritorio; lo elegido en el visor
+  // viaja crudo y se convierte con la altura nueva más abajo.
+  const h0 = base.params?.ref_height ?? 100, rescaled = edits.refHeight != null && Math.abs(edits.refHeight - h0) > 1e-9;
+  if (rescaled) base = JSON.parse(await call("scale_project", { project: projText, ref_height: edits.refHeight }));
   const picked = edits.symPts || edits.limbs.size || edits.headPts || edits.waistPts || edits.polys.size || edits.trims.length;
-  if (!picked && edits.crown_z == null && !edits.front) return projText;
+  if (!picked && edits.crown_z == null && !edits.front) return rescaled ? JSON.stringify(base, null, 2) : projText;
   if (stlInfo && stlInfo.z_arriba === false) throw new Error("El STL no tiene Z arriba: los puntos del visor no se pueden usar.");
   const crown = edits.crown_z ?? base.crown_z ?? null;
   const fr = await call("frame", { crown_z: crown, ref_height: base.params?.ref_height ?? 100 });
@@ -869,7 +874,7 @@ for (const [id, key, label, hint, color] of [
 }
 
 // --- Editor de siluetas 2D (M3): el polígono de cada miembro se ve y se corrige sobre la figura proyectada en su plano ---
-const frameKey = (base) => JSON.stringify([edits.crown_z ?? base.crown_z ?? null, edits.front ?? base.front ?? null, edits.symPts ?? base.symmetry ?? null, base.params?.ref_height ?? 100]);
+const frameKey = (base) => JSON.stringify([edits.crown_z ?? base.crown_z ?? null, edits.front ?? base.front ?? null, edits.symPts ?? base.symmetry ?? null, edits.refHeight ?? base.params?.ref_height ?? 100]);
 let silEditor = null, silCur = null;       // silCur = { name, plane, key }: miembro abierto en el editor
 const silInfo = (t) => { $("#sil-info").textContent = t; };
 function limbNames() {
@@ -978,6 +983,27 @@ function applyHalf() {
 }
 $("#half").addEventListener("click", () => { half = half === null ? "+" : half === "+" ? "-" : null; applyHalf(); });
 $("#front").addEventListener("change", (e) => { edits.front = e.target.value; });
+
+// --- Altura de la figura (FIG-3): pies–coronilla en mm, como «Altura de la figura» del escritorio. Es una edición más (se deshace); el motor
+// reescala la geometría del proyecto al generar o guardar (`scale_project`) y los puntos del visor se convierten con la altura nueva. ---
+const HEIGHT_RANGE = [20, 400];
+function baseHeight() { try { return JSON.parse(projText ?? "{}").params?.ref_height ?? 100; } catch { return 100; } }
+function renderHeight() {
+  const inp = $("#fig-h"), shown = edits.refHeight ?? baseHeight();
+  if (document.activeElement !== inp && inp.value !== String(shown)) inp.value = shown;
+  $("#fig-h-apply").disabled = running || !projText;
+  inp.disabled = !projText;
+}
+function applyHeight() {
+  const mm = +$("#fig-h").value, info = (t) => { $("#fig-h-info").textContent = t; };
+  if (!projText) { info("Cargá un proyecto (o un STL: se crea uno nuevo) antes de cambiar la altura."); return; }
+  if (!Number.isFinite(mm) || mm < HEIGHT_RANGE[0] || mm > HEIGHT_RANGE[1]) { info(`La altura tiene que estar entre ${HEIGHT_RANGE[0]} y ${HEIGHT_RANGE[1]} mm.`); $("#fig-h").value = edits.refHeight ?? baseHeight(); return; }
+  edits.refHeight = Math.abs(mm - baseHeight()) < 1e-9 ? null : mm;
+  info(`Altura de la figura: ${mm} mm.` + (edits.polys.size || edits.trims.length ? " Las siluetas y los recortes que dibujaste antes se vuelven a proponer o se descartan (cambió el marco)." : ""));
+  renderShell();
+}
+$("#fig-h-apply").addEventListener("click", applyHeight);
+$("#fig-h").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); applyHeight(); } });
 sync();
 
 // --- Versión: ¿es la última publicada o una vieja en la caché? (web/version.js) ---

@@ -132,6 +132,11 @@ def _pack_pose(r):
     },
     // Proyecto nuevo con los valores por defecto del escritorio (afm.webapi.new_project).
     newProject() { return py.runPython("json.dumps(_s.new_project())"); },
+    // «Altura de la figura»: el proyecto con la geometría reescalada y `params.ref_height` nuevo (afm.webapi.scale_project). Devuelve el texto.
+    scaleProject(projectText, refHeight) {
+      g.set("_proj", projectText); g.set("_arg", String(refHeight));
+      return py.runPython("json.dumps(_s.scale_project(_proj, float(_arg)))");
+    },
     // Miembro (brazo/pierna) con el plano por 3 puntos YA en el marco de la figura (afm.webapi.new_limb).
     newLimb(name, kind, points) {
       g.set("_arg", JSON.stringify({ name, kind, p0: points[0], p1: points[1], p2: points[2] }));

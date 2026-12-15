@@ -56,6 +56,7 @@ self.onmessage = (ev) => {
   if (type === "add_file") { adjuntos.push(ev.data.name + ":" + ev.data.bytes.length); return post({ adjuntos: [ev.data.name], guardados: [ev.data.name] }); }
   if (type === "decimate_stl") return post({ info: { triangulos: 10000, triangulos_antes: 20000, reducido: true, alto_mm: 100, estanca: true, avisos: [], z_arriba: true, pesado: false }, stl: new TextEncoder().encode("solid t\\nfacet normal 0 0 0\\nouter loop\\nvertex 0 0 0\\nvertex 10 0 0\\nvertex 0 0 10\\nendloop\\nendfacet\\nendsolid t\\n") });
   if (type === "make_test_coupons") return post({ zip: new Uint8Array([80, 75, 5, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]), archivos: ["probetas.stl", "probetas.txt"], informe: { texto: "tipo=" + ev.data.opts.tipo + " b=" + ev.data.opts.boquilla } });
+  if (type === "scale_project") { const p = JSON.parse(ev.data.project); const antes = p.params.ref_height; p.params.ref_height = ev.data.ref_height; p.escalado = { de: antes, a: ev.data.ref_height }; return post(JSON.stringify(p)); }
   if (type === "frame") return post({ k: 1, offset: [0, 0, 0], ref_height: 100 });
   if (type === "new_limb") return post({ name: ev.data.name, kind: ev.data.kind, stub: true, points: ev.data.points });
   if (type === "new_head" || type === "new_waist") return post({ plane: { name: type, origin: ev.data.points[0], normal: [0, 0, 1] } });
@@ -1045,6 +1046,42 @@ try {
     assert.deepEqual(pg.errs, []);
     await pg.close();
     fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  await step("«Altura de la figura»: rango, se aplica al generar y al guardar, se deshace y deja la figura desactualizada", async () => {
+    const pg = await pageWith(STUB_WORKER);
+    assert.equal(await pg.locator("#fig-h").isDisabled(), true, "sin proyecto no se cambia la altura");
+    await pg.locator("#stl").setInputFiles({ name: "alto.stl", mimeType: "model/stl", buffer: boxStl() });
+    await waitOn(pg, () => document.querySelector("#stlinfo").textContent !== "" && !document.querySelector("#build").disabled, "el STL y el proyecto nuevo");
+    assert.equal(await pg.locator("#fig-h").inputValue(), "100");
+    const hecho = () => pg.locator("#fig-h-info").innerText();
+    await pg.locator("#fig-h").fill("500"); await pg.click("#fig-h-apply");
+    assert.match(await hecho(), /entre 20 y 400 mm/);
+    assert.equal(await pg.locator("#fig-h").inputValue(), "100", "un valor fuera de rango no queda escrito");
+    await pg.click("#build");
+    await waitOn(pg, () => !document.querySelector("#result").hidden, "la primera generación");
+    assert.doesNotMatch(await pg.locator("#report").innerText(), /escalado/, "sin cambiar la altura el proyecto viaja tal cual");
+    await pg.locator("#fig-h").fill("150"); await pg.locator("#fig-h").press("Enter");
+    assert.match(await hecho(), /Altura de la figura: 150 mm/);
+    assert.equal(await pg.locator("#stale").isVisible(), true, "cambiar la altura deja la figura desactualizada");
+    await pg.click("#build");
+    await waitOn(pg, () => document.querySelector("#report").textContent.includes("escalado"), "la generación con la altura nueva");
+    const rep = (await pg.locator("#report").innerText()).replace(/\\"/g, '"').replace(/\\n\s*/g, " ");     // el proyecto viaja como texto dentro del informe
+    assert.match(rep, /"ref_height": 150/); assert.match(rep, /"de": 100/);
+    // «Guardar proyecto» lleva la misma altura.
+    const [dl] = await Promise.all([pg.waitForEvent("download"), pg.click("#save-proj")]);
+    assert.match(fs.readFileSync(await dl.path(), "utf8"), /"ref_height": 150/);
+    // Deshacer y rehacer: la altura es una edición más.
+    await pg.click("#undo");
+    assert.equal(await pg.locator("#fig-h").inputValue(), "100");
+    assert.match(await pg.locator("#pickinfo").innerText(), /Deshecho: altura de la figura/);
+    await pg.click("#redo");
+    assert.equal(await pg.locator("#fig-h").inputValue(), "150");
+    // Volver al valor del proyecto no es un cambio.
+    await pg.locator("#fig-h").fill("100"); await pg.click("#fig-h-apply");
+    assert.equal(await pg.evaluate(() => document.querySelector("#undo").disabled), false);
+    assert.deepEqual(pg.errs, []);
+    await pg.close();
   });
 
   await step("«Catalogar la figura cortada»: crear la línea, elegir lugares, versión nueva sola, el ZIP y el catálogo sobrevive a «Cancelar»", async () => {
