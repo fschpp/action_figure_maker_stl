@@ -1163,6 +1163,75 @@ try {
     await pg.close();
   });
 
+  await step("autoguardado: al ocultar la pestaña se guarda la sesión; al volver se ofrece recuperarla (STL, proyecto y lo elegido), descartarla, y guardar el proyecto la borra", async () => {
+    const pg = await pageWith(STUB_WORKER);
+    const banner = () => pg.locator("#recover");
+    const reabrir = async () => { await pg.evaluate(() => window.dispatchEvent(new Event("pagehide"))); await pg.waitForTimeout(400); await pg.reload(); await pg.waitForTimeout(500); };
+    assert.equal(await banner().isHidden(), true, "sin sesión anterior no hay aviso");
+    await pg.locator("#stl").setInputFiles({ name: "sesion.stl", mimeType: "model/stl", buffer: boxStl() });
+    await pg.waitForFunction(() => !document.querySelector("#build").disabled && document.querySelector("#stlinfo").textContent);
+    await reabrir();
+    assert.equal(await banner().isHidden(), true, "sin cambios no se guarda nada");
+    // con cambios: se guarda y se ofrece
+    await pg.locator("#stl").setInputFiles({ name: "sesion.stl", mimeType: "model/stl", buffer: boxStl() });
+    await pg.waitForFunction(() => !document.querySelector("#build").disabled && document.querySelector("#stlinfo").textContent);
+    await pg.locator("#fig-h").fill("150"); await pg.click("#fig-h-apply");
+    await pg.selectOption("#front", "-Y");
+    await pg.waitForFunction(() => document.title.startsWith("*"));
+    await reabrir();
+    assert.equal(await banner().isVisible(), true);
+    assert.match(await pg.locator("#recover-txt").innerText(), /sesión anterior con cambios sin guardar.*sesion/s);
+    await pg.click("#recover-yes");
+    await pg.waitForFunction(() => document.querySelector("#stlinfo").textContent && document.querySelector("#fig-h").value === "150");
+    assert.equal(await pg.inputValue("#front"), "-Y");
+    assert.equal(await banner().isHidden(), true);
+    assert.match(await pg.title(), /^\*sesion — /, "lo recuperado sigue siendo «sin guardar»");
+    assert.equal(await pg.locator("#build").isDisabled(), false, "el STL recuperado ya está en el motor: se puede generar");
+    // descartar: no vuelve a ofrecerse
+    await reabrir();
+    assert.equal(await banner().isVisible(), true);
+    await pg.click("#recover-no");
+    await reabrir();
+    assert.equal(await banner().isHidden(), true);
+    // guardar el proyecto limpia lo guardado en el navegador
+    await pg.locator("#stl").setInputFiles({ name: "sesion.stl", mimeType: "model/stl", buffer: boxStl() });
+    await pg.waitForFunction(() => !document.querySelector("#build").disabled && document.querySelector("#stlinfo").textContent);
+    await pg.locator("#fig-h").fill("130"); await pg.click("#fig-h-apply");
+    await pg.evaluate(() => window.dispatchEvent(new Event("pagehide"))); await pg.waitForTimeout(400);
+    const [dl] = await Promise.all([pg.waitForEvent("download"), pg.click("#save-proj")]);
+    await dl.path();
+    await pg.waitForFunction(() => !document.title.startsWith("*"));
+    await reabrir();
+    assert.equal(await banner().isHidden(), true, "tras guardar no hay nada que recuperar");
+    assert.deepEqual(pg.errs, []);
+    await pg.close();
+  });
+
+  await step("autoguardado: con IndexedDB bloqueada la página funciona igual, sin aviso de sesión", async () => {
+    const pg = await pageWith(STUB_WORKER);
+    await pg.close();
+    const ctx = await browser.newContext();
+    const p2 = withPanels(await ctx.newPage());
+    p2.setDefaultTimeout(8000); p2.errs = [];
+    p2.on("pageerror", (e) => p2.errs.push("pageerror: " + e.message));
+    await p2.addInitScript(() => { Object.defineProperty(window, "indexedDB", { get() { throw new Error("bloqueada (simulado)"); } }); });
+    await p2.route("**/worker.js", (r) => r.fulfill({ contentType: "text/javascript", body: STUB_WORKER }));
+    await p2.route(/\/(version\.json|build-info\.js)/, (r) => r.fulfill({ status: 404, body: "" }));
+    await p2.route(/cdn\.jsdelivr\.net\/npm\/three@[^/]+\/(.*)$/, (r) => {
+      const f = path.join(process.env.THREE_DIR ?? "", r.request().url().match(/three@[^/]+\/(.*)$/)[1]);
+      return process.env.THREE_DIR && fs.existsSync(f) ? r.fulfill({ contentType: "text/javascript", body: fs.readFileSync(f) }) : r.continue();
+    });
+    await p2.goto(base);
+    await p2.locator("#stl").setInputFiles({ name: "x.stl", mimeType: "model/stl", buffer: boxStl() });
+    await p2.waitForFunction(() => !document.querySelector("#build").disabled && document.querySelector("#stlinfo").textContent);
+    await p2.locator("#fig-h").fill("150"); await p2.click("#fig-h-apply");
+    await p2.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+    await p2.waitForTimeout(300);
+    assert.equal(await p2.locator("#recover").isHidden(), true);
+    assert.deepEqual(p2.errs, []);
+    await ctx.close();
+  });
+
   await step("«Corregir tolerancias automáticamente»: casilla de «Generar», se deshace, llega al proyecto (y al guardado) y el informe dice qué se corrigió", async () => {
     const pg = await pageWith(STUB_WORKER);
     assert.equal(await pg.isDisabled("#opt-autotol"), true, "sin proyecto no se puede marcar");

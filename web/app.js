@@ -2,6 +2,7 @@ import { planeFromPoints, mergeProject, toFigure, autoSymmetryPoints } from "./p
 import { referencedFiles, refsProblem, baseName } from "./refs.js";
 import { initVersionUI } from "./version.js";
 import { downloadCatalog, listCatalog, parseRepo } from "./github.js";
+import { guardarSesion, leerSesion, borrarSesion, hace } from "./sesion.js";
 import { LUGARES, catalogProblem, defaultPlaces, figureName, needsNewVersion, placeLabel, summarize } from "./catalogar.js";
 import { wantedFile, describeCatalog, baseColors, colorChanges, bambuOptions, batches, MAX_CATALOG_BYTES, MAX_FILE_BYTES } from "./armar.js";
 import { clampValue, effective, formatValue, isModified, matches, modifiedKeys, sameValue, withParams } from "./params.js";
@@ -591,7 +592,11 @@ $("#stl").addEventListener("change", async (ev) => {
     ev.target.value = ""; return;
   }
   if (!confirmDiscard("Abrir otro STL")) { ev.target.value = ""; return; }
-  stlBytes = new Uint8Array(await f.arrayBuffer()); $("#stlinfo").textContent = ""; stlFileName = f.name;
+  await openStl(new Uint8Array(await f.arrayBuffer()), f.name);
+});
+// Lo que sigue a tener los bytes de un STL (elegido en el selector o recuperado de la sesión anterior): visor, motor y proyecto nuevo si no había.
+async function openStl(bytes, name) {
+  stlBytes = bytes; $("#stlinfo").textContent = ""; stlFileName = name;
   await showInViewer(stlBytes);
   resetEdits();              // los puntos elegidos eran de la figura anterior
   await run(async () => {
@@ -604,6 +609,47 @@ $("#stl").addEventListener("change", async (ev) => {
     $("#decimate").hidden = !info.pesado;     // STL pesado: se ofrece reducirlo antes de generar
     if (!projText) await newProject();        // como en el escritorio: el STL solo alcanza para empezar
   });
+}
+// --- Autoguardado y recuperar la sesión (HDR-9, solo web): cada 30 s y al ocultar la pestaña se guarda en el navegador lo que se perdería (proyecto,
+// lo elegido en el visor y el STL, web/sesion.js). Al volver a abrir la página se ofrece recuperarlo. Sin cambios pendientes no hay nada guardado. ---
+const AUTOSAVE_MS = 30000;
+let autoKey = null, autoStl = null, autoBusy = false, recovering = false;
+async function autosave() {
+  if (autoBusy || running || recovering) return;
+  recordEdits();
+  autoBusy = true;
+  try {
+    if (!isDirty()) { if (autoKey !== null) { await borrarSesion(); autoKey = null; autoStl = null; } return; }
+    const edits_ = snapEdits(), key = JSON.stringify([projText, projName, stlFileName, edits_]);
+    if (key === autoKey) return;
+    const writeStl = stlBytes && autoStl !== stlBytes ? { name: stlFileName, bytes: stlBytes } : null;
+    if (await guardarSesion({ projText, projName, stlFileName, edits: edits_, conStl: !!stlBytes }, writeStl)) { autoKey = key; if (stlBytes) autoStl = stlBytes; }
+  } finally { autoBusy = false; }
+}
+setInterval(autosave, AUTOSAVE_MS);
+document.addEventListener("visibilitychange", () => { if (document.hidden) autosave(); });
+window.addEventListener("pagehide", autosave);
+let recoverable = null;
+function showRecover(on) { const el = $("#recover"); if (el.hidden === !on) return; el.hidden = !on; }
+async function offerRecovery() {
+  const s = await leerSesion();
+  if (!s || isDirty() || projText) return;          // si ya se abrió algo (p. ej. Firefox restauró archivos), no se pisa
+  recoverable = s;
+  $("#recover-txt").textContent = `Hay una sesión anterior con cambios sin guardar («${s.projName ?? s.stlFileName ?? "sin nombre"}», ${hace(s.t)}). Si empezás otra cosa se reemplaza.`;
+  showRecover(true);
+}
+$("#recover-no").addEventListener("click", async () => { recoverable = null; showRecover(false); await borrarSesion(); });
+$("#recover-yes").addEventListener("click", async () => {
+  const s = recoverable; if (!s || running) return;
+  recoverable = null; showRecover(false); recovering = true;
+  try {
+    projText = s.projText; projName = s.projName;
+    if (s.stl) await openStl(s.stl.bytes, s.stl.name);
+    else { stlFileName = s.stlFileName; resetEdits(); fillSilLimbs(); sync(); }
+    applyEdits(JSON.parse(s.edits), [...edits.limbs.keys()]);       // lo elegido vuelve; el punto de partida «limpio» queda como estaba: sigue habiendo cambios sin guardar
+    $("#projinfo").textContent = `Sesión recuperada (${hace(s.t)}).`;
+    log(`Sesión anterior recuperada: ${s.projName ?? s.stlFileName ?? "sin nombre"}. Los archivos que cita el proyecto (cabeza, mano, pie) hay que adjuntarlos de nuevo.`);
+  } finally { recovering = false; }
 });
 $("#decimate").addEventListener("click", () => run(async () => {
   const { info, stl } = await call("decimate_stl", { target: 10000 });
@@ -1062,6 +1108,8 @@ $("#opt-autotol").addEventListener("change", (e) => { edits.autoTol = e.target.c
 $("#fig-h-apply").addEventListener("click", applyHeight);
 $("#fig-h").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); applyHeight(); } });
 sync();
+
+offerRecovery();
 
 // --- Versión: ¿es la última publicada o una vieja en la caché? (web/version.js) ---
 // build-info.js / version.json los genera scripts/build_web.sh; en desarrollo local pueden no existir.
