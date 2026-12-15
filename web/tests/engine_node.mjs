@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { createEngine } from "../engine.js";
-import { planeFromPoints, planeToJson, toFigure } from "../planes.js";
+import { planeFromPoints, planeToJson, toFigure, autoSymmetryPoints } from "../planes.js";
 import { referencedFiles } from "../refs.js";
 import { PYODIDE_PACKAGES, MICROPIP_PACKAGES } from "../config.js";           // las mismas listas (y versiones fijas) que usa el sitio
 
@@ -142,6 +142,24 @@ try {
   const vr = inf.validacion.pieces, ve = e2e.validacion.pieces;
   const dif = Object.keys(vr).map((k) => [k, Math.abs(ve[k].volumen - vr[k].volumen) / vr[k].volumen]);
   check(dif.every(([, d]) => d < 0.01), `punta a punta: «Generar» con planos de 3 puntos crudos == demo (${((performance.now() - t2) / 1000).toFixed(1)} s; dif. de volumen por pieza: ${dif.map(([k, d]) => `${k} ${(d * 100).toFixed(2)} %`).join(", ")})`);
+
+  // «Simetría automática (x = 0)» con el marco real del STL fuera de escala: tiene que dar el mismo plano que la demo (x = 0, +X).
+  const projAuto = JSON.parse(JSON.stringify(proj));
+  projAuto.symmetry = planeToJson(planeFromPoints(...toFigure(autoSymmetryPoints(fr3, 100, "+Y"), fr3, "+Y"), "simetría"));
+  check(Math.abs(projAuto.symmetry.normal[0] - 1) < 1e-9 && projAuto.symmetry.origin.every((x) => Math.abs(x) < 1e-6), `simetría automática con el marco real: normal ${projAuto.symmetry.normal}, origen ${projAuto.symmetry.origin.map((x) => x.toFixed(6))}`);
+  const eAuto = JSON.parse(eng.build(JSON.stringify(projAuto), {}).informe);
+  check(Object.keys(vr).every((k) => Math.abs(eAuto.validacion.pieces[k].volumen - vr[k].volumen) / vr[k].volumen < 0.01), "simetría automática: «Generar» da las piezas de la demo");
+
+  // «Altura de la figura»: el motor reescala la geometría del proyecto como el escritorio (scale_project).
+  const sc = JSON.parse(eng.scaleProject(demoProj, 150));
+  const d0 = JSON.parse(demoProj);
+  check(sc.params.ref_height === 150 && Math.abs(sc.limbs[0].polygon[0][2] - 1.5 * d0.limbs[0].polygon[0][2]) < 1e-9 && Math.abs(sc.head.plane.origin[2] - 1.5 * d0.head.plane.origin[2]) < 1e-9, `scale_project: altura 150 mm, el polígono del brazo pasa de z = ${d0.limbs[0].polygon[0][2]} a ${sc.limbs[0].polygon[0][2]} y el plano de la cabeza de ${d0.head.plane.origin[2]} a ${sc.head.plane.origin[2]}`);
+  check(rejects(() => eng.scaleProject(demoProj, 500), /entre 20 y 400/), "scale_project: fuera de rango → error legible en JS");
+
+  // «Corregir tolerancias automáticamente»: con la casilla en el proyecto el motor la mira y deja el informe/proyecto coherentes.
+  const projTol = JSON.parse(JSON.stringify(proj)); projTol.params = { ...projTol.params, auto_fix_tolerances: true };
+  const tol = eng.build(JSON.stringify(projTol), {}), tolInf = JSON.parse(tol.informe);
+  check(tolInf.validacion.ok === true && (!tolInf.auto_fix || typeof tolInf.auto_fix.resuelto === "boolean"), `auto_fix_tolerances bajo Pyodide: ${tolInf.auto_fix ? JSON.stringify(tolInf.auto_fix) : "la cadera ya deja la holgura (nada que corregir)"}`);
 
   // Archivos que el proyecto cita por ruta (cabeza de reemplazo): se adjuntan por nombre y el build usa la copia adjunta.
   // La lista de web/refs.js (la que ve la página) tiene que coincidir con la del motor.

@@ -3,7 +3,7 @@
 Repo: https://github.com/fschpp/action_figure_maker_stl
 Pedido del dueño (2026-12-13): «fijarse qué otra función de la GUI no existe en la web, hacer una lista de cada función que falta y escribirla en un plan, tiene que ser lo más similar posible».
 
-**Versión:** 1.1 — 2026-12-14 (decisiones del dueño y entrega H0), sobre `main` `a2e7ebf`; v1.0 2026-12-13 sobre `aeda4df` (G1–G5 mergeados + guía `tutorial_web.md`).
+**Versión:** 1.2 — 2026-12-15 (entrega H1), sobre `main` `a47a2f8`; v1.1 2026-12-14 (decisiones del dueño y entrega H0) sobre `a2e7ebf`; v1.0 2026-12-13 sobre `aeda4df` (G1–G5 mergeados + guía `tutorial_web.md`).
 **Marcas:** **[V]** comprobado en el código o medido en esta revisión · **[I]** inferido, a validar · **[P]** pendiente de decidir o medir.
 **Estado:** ✔ la web ya lo tiene · ◐ lo tiene a medias · ✘ no existe en la web.
 **Prioridad:** **P0** sin esto la salida de la web difiere de la del escritorio o el flujo no se puede completar · **P1** flujo diario del dueño (héroes de la línea Próceres, color Bambu, Firefox) · **P2** comodidad y parecido · **P3** avanzado o poco usado.
@@ -18,18 +18,18 @@ El escritorio tiene **~35 000 líneas de GUI** (`src/afm/gui/`, 61 módulos) y e
 | Área | Funciones del escritorio | ✔ | ◐ | ✘ | Qué pesa más |
 |---|---|---|---|---|---|
 | Cabecera y ventana (HDR) | 9 | 3 | 2 | 4 | cambios sin guardar, idioma, arrastrar y soltar |
-| Figura (FIG) | 9 | 3 | 2 | 4 | altura de la figura, espejo en vivo, voladizos |
-| Planos (PLA) | 26 | 5 | 4 | 17 | simetría automática, rodilla y codo, «Corte a», cabeza/mano/pie estándar |
+| Figura (FIG) | 9 | 4 | 2 | 3 | altura de la figura, espejo en vivo, voladizos |
+| Planos (PLA) | 26 | 6 | 3 | 17 | simetría automática, rodilla y codo, «Corte a», cabeza/mano/pie estándar |
 | Miembros (MIE) | 13 | 2 | 6 | 5 | pasador sobre la cara de corte, 2.ª silueta, silueta automática |
 | Parámetros (PAR) | 6 | 2 | 2 | 2 | tipo de articulación por lugar, vista previa de la articulación |
 | Recortes (REC) | 4 | 3 | 0 | 1 | recorte de torso asimétrico |
-| Generar (GEN) | 9 | 2 | 3 | 4 | corregir tolerancias, altura del corte, clic del brazo, Bambu de una figura |
+| Generar (GEN) | 9 | 3 | 3 | 3 | corregir tolerancias, altura del corte, clic del brazo, Bambu de una figura |
 | Catálogo (CAT) | 30 | 3 | 1 | 26 | catalogar, guía de cortes, administrar, héroe nuevo |
 | Color y retoque (COL) | 10 | 1 | 3 | 6 | retocar color, paleta, roles desde FBX |
 | Accesorios (ACC) | 12 | 0 | 1 | 11 | agarre, armas, cabalgadura, montura |
 | Visor y ayudas (VIS) | 14 | 2 | 6 | 6 | lista de planos, barra contextual, teclado, Estado |
 | Compartir y extensiones (EXT) | 7 | 2 | 0 | 5 | explorar en línea ya existe aparte; instalar, publicar, plugins |
-| **Total** | **149** | **28** | **30** | **91** | |
+| **Total** | **149** | **31** | **29** | **89** | |
 
 **Lo que cambia la estimación [V].** De los 61 módulos de `src/afm/gui/`, **42 se importan sin GTK** (probado con `sys.modules["gi"] = None`): `controller`, `session`, `figure_builder`, `catalog_manager`, `catalog_import`, `retouch_session`, `retouch_editor`, `palette_editor`, `roles_wizard`, `hero_wizard`, `weapon_session`, `ride_pick`, `mount_pick`, `import_zip`, `publish`, `installed_packages`, `step_state`, `picking`, `param_meta`, `render`… Solo las ventanas (`*_window.py`, `window.py`, `widgets.py`, `progress_panel`, `param_diagram_view`…) necesitan GTK. Y **`Controller()` se instancia sin GTK** (470 miembros públicos, modo `Mode.VIEW`). O sea: casi toda la *lógica* de lo que falta ya está escrita y probada (`tests/test_gui_*.py`); lo que falta es la *vista* en HTML y el puente al worker. Esa es la base de «lo más parecido posible»: mismo código, no una segunda implementación que se desvíe.
 
@@ -72,7 +72,7 @@ Cada fila: **función del escritorio** (con el módulo donde vive) · **web hoy*
 |---|---|---|---|---|
 | FIG-1 | Frente hacia +Y / −Y | ✔ | — | — |
 | FIG-2 | Marcar coronilla (clic) | ✔ | — | — |
-| FIG-3 | **Altura de la figura** («pies–coronilla, mm»; reescala figura y planos, `Session.REF_HEIGHT_RANGE`, `params.ref_height`) | ✘ (no está ni en los 49 parámetros: el escritorio la pone en «Figura») | **P0 · M** | Motor: `set_ref_height(project, mm)` que llame a lo mismo que `win._on_apply_height` (`Session`/`Controller`, reescala planos y siluetas). Vista: campo + «Aplicar» en «Figura». Cambia la medida de **todas** las piezas: un proyecto abierto con otra altura da otra figura si no se ve. |
+| FIG-3 | **Altura de la figura** («pies–coronilla, mm»; reescala figura y planos, `Session.REF_HEIGHT_RANGE`, `params.ref_height`) | ✔ (H1: `#fig-h` en «Figura», `EngineSession.scale_project`; se deshace; el marco de los puntos del visor usa la altura nueva) | ~~P0 · M~~ | Motor: `set_ref_height(project, mm)` que llame a lo mismo que `win._on_apply_height` (`Session`/`Controller`, reescala planos y siluetas). Vista: campo + «Aplicar» en «Figura». Cambia la medida de **todas** las piezas: un proyecto abierto con otra altura da otra figura si no se ve. |
 | FIG-4 | «Trabajar un solo lado» (oculta x<0) | ◐ `#half` «Atenuar una mitad» | P2 · S | Igualar nombre y comportamiento (ocultar, no atenuar) y atarlo a FIG-5. |
 | FIG-5 | **Espejo en vivo** (lo que se hace en un lado aparece en el otro en el lado oculto) | ✘ | P1 · L | `Controller.mirror_live` + `Controller` espeja los puntos al elegirlos. La vista ya dibuja planos; hay que pedirle al motor el espejo de cada plano/silueta. Depende de PLA-1 (simetría). |
 | FIG-6 | **Ver la figura generada en la pose de cadera** con ángulo 0–180° (`chk_pose`, `spin_pose`) | ◐ `#pose` en «Generar», con su ángulo, después de generar | P2 · S | Moverlo a «Figura» como el escritorio y encenderlo desde ahí. Ya usa `EngineSession.preview_pose`. |
@@ -86,7 +86,7 @@ Todas estas son «3 clics en el visor → plano». El clic y el snap a vértice 
 
 | ID | Función | Web hoy | Prio/Esf. | Cómo |
 |---|---|---|---|---|
-| PLA-1 | **Plano de simetría automático** (x = 0) y manual con 3 puntos | ◐ solo manual (`#pick-sym`) | **P0 · M** | Motor: llamar a `Controller.auto_symmetry` (`btn_sym_auto`) y devolver el plano. Sin esto, cada figura obliga a clavar 3 puntos a mano. |
+| PLA-1 | **Plano de simetría automático** (x = 0) y manual con 3 puntos | ✔ (H1: `#sym-auto` «Simetría automática (x = 0)», más el arreglo del frente −Y en los puntos del visor) | ~~P0 · M~~ | Motor: llamar a `Controller.auto_symmetry` (`btn_sym_auto`) y devolver el plano. Sin esto, cada figura obliga a clavar 3 puntos a mano. |
 | PLA-2 | Brazo: 3 puntos | ✔ | — | — |
 | PLA-3 | Pierna: 3 puntos | ✔ | — | — |
 | PLA-4 | Brazo / pierna **«desde la simetría»** (`btn_arm_sym`, `btn_leg_sym`: el plano nace del de simetría) | ✘ | P1 · S | Motor: pedir al `Controller` el plano derivado de la simetría; la vista pone un botón por lado. Depende de PLA-1. |
@@ -157,7 +157,7 @@ Todas estas son «3 clics en el visor → plano». El clic y el snap a vértice 
 |---|---|---|---|---|
 | GEN-1 | Generar / Generar de nuevo | ✔ | — | — |
 | GEN-2 | **Pose con color** (`chk_pose_color`) | ✘ | P2 · S | Pasar el flag a `preview_pose`. |
-| GEN-3 | **Corregir tolerancias automáticamente** (`chk_auto_tol`, `auto_fix_tolerances`, vive en `Session.build`) | ✘ (anotado en G5) | **P0 · M** | La web llama `cli.run` y no pasa por `Session.build`. O se agrega `auto_fix_tolerances` al camino del motor, o `EngineSession.build` usa `Session.build` (que ya se importa sin GTK) — **esa segunda opción reduce la deriva entre web y escritorio** y es el primer paso de H1 (§4). |
+| GEN-3 | **Corregir tolerancias automáticamente** (`chk_auto_tol`, `auto_fix_tolerances`, vive en `Session.build`) | ✔ (H1: casilla `#opt-autotol` en «Generar»; `cli.run` honra `params.auto_fix_tolerances` y el informe trae `auto_fix`) | ~~P0 · M~~ | La web llama `cli.run` y no pasa por `Session.build`. O se agrega `auto_fix_tolerances` al camino del motor, o `EngineSession.build` usa `Session.build` (que ya se importa sin GTK) — **esa segunda opción reduce la deriva entre web y escritorio** y es el primer paso de H1 (§4). |
 | GEN-4 | Opciones de exportación (apoyar en la cama, sin soportes, rellenar muslos) | ✔ (G5) | — | — |
 | GEN-5 | **«Ajustar la altura del corte»** (sin soportes): `FLAT_PLANE`, 1 clic o flechas con la figura sentada, vista derecha (`btn_flat_plane`, `btn_flat_click`) | ✘ | P1 · M | Un modo de clic sobre la pose generada + flechas; escribe `Params.flat_depth`. |
 | GEN-6 | **«Ajustar el clic del brazo»** | ✘ | P1 · M | Igual idea sobre el brazo: `Controller.arm_click_*`. |
@@ -267,7 +267,7 @@ Se puede mezclar: A para lo que ya es un modo (PLA, MIE, FIG), B para catálogo 
 
 **H0 · Catalogar la figura cortada (pedido del dueño, hecho).** Ver §5.
 
-**H1 · Salida igual a la del escritorio (P0).** FIG-3 altura de la figura, PLA-1 simetría automática, GEN-3 corregir tolerancias (pasar `EngineSession.build` por `Session.build`). Es lo único que hoy hace que **la misma figura dé otra pieza** en la web. 3–5 días **[I]**.
+**H1 · Salida igual a la del escritorio (P0, hecho 2026-12-15).** FIG-3 altura de la figura, PLA-1 simetría automática, GEN-3 corregir tolerancias. **Decisión:** en vez de pasar `EngineSession.build` por `Session.build`, la corrección vive en `cli.run` (misma llamada a `P.hip_pin_gap_fix`, mismo texto): así la web y la línea de órdenes la honran igual; `Session.build` del escritorio sigue con su copia. Hallazgo: con «Frente −Y» el motor gira la figura 180° sobre Z antes de usar los planos del proyecto y la web no lo hacía con los puntos elegidos en el visor (planos espejados); corregido en `toFigure`. Es lo único que hoy hace que **la misma figura dé otra pieza** en la web. 3–5 días **[I]**.
 
 **H1b · Idioma (P1, decidido el 2026-12-14).** HDR-7 completo: JSON de textos generado, `t()`, selector y paso de las pantallas existentes. 3–4 días.
 

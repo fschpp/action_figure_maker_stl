@@ -1,3 +1,23 @@
+## Current Focus — Paridad web ↔ escritorio, entrega H1: la misma figura da la misma pieza (2026-12-15, rama `web_w`, sobre origin/main a47a2f8)
+**Objetivo inmediato.** Las tres cosas que hacían que la web diera otra pieza que el escritorio: altura de la figura (FIG-3), simetría automática x = 0 (PLA-1) y corregir tolerancias de la cadera al generar (GEN-3). Serie de 4 parches (3 de código + docs).
+
+### Todo List
+- [x] Done: origin/main = a47a2f8 (H0 ya mergeado)
+- [x] Done: parche 1 `EngineSession.scale_project` + `#fig-h` en «Figura» (edición con deshacer; reescala planos, siluetas y recortes; rango 20–400 mm)
+- [x] Done: parche 2 `#sym-auto` «Simetría automática (x = 0)» + arreglo de un error previo: con «Frente −Y» los puntos del visor no llevaban el giro de 180° sobre Z que aplica el motor (planos espejados); `toFigure(pts, frame, front)`
+- [x] Done: parche 3 `cli.run` honra `params.auto_fix_tolerances` (corrige `hip_pin` y genera de nuevo antes de exportar; `info["auto_fix"]`), casilla `#opt-autotol` y texto del informe
+- [x] Done: pruebas: pytest `test_webapi*` + `test_webparams` + `test_auto_fix_tolerances` 61 ✓ (+2 nuevas), `test_flat_print` + `test_accessories` + `test_compat` 41 ✓, nodos `armar/github/viewcube/params/catalogar/planes` ✓, `browser_dom` con 3 pasos nuevos
+- [x] Done: `engine_node` con Pyodide real 52 ✓ (altura, simetría automática con el marco real, tolerancias) y `browser_dom` completo 49 pasos ✓
+- [ ] Todo: probar en el Firefox del dueño con una figura real: altura distinta de 100, simetría automática y casilla de tolerancias (la cadera del muñeco ya deja la holgura: no prueba la corrección real)
+- [ ] Todo: siguiente según el plan: H1b (idioma, P1) o H2
+
+### Latest Blockers/Discoveries
+- El plan sugería pasar `EngineSession.build` por `Session.build`; se eligió poner la corrección en `cli.run` (la web y la línea de órdenes la honran igual). `Session.build` del escritorio conserva su copia: si cambia una, hay que cambiar la otra.
+- El motor gira 180° sobre Z con frente −Y antes de usar los planos del proyecto: la web ahora hace lo mismo con los puntos crudos del visor.
+- Una corrida de `engine_node` pareció cortarse sin mensaje; repetida, terminó con código 0 (52 ✓).
+- Un reemplazo mío dejó `fs.fs.readFileSync` en 3 pasos de `browser_dom.mjs`; la suite completa lo detectó y se arregló dentro del parche 1.
+- Stop hook pide push; no se hace (el dueño recibe parches `git am`).
+
 ## Current Focus — Paridad web ↔ escritorio, entrega H0: catalogar la figura cortada (2026-12-14, rama `web_v`, sobre origin/main a2e7ebf)
 **Objetivo inmediato.** Lo que el dueño marcó como prioritario: «catalogar una figura que corté». La web puede crear una línea de catálogo y catalogar la figura abierta con el mismo código del escritorio (`Session.catalog_add`), y bajar el catálogo en un ZIP.
 

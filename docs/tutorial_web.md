@@ -19,8 +19,8 @@ Abajo está la **barra de estado**: lo que hay bajo el puntero, la barra de prog
 
 Los pasos se marcan con un icono: ○ pendiente, ✓ listo, ⚠ falta algo, ⟳ desactualizado, ▶ para generar. El paso elegido queda en la dirección de la página (`#planos`, …), así que al recargar volvés al mismo lugar.
 
-1. **Figura.** Abrí el STL (o probá con la figura de demostración). Si tenés un proyecto, abrilo también; **con solo el STL se crea un proyecto nuevo con los valores por defecto**, como en el escritorio. *Archivos que cita el proyecto* adjunta la cabeza, la mano o el pie de reemplazo por nombre. Elegí hacia dónde mira la figura (*Frente +Y / −Y*) y, si lleva sombrero u orejas, **Marcar coronilla** (1 clic).
-2. **Planos.** Con 3 clics sobre la figura: plano de **simetría**, del **brazo**, de la **pierna**, del **cuello** y de la **cintura**. El **cubo de vista** (arriba a la izquierda del visor) lleva la cámara a una cara con un clic; **Encuadrar** deshace el zoom; *Atenuar una mitad* ayuda a ver los planos.
+1. **Figura.** Abrí el STL (o probá con la figura de demostración). Si tenés un proyecto, abrilo también; **con solo el STL se crea un proyecto nuevo con los valores por defecto**, como en el escritorio. *Archivos que cita el proyecto* adjunta la cabeza, la mano o el pie de reemplazo por nombre. Elegí hacia dónde mira la figura (*Frente +Y / −Y*) y, si lleva sombrero u orejas, **Marcar coronilla** (1 clic). **Altura de la figura** (pies–coronilla, de 20 a 400 mm) reescala la figura y sus planos como en el escritorio; se aplica al generar o guardar y se puede deshacer.
+2. **Planos.** Con 3 clics sobre la figura: plano de **simetría** (o **Simetría automática (x = 0)**, sin clics, para una figura ya centrada), del **brazo**, de la **pierna**, del **cuello** y de la **cintura**. El **cubo de vista** (arriba a la izquierda del visor) lleva la cámara a una cara con un clic; **Encuadrar** deshace el zoom; *Atenuar una mitad* ayuda a ver los planos.
 3. **Miembros.** Elegí un miembro y **Abrir el editor**: la silueta se dibuja sobre su plano (*Proponer silueta*, *Empezar de cero*, *Deshacer*, *Usar esta silueta*). Los miembros sin silueta reciben una propuesta automática al generar.
 4. **Parámetros.** Los 49 parámetros del escritorio (holgura, rebaba, pose sentada, pasadores, clic, rodilla y codo, cintura, mano y pie) en grupos plegables, con búsqueda, ayuda al pasar el puntero y un **↺** por fila. Lo que ya trae el proyecto abierto es la base; en azul quedan marcados los valores distintos del de fábrica.
 5. **Recortes.** Recortes manuales (*Restar* o *Unir*) dibujados sobre un plano, con espesor y simetría opcional.
@@ -28,6 +28,7 @@ Los pasos se marcan con un icono: ○ pendiente, ✓ listo, ⚠ falta algo, ⟳ 
    - *Apoyar las piezas en la cama*: sentada, cabeza arriba, listas para el laminador (viene activada, como en el escritorio).
    - *Modificar para imprimir sin soportes*: aplana piernas y cola con un corte horizontal (la altura es el parámetro «Sin soportes») y gira los brazos hasta apoyarlos.
    - *Rellenar los muslos hasta la pelvis*: solo con «sin soportes».
+   - *Corregir automáticamente las tolerancias de la cadera*: si las cabezas de los dos pasadores de cadera quedan a menos de la holgura, acorta el vástago (y, si no alcanza, achica la cabeza) y genera de nuevo; el informe dice qué cambió. Queda guardado en el proyecto.
 7. **Catálogo** (pestaña aparte). **Armar desde un catálogo**: *Bajar de GitHub* (por defecto `fschpp/action_figures`; admite `dueño/repositorio@rama`) o *la carpeta del catálogo* de tu disco (la que tiene `linea.json`). Elegís la figura, cambiás los colores de la receta si querés y **Armar la figura**; con *3MF para Bambu Studio* sale además el `.3mf` con un color plano por triángulo (cuántos colores como máximo y el área mínima por color). Usa las mismas opciones de exportación que «Generar».
    **Catalogar la figura cortada**: con el STL, el proyecto (con sus planos y siluetas) y un catálogo abierto —o una línea nueva con *Crear catálogo* (nombre y altura)—, *Catalogar esta figura…* muestra los lugares (cabeza, torso, brazo, pierna): vienen marcados los que todavía no salieron de esta figura; si marcás uno que ya está, se tilda solo «versión nueva». *Catalogar* guarda las piezas crudas con sus puertos, con el mismo código del escritorio. El navegador no puede escribir en tu carpeta: bajá **el catálogo en un ZIP** y descomprimilo sobre ella.
 8. **Probetas** y **Perfiles** (pasos secundarios). *Probetas de calibración* genera las placas de prueba (hongo, bisagra, clic) con la boquilla elegida. *Perfil de línea* guarda los parámetros del proyecto con un nombre, los aplica a otro proyecto y exporta/importa perfiles (también lee el `linea.json` de un catálogo). Aplicar un perfil reemplaza los parámetros: lo cambiado a mano antes se descarta.
@@ -42,7 +43,7 @@ Los pasos se marcan con un icono: ○ pendiente, ✓ listo, ⚠ falta algo, ⟳ 
 ## Qué no está (todavía) en la web
 
 - **Tipo de articulación por lugar** (rótula, giro, etc.): se usan los de siempre o los que traiga el proyecto.
-- **Corregir tolerancias automáticamente** y los asistentes de **ajustar la altura del corte** y **el clic del brazo** del escritorio.
+- Los asistentes de **ajustar la altura del corte** y **el clic del brazo** del escritorio.
 - **Guardado en una carpeta**: el navegador descarga un ZIP; no escribe en tu disco por su cuenta.
 - Safari y móviles no se prueban; el sitio no funciona sin conexión.
 
