@@ -761,6 +761,7 @@ try {
     // «Proyecto nuevo» del menú «Abrir»
     await pg.selectOption("#front", "-Y");
     await pg.waitForFunction(() => !document.querySelector("#undo").disabled);
+    pg.once("dialog", (d) => d.accept());        // hay cambios sin guardar: pide confirmar
     await pg.click("#menu-abrir summary");
     await pg.click('[data-menu="proj-new"]');
     await pg.waitForFunction(() => document.querySelector("#projinfo").textContent.startsWith("Proyecto nuevo"));
@@ -1104,6 +1105,60 @@ try {
     }
     await pg.click("#undo");
     assert.match(await pg.locator("#pickinfo").innerText(), /Deshecho/);
+    assert.deepEqual(pg.errs, []);
+    await pg.close();
+  });
+
+  await step("cambios sin guardar: título con «*», aviso al cerrar y confirmación antes de abrir otro STL, proyecto o uno nuevo; guardar limpia", async () => {
+    const pg = await pageWith(STUB_WORKER);
+    const title = () => pg.title();
+    const unload = () => pg.evaluate(() => { const ev = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(ev); return ev.defaultPrevented; });
+    assert.match(await title(), /^Action Figure Maker/, "sin figura el título es el de siempre");
+    await pg.locator("#stl").setInputFiles({ name: "cambios.stl", mimeType: "model/stl", buffer: boxStl() });
+    await pg.waitForFunction(() => !document.querySelector("#build").disabled && document.querySelector("#stlinfo").textContent);
+    assert.match(await title(), /^cambios — Action Figure Maker/);
+    assert.equal(await unload(), false, "recién abierto no hay nada que perder");
+    await pg.locator("#fig-h").fill("150"); await pg.click("#fig-h-apply");
+    await pg.waitForFunction(() => document.title.startsWith("*cambios — "));
+    assert.equal(await unload(), true, "con cambios el navegador avisa al cerrar");
+    // «Proyecto nuevo»: cancelar deja todo como estaba; aceptar descarta
+    let msg = null;
+    pg.once("dialog", (d) => { msg = d.message(); d.dismiss(); });
+    await pg.click("#menu-abrir summary"); await pg.click('[data-menu="proj-new"]');
+    await pg.waitForTimeout(200);
+    assert.match(msg, /cambios sin guardar.*«Proyecto nuevo»/s);
+    assert.equal(await pg.inputValue("#fig-h"), "150"); assert.match(await title(), /^\*cambios/);
+    pg.once("dialog", (d) => d.accept());
+    await pg.click("#menu-abrir summary"); await pg.click('[data-menu="proj-new"]');
+    await pg.waitForFunction(() => document.querySelector("#fig-h").value === "100" && !document.title.startsWith("*"));
+    // guardar limpia el «*»
+    await pg.locator("#fig-h").fill("120"); await pg.click("#fig-h-apply");
+    await pg.waitForFunction(() => document.title.startsWith("*"));
+    const [dl] = await Promise.all([pg.waitForEvent("download"), pg.click("#save-proj")]);
+    await dl.path();
+    await pg.waitForFunction(() => !document.title.startsWith("*"));
+    assert.equal(await unload(), false);
+    // otro STL: cancelar no lo carga y deja el campo libre; aceptar lo carga
+    await pg.locator("#fig-h").fill("130"); await pg.click("#fig-h-apply");
+    await pg.waitForFunction(() => document.title.startsWith("*"));
+    pg.once("dialog", (d) => d.dismiss());
+    await pg.locator("#stl").setInputFiles({ name: "otro.stl", mimeType: "model/stl", buffer: boxStl(30, 10, 50) });
+    await pg.waitForTimeout(300);
+    assert.match(await title(), /^\*cambios/, "cancelado: sigue el STL de antes");
+    assert.equal(await pg.locator("#stl").evaluate((i) => i.value), "", "cancelado: el campo queda libre");
+    pg.once("dialog", (d) => d.accept());
+    await pg.locator("#stl").setInputFiles({ name: "otro.stl", mimeType: "model/stl", buffer: boxStl(30, 10, 50) });
+    await pg.waitForFunction(() => document.title.startsWith("otro — "));
+    // abrir un proyecto con cambios pendientes también pregunta
+    await pg.locator("#fig-h").fill("140"); await pg.click("#fig-h-apply");
+    await pg.waitForFunction(() => document.title.startsWith("*"));
+    pg.once("dialog", (d) => d.dismiss());
+    await pg.locator("#proj").setInputFiles({ name: "p.proyecto", mimeType: "application/json", buffer: Buffer.from(PROJECT) });
+    await pg.waitForTimeout(300);
+    assert.equal(await pg.inputValue("#fig-h"), "140");
+    pg.once("dialog", (d) => d.accept());
+    await pg.locator("#proj").setInputFiles({ name: "p.proyecto", mimeType: "application/json", buffer: Buffer.from(PROJECT) });
+    await pg.waitForFunction(() => document.title.startsWith("p.proyecto — "));
     assert.deepEqual(pg.errs, []);
     await pg.close();
   });

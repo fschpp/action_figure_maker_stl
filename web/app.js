@@ -16,6 +16,8 @@ const pending = new Map();
 let ready = null;          // promesa de init (se inicia con el primer uso)
 const MAX_STL_BYTES = 75 * 1024 * 1024;   // = webapi.MAX_STL_BYTES
 let stlBytes = null, projText = null;
+const BASE_TITLE = document.title;
+let savedSnap = null;       // lo elegido (`snapEdits`) la última vez que se abrió, se empezó o se guardó el proyecto: null = todavía no hay nada que perder
 const edits = { symPts: null, crown_z: null, front: null, limbs: new Map(), headPts: null, waistPts: null, polys: new Map(), trims: [], params: new Map(), refHeight: null, autoTol: null };   // lo elegido en el visor (puntos crudos) y los parámetros cambiados (clave → valor)
 const refFiles = new Map();   // archivos que cita el proyecto (cabeza, mano, pie): nombre → { bytes, sent }; `sent` = ya está en el motor
 const catFiles = new Map();   // carpeta del catálogo: ruta relativa → { bytes, sent } (como `refFiles`: `sent` = ya está en el motor)
@@ -228,7 +230,7 @@ function renderRail() {
 }
 function renderShell() {
   renderRail();
-  renderHeight(); renderAutoTol();
+  renderHeight(); renderAutoTol(); renderTitle();
   $("#stale").hidden = !isStale();
   const dl = $("#download"), ex = $("#export-top"), ok = !$("#result").hidden && !!dl.href;
   ex.setAttribute("aria-disabled", ok ? "false" : "true");
@@ -255,7 +257,7 @@ for (const b of document.querySelectorAll("[data-menu]")) b.addEventListener("cl
   $("#menu-abrir").open = false;
   const what = b.dataset.menu;
   if (what === "catalogo") return goStep("catalogo");
-  if (what === "proj-new") return run(newProject);
+  if (what === "proj-new") return confirmDiscard("«Proyecto nuevo»") ? run(newProject) : undefined;
   goStep("figura");
   if (what === "demo") $("#demo").click(); else $("#" + what).click();
 });
@@ -361,8 +363,8 @@ fetch(new URL("param_fields.json", import.meta.url)).then((r) => { if (!r.ok) th
 // --- Deshacer / rehacer (G3): historial de lo elegido en el visor (planos, coronilla, frente, siluetas, recortes) ---
 const HISTORY_MAX = 100;
 const hist = { stack: [], i: -1 };
-const snapEdits = () => JSON.stringify({ symPts: edits.symPts, crown_z: edits.crown_z, front: edits.front, limbs: [...edits.limbs], headPts: edits.headPts,
-  waistPts: edits.waistPts, polys: [...edits.polys], trims: edits.trims, params: [...edits.params], refHeight: edits.refHeight, autoTol: edits.autoTol });
+function snapEdits() { return JSON.stringify({ symPts: edits.symPts, crown_z: edits.crown_z, front: edits.front, limbs: [...edits.limbs], headPts: edits.headPts,
+  waistPts: edits.waistPts, polys: [...edits.polys], trims: edits.trims, params: [...edits.params], refHeight: edits.refHeight, autoTol: edits.autoTol }); }
 const EDIT_LABELS = { symPts: "plano de simetría", crown_z: "coronilla", front: "frente", limbs: "plano de un miembro", headPts: "plano del cuello",
   waistPts: "plano de la cintura", polys: "silueta", trims: "recorte", params: "parámetro", refHeight: "altura de la figura", autoTol: "corregir tolerancias" };
 function describeEdit(prev, next) {
@@ -411,7 +413,7 @@ function applyEdits(d, oldNames) {
 function resetEdits() {
   const old = [...edits.limbs.keys()];
   applyEdits({ symPts: null, crown_z: null, front: null, headPts: null, waistPts: null, limbs: [], polys: [], trims: [], params: [], refHeight: null, autoTol: null }, old);
-  resetHistory(); renderShell();
+  resetHistory(); savedSnap = snapEdits(); renderShell();
 }
 function stepHistory(dir) {
   if (running || editorOpen()) return;
@@ -436,6 +438,21 @@ document.addEventListener("keydown", (ev) => {
 setInterval(recordEdits, 250);
 resetHistory();
 
+// --- Cambios sin guardar (HDR-5, VIS-9): título con el nombre del proyecto y «*», aviso al cerrar la pestaña y confirmación antes de descartar ---
+// Lo que se puede perder es lo elegido en la página (planos, siluetas, recortes, parámetros, altura): lo que ya estaba en el proyecto abierto no.
+function isDirty() { return savedSnap !== null && snapEdits() !== savedSnap; }
+function renderTitle() {
+  const name = projName ?? (stlFileName ? stlFileName.replace(/\.stl$/i, "") : null);
+  const t = `${isDirty() ? "*" : ""}${name ? name + " — " : ""}${BASE_TITLE}`;
+  if (document.title !== t) document.title = t;
+}
+function confirmDiscard(what) {
+  recordEdits();
+  if (!isDirty()) return true;
+  return window.confirm(`Hay cambios sin guardar (lo que elegiste en el visor y los parámetros). ${what} los descarta.\n\n¿Seguir sin guardar?`);
+}
+window.addEventListener("beforeunload", (ev) => { if (isDirty()) { ev.preventDefault(); ev.returnValue = ""; } });
+
 // --- Guardar proyecto (G3): el proyecto abierto más lo elegido en el visor, en el formato del programa de escritorio ---
 let projName = null, stlFileName = null;
 const projNote = (t) => { $("#projinfo").textContent = t; };
@@ -445,6 +462,7 @@ $("#save-proj").addEventListener("click", () => run(async () => {
   const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([merged], { type: "application/json" })), download: name });
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  savedSnap = snapEdits(); renderShell();
   log(`Proyecto guardado como «${name}» (el mismo formato del programa de escritorio: se abre allá o acá).`);
 }));
 async function newProject() {
@@ -572,6 +590,7 @@ $("#stl").addEventListener("change", async (ev) => {
     log(`Error: el STL pesa ${(f.size / 1048576).toFixed(0)} MB (el máximo en el navegador es ${MAX_STL_BYTES / 1048576} MB): reducilo a ~10 000 triángulos con MeshLab, Blender o similar antes de cargarlo.`);
     ev.target.value = ""; return;
   }
+  if (!confirmDiscard("Abrir otro STL")) { ev.target.value = ""; return; }
   stlBytes = new Uint8Array(await f.arrayBuffer()); $("#stlinfo").textContent = ""; stlFileName = f.name;
   await showInViewer(stlBytes);
   resetEdits();              // los puntos elegidos eran de la figura anterior
@@ -596,6 +615,7 @@ $("#decimate").addEventListener("click", () => run(async () => {
   $("#decimate").hidden = true;
 }));
 async function loadProjectFile(f) {
+  if (!confirmDiscard("Abrir otro proyecto")) { $("#proj").value = ""; return; }
   projText = await f.text(); projName = f.name;
   try { JSON.parse(projText); projNote(`Proyecto: ${f.name}.`); } catch { projText = null; projNote(`«${f.name}» no es un proyecto válido.`); log("El proyecto no es un JSON válido."); }
   resetEdits(); fillSilLimbs(); sync();      // abrir un proyecto es empezar de él: lo elegido antes en el visor ya no aplica
