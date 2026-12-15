@@ -178,21 +178,35 @@ def run(stl_path: str, project: Project, outdir: str, name: str, progress=print,
             colorize.sources.update(head_src)
     if head_info and color_info is not None:
         color_info["cabeza"] = head_info
-    body = S.to_manifold(mesh)
     from .customize import needed, build_model
-    if needed(project):
-        if project.foot is not None:
-            raise ValueError("el pie estándar todavía no se combina con piezas de catálogo (etapa 4 del plan del pie): "
-                             "sacá --pie o las piezas de catálogo")
-        res, limbs = build_model(body, project, parts, progress)
-        progress("Validando la figura…")
-        val = P.validate(res, project.params, limbs, joints=res.joint_specs)
-    else:
+
+    def build_once():
+        body = S.to_manifold(mesh)
+        if needed(project):
+            if project.foot is not None:
+                raise ValueError("el pie estándar todavía no se combina con piezas de catálogo (etapa 4 del plan del pie): "
+                                 "sacá --pie o las piezas de catálogo")
+            res, limbs = build_model(body, project, parts, progress)
+            progress("Validando la figura…")
+            return res, P.validate(res, project.params, limbs, joints=res.joint_specs), limbs
         res = P.build(body, project.limbs, project.params, project.symmetry, progress=progress,
                       trims=project.trims, head=project.head, joints=project.joints, waist=project.waist,
                       hand=project.hand, parts=parts, limbs_right=project.limbs_right, foot=project.foot)
         progress("Validando la figura…")
-        val = P.validate(res, project.params, project.limbs, joints=project.joints)
+        return res, P.validate(res, project.params, project.limbs, joints=project.joints), project.limbs
+
+    res, val, limbs = build_once()
+    auto_fix = None
+    if project.params.auto_fix_tolerances:       # «corregir automáticamente tolerancias»: igual que `Session.build` del escritorio
+        fix = P.hip_pin_gap_fix(res, project.params, limbs)
+        if fix is not None:
+            if fix["resuelto"]:
+                progress(tr("session.corrigiendo_tolerancias_de_cadera"))
+                project.params.hip_pin = fix["pin"]
+                res, val, limbs = build_once()
+                fix = {**fix, "despues": project.params.hip_pin,
+                       "validacion_ok": not any("cabezas de las dos caderas" in x for x in val["problems"])}
+            auto_fix = fix
     if keep is not None:
         keep.update(res=res, params=project.params, colorizer=colorize)      # `colorizer`: el `Colorizer` (None sin color); se llena en `export`
     from .accessories import finish_export, load_project_items
@@ -205,6 +219,8 @@ def run(stl_path: str, project: Project, outdir: str, name: str, progress=print,
     if acc_info:
         files["accesorios"] = [a["archivo"] for a in acc_info]
     info = {"carga": rep.__dict__, "construccion": res.report, "validacion": val, "archivos": files}
+    if auto_fix is not None:
+        info["auto_fix"] = {k: (dataclasses.asdict(v) if dataclasses.is_dataclass(v) else v) for k, v in auto_fix.items()}
     if acc_info:
         info["accesorios"] = acc_info
     if color_info is not None:

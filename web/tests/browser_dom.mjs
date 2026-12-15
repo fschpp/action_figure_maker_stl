@@ -111,7 +111,8 @@ self.onmessage = (ev) => {
     if (String(ev.data.project).includes("__colgar__")) return;   // una generación que nunca termina: para probar «Cancelar»
     if (type === "build" && !stlCargado) return self.postMessage({ id, type: "error", message: "el motor no tiene STL cargado" });
     const zip = new Uint8Array([80, 75, 5, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
-    return post({ zip, archivos: ["torso.stl", "brazo_izq.stl"], informe: { validacion: { ok: true, proyecto: ev.data.project ?? null, opciones: { orient: ev.data.orient, flat: ev.data.flat, fill_hip: ev.data.fill_hip } } },
+    return post({ zip, archivos: ["torso.stl", "brazo_izq.stl"], informe: { validacion: { ok: true, proyecto: ev.data.project ?? null, opciones: { orient: ev.data.orient, flat: ev.data.flat, fill_hip: ev.data.fill_hip } },
+        ...(String(ev.data.project).includes('"auto_fix_tolerances": true') ? { auto_fix: { resuelto: true, antes: { shaft_len: 4.1, head_d: 6.6 }, despues: { shaft_len: 3.6, head_d: 6.6 }, separacion_despues: 1.2 } } : {}) },
       avisos: String(ev.data.project).includes("__estado__") ? ["estado: stl=" + stlCargado + " adjuntos=" + adjuntos.length]
         : adjuntos.length ? ["recibidos: " + adjuntos.join(",")] : [] }, [zip.buffer]);
   }
@@ -1103,6 +1104,41 @@ try {
     }
     await pg.click("#undo");
     assert.match(await pg.locator("#pickinfo").innerText(), /Deshecho/);
+    assert.deepEqual(pg.errs, []);
+    await pg.close();
+  });
+
+  await step("«Corregir tolerancias automáticamente»: casilla de «Generar», se deshace, llega al proyecto (y al guardado) y el informe dice qué se corrigió", async () => {
+    const pg = await pageWith(STUB_WORKER);
+    assert.equal(await pg.isDisabled("#opt-autotol"), true, "sin proyecto no se puede marcar");
+    await pg.locator("#stl").setInputFiles({ name: "tol.stl", mimeType: "model/stl", buffer: boxStl() });
+    await pg.waitForFunction(() => !document.querySelector("#build").disabled && document.querySelector("#stlinfo").textContent);
+    assert.equal(await pg.isChecked("#opt-autotol"), false, "como el escritorio: viene apagada");
+    const generar = async () => {
+      await pg.click("#build");
+      await pg.waitForFunction(() => !document.querySelector("#result").hidden && !document.querySelector("#build").disabled);
+      return pg.locator("#report").innerText();
+    };
+    assert.doesNotMatch(await generar(), /Tolerancias corregidas|auto_fix_tolerances/);
+    await pg.check("#opt-autotol");
+    await pg.waitForFunction(() => !document.querySelector("#stale").hidden);          // cambia el ZIP: hay que generar de nuevo
+    const rep = await generar();
+    assert.match(rep, /Tolerancias corregidas en los pasadores de cadera: vástago 4\.10 → 3\.60 mm, cabeza 6\.60 → 6\.60 mm \(separación entre cabezas 1\.20 mm\)/);
+    assert.match(rep.replace(/\\"/g, '"'), /"auto_fix_tolerances": true/);
+    const [dl] = await Promise.all([pg.waitForEvent("download"), pg.click("#save-proj")]);
+    assert.match(fs.readFileSync(await dl.path(), "utf8"), /"auto_fix_tolerances": true/);
+    await pg.click("#undo");
+    assert.equal(await pg.isChecked("#opt-autotol"), false);
+    assert.match(await pg.locator("#pickinfo").innerText(), /Deshecho: corregir tolerancias/);
+    await pg.click("#redo");
+    assert.equal(await pg.isChecked("#opt-autotol"), true);
+    // un proyecto que ya la trae encendida la muestra encendida y apagarla la saca del proyecto
+    await pg.locator("#proj").setInputFiles({ name: "con.proyecto", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ version: 1, symmetry: null, crown_z: null, front: "+Y", params: { ref_height: 100, auto_fix_tolerances: true }, limbs: [] })) });
+    await pg.waitForFunction(() => document.querySelector("#projinfo").textContent.includes("con.proyecto"));
+    assert.equal(await pg.isChecked("#opt-autotol"), true);
+    await pg.uncheck("#opt-autotol");
+    const [dl2] = await Promise.all([pg.waitForEvent("download"), pg.click("#save-proj")]);
+    assert.doesNotMatch(fs.readFileSync(await dl2.path(), "utf8"), /auto_fix_tolerances/);
     assert.deepEqual(pg.errs, []);
     await pg.close();
   });

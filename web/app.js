@@ -16,7 +16,7 @@ const pending = new Map();
 let ready = null;          // promesa de init (se inicia con el primer uso)
 const MAX_STL_BYTES = 75 * 1024 * 1024;   // = webapi.MAX_STL_BYTES
 let stlBytes = null, projText = null;
-const edits = { symPts: null, crown_z: null, front: null, limbs: new Map(), headPts: null, waistPts: null, polys: new Map(), trims: [], params: new Map(), refHeight: null };   // lo elegido en el visor (puntos crudos) y los parámetros cambiados (clave → valor)
+const edits = { symPts: null, crown_z: null, front: null, limbs: new Map(), headPts: null, waistPts: null, polys: new Map(), trims: [], params: new Map(), refHeight: null, autoTol: null };   // lo elegido en el visor (puntos crudos) y los parámetros cambiados (clave → valor)
 const refFiles = new Map();   // archivos que cita el proyecto (cabeza, mano, pie): nombre → { bytes, sent }; `sent` = ya está en el motor
 const catFiles = new Map();   // carpeta del catálogo: ruta relativa → { bytes, sent } (como `refFiles`: `sent` = ya está en el motor)
 let catBusy = false;       // bajando un catálogo de GitHub
@@ -200,7 +200,7 @@ function exportOpts() {
 }
 function fingerprint() {
   const e = edits;
-  return JSON.stringify([projText, stlBytes?.length ?? null, e.symPts, e.crown_z, e.front, [...e.limbs], e.headPts, e.waistPts, [...e.polys], e.trims, [...e.params], e.refHeight, exportOpts(), [...refFiles.keys()]]);
+  return JSON.stringify([projText, stlBytes?.length ?? null, e.symPts, e.crown_z, e.front, [...e.limbs], e.headPts, e.waistPts, [...e.polys], e.trims, [...e.params], e.refHeight, e.autoTol, exportOpts(), [...refFiles.keys()]]);
 }
 const isStale = () => builtKey !== null && !running && fingerprint() !== builtKey;
 function stepStates() {
@@ -228,7 +228,7 @@ function renderRail() {
 }
 function renderShell() {
   renderRail();
-  renderHeight();
+  renderHeight(); renderAutoTol();
   $("#stale").hidden = !isStale();
   const dl = $("#download"), ex = $("#export-top"), ok = !$("#result").hidden && !!dl.href;
   ex.setAttribute("aria-disabled", ok ? "false" : "true");
@@ -362,9 +362,9 @@ fetch(new URL("param_fields.json", import.meta.url)).then((r) => { if (!r.ok) th
 const HISTORY_MAX = 100;
 const hist = { stack: [], i: -1 };
 const snapEdits = () => JSON.stringify({ symPts: edits.symPts, crown_z: edits.crown_z, front: edits.front, limbs: [...edits.limbs], headPts: edits.headPts,
-  waistPts: edits.waistPts, polys: [...edits.polys], trims: edits.trims, params: [...edits.params], refHeight: edits.refHeight });
+  waistPts: edits.waistPts, polys: [...edits.polys], trims: edits.trims, params: [...edits.params], refHeight: edits.refHeight, autoTol: edits.autoTol });
 const EDIT_LABELS = { symPts: "plano de simetría", crown_z: "coronilla", front: "frente", limbs: "plano de un miembro", headPts: "plano del cuello",
-  waistPts: "plano de la cintura", polys: "silueta", trims: "recorte", params: "parámetro", refHeight: "altura de la figura" };
+  waistPts: "plano de la cintura", polys: "silueta", trims: "recorte", params: "parámetro", refHeight: "altura de la figura", autoTol: "corregir tolerancias" };
 function describeEdit(prev, next) {
   const a = JSON.parse(prev), b = JSON.parse(next), same = (k) => JSON.stringify(a[k]) === JSON.stringify(b[k]);
   const k = Object.keys(EDIT_LABELS).find((x) => !same(x));
@@ -401,7 +401,7 @@ function drawEditPlanes(oldNames = []) {
   if (edits.waistPts) draw(edits.waistPts, "cintura", 0x7bd88f, "waistPts");
 }
 function applyEdits(d, oldNames) {
-  Object.assign(edits, { symPts: d.symPts, crown_z: d.crown_z, front: d.front, headPts: d.headPts, waistPts: d.waistPts, limbs: new Map(d.limbs), polys: new Map(d.polys), trims: d.trims, params: new Map(d.params ?? []), refHeight: d.refHeight ?? null });
+  Object.assign(edits, { symPts: d.symPts, crown_z: d.crown_z, front: d.front, headPts: d.headPts, waistPts: d.waistPts, limbs: new Map(d.limbs), polys: new Map(d.polys), trims: d.trims, params: new Map(d.params ?? []), refHeight: d.refHeight ?? null, autoTol: d.autoTol ?? null });
   drawEditPlanes(oldNames);
   const base = (() => { try { return JSON.parse(projText ?? "{}"); } catch { return {}; } })();
   $("#front").value = edits.front ?? base.front ?? "+Y";
@@ -410,7 +410,7 @@ function applyEdits(d, oldNames) {
 // Vuelve a empezar (STL nuevo, proyecto abierto o nuevo): borra lo elegido y el historial.
 function resetEdits() {
   const old = [...edits.limbs.keys()];
-  applyEdits({ symPts: null, crown_z: null, front: null, headPts: null, waistPts: null, limbs: [], polys: [], trims: [], params: [], refHeight: null }, old);
+  applyEdits({ symPts: null, crown_z: null, front: null, headPts: null, waistPts: null, limbs: [], polys: [], trims: [], params: [], refHeight: null, autoTol: null }, old);
   resetHistory(); renderShell();
 }
 function stepHistory(dir) {
@@ -483,6 +483,17 @@ async function showPose() {
   } catch (e) { log("No se pudo abrir la vista de la pose: " + e.message); }
 }
 
+// Qué hizo (o por qué no pudo hacer) la corrección automática de tolerancias de cadera (`auto_fix_text` del escritorio).
+function autoFixText(fix) {
+  if (!fix) return "";
+  const n = (x) => (+x).toFixed(2);
+  if (fix.resuelto) {
+    const a = fix.antes, b = fix.despues ?? fix.pin;
+    return `Tolerancias corregidas en los pasadores de cadera: vástago ${n(a.shaft_len)} → ${n(b.shaft_len)} mm, cabeza ${n(a.head_d)} → ${n(b.head_d)} mm (separación entre cabezas ${n(fix.separacion_despues ?? 0)} mm).\n`;
+  }
+  return fix.motivo === "propio" ? "No se corrigieron las tolerancias de cadera: la pierna tiene medidas propias de pasador en el perfil de línea; cambialas ahí.\n"
+    : "No se pudieron corregir las tolerancias de cadera sin bajar la pared mínima detrás de la cabeza o la relación cabeza/vástago: se dejaron las medidas como estaban.\n";
+}
 function showResult(r, { pose = true } = {}) {
   const url = URL.createObjectURL(new Blob([r.zip], { type: "application/zip" }));
   $("#download").href = url;
@@ -490,7 +501,7 @@ function showResult(r, { pose = true } = {}) {
   $("#result").hidden = false;
   const v = r.informe.validacion ?? {};
   $("#reph").hidden = $("#report").hidden = false;
-  $("#report").textContent = (v.ok ? "✓ validación correcta\n" : "✗ la validación encontró problemas\n") + JSON.stringify(v, null, 2);
+  $("#report").textContent = (v.ok ? "✓ validación correcta\n" : "✗ la validación encontró problemas\n") + autoFixText(r.informe.auto_fix) + JSON.stringify(v, null, 2);
   if (pose) { goStep("generar"); showPose(); }        // la pose se calcula sobre la figura del STL cargado: el armado desde catálogo no la tiene
 }
 
@@ -775,8 +786,15 @@ $("#cn-zip").addEventListener("click", () => run(async () => {
 // Lo elegido en el visor está en coordenadas del STL crudo; los planos del proyecto, en el marco de la figura
 // normalizada (escala, pies en z=0, centrada). El motor da la transformación (frame) y el miembro por defecto (new_limb).
 async function projectWithPicks() {
-  const text = await projectWithPicksCore();
-  return edits.params.size && paramFields ? JSON.stringify(withParams(JSON.parse(text), edits.params, paramFields), null, 2) : text;
+  let text = await projectWithPicksCore();
+  if (edits.params.size && paramFields) text = JSON.stringify(withParams(JSON.parse(text), edits.params, paramFields), null, 2);
+  if (edits.autoTol != null) {         // «Corregir tolerancias automáticamente»: viaja (y se guarda) en `params.auto_fix_tolerances`, como en el escritorio
+    const d = JSON.parse(text);
+    d.params = { ...(d.params ?? {}) };
+    if (edits.autoTol) d.params.auto_fix_tolerances = true; else delete d.params.auto_fix_tolerances;
+    text = JSON.stringify(d, null, 2);
+  }
+  return text;
 }
 async function projectWithPicksCore() {
   let base = JSON.parse(projText);
@@ -1013,6 +1031,14 @@ function applyHeight() {
   info(`Altura de la figura: ${mm} mm.` + (edits.polys.size || edits.trims.length ? " Las siluetas y los recortes que dibujaste antes se vuelven a proponer o se descartan (cambió el marco)." : ""));
   renderShell();
 }
+// --- «Corregir tolerancias automáticamente» (GEN-3): casilla de «Generar»; el motor acorta el vástago (o achica la cabeza) del pasador de cadera si las dos cabezas no dejan la holgura ---
+function baseAutoTol() { try { return !!JSON.parse(projText ?? "{}").params?.auto_fix_tolerances; } catch { return false; } }
+function renderAutoTol() {
+  const c = $("#opt-autotol"), v = edits.autoTol ?? baseAutoTol();
+  if (c.checked !== v) c.checked = v;
+  c.disabled = !projText || running;
+}
+$("#opt-autotol").addEventListener("change", (e) => { edits.autoTol = e.target.checked === baseAutoTol() ? null : e.target.checked; renderShell(); });
 $("#fig-h-apply").addEventListener("click", applyHeight);
 $("#fig-h").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); applyHeight(); } });
 sync();

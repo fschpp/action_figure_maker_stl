@@ -528,3 +528,38 @@ def test_scale_project_rescales_the_geometry_like_the_desktop():
     for bad in (10, 401, float("nan")):
         with pytest.raises(ValueError, match="entre 20 y 400"):
             EngineSession.scale_project(d0, bad)
+
+
+def test_auto_fix_tolerances_rebuilds_with_the_fixed_hip_pin_and_reports_it(monkeypatch):
+    """«Corregir tolerancias automáticamente» (GEN-3): con la casilla en el proyecto el motor llama a `hip_pin_gap_fix` y, si da una
+    solución, vuelve a generar con ese `hip_pin`; el informe dice qué cambió y el .proyecto guardado lleva el pasador nuevo."""
+    import dataclasses
+
+    from afm import pipeline as P
+    from afm.project import demo_project
+
+    calls = []
+    real = P.hip_pin_gap_fix
+
+    def fake(res, p, limbs):
+        calls.append(p.hip_pin)
+        if len(calls) > 1:
+            return None
+        new = dataclasses.replace(p.hip_pin, shaft_len=p.hip_pin.shaft_len - 0.5)
+        return {"antes": p.hip_pin, "piernas": {"pierna": 0.4}, "resuelto": True, "motivo": "", "pin": new, "separacion_despues": 1.2}
+
+    monkeypatch.setattr(P, "hip_pin_gap_fix", fake)
+    # sin la casilla ni se mira
+    s = _doll_session()
+    off = s.build(demo_project().to_dict(), name="off")
+    assert calls == [] and "auto_fix" not in off["informe"]
+    d = demo_project().to_dict()
+    d["params"] = {**d["params"], "auto_fix_tolerances": True}
+    r = _doll_session().build(d, name="on")
+    fix = r["informe"]["auto_fix"]
+    assert fix["resuelto"] and fix["validacion_ok"] and fix["despues"]["shaft_len"] == pytest.approx(fix["antes"]["shaft_len"] - 0.5)
+    assert len(calls) == 1                                      # una sola mirada: tras corregir se genera de nuevo, sin volver a corregir
+    with zipfile.ZipFile(io.BytesIO(r["zip"])) as z:
+        saved = json.loads(z.read("on.proyecto"))["params"]
+    assert saved["hip_pin"]["shaft_len"] == fix["despues"]["shaft_len"] and saved["auto_fix_tolerances"] is True
+    monkeypatch.setattr(P, "hip_pin_gap_fix", real)
