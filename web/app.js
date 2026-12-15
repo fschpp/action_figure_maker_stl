@@ -1,4 +1,4 @@
-import { planeFromPoints, mergeProject, toFigure } from "./planes.js";
+import { planeFromPoints, mergeProject, toFigure, autoSymmetryPoints } from "./planes.js";
 import { referencedFiles, refsProblem, baseName } from "./refs.js";
 import { initVersionUI } from "./version.js";
 import { downloadCatalog, listCatalog, parseRepo } from "./github.js";
@@ -789,11 +789,11 @@ async function projectWithPicksCore() {
   if (stlInfo && stlInfo.z_arriba === false) throw new Error("El STL no tiene Z arriba: los puntos del visor no se pueden usar.");
   const crown = edits.crown_z ?? base.crown_z ?? null;
   const fr = await call("frame", { crown_z: crown, ref_height: base.params?.ref_height ?? 100 });
-  const out = { crown_z: crown };
+  const front = edits.front ?? base.front ?? "+Y", out = { crown_z: crown };
   if (edits.front) out.front = edits.front;
-  if (edits.symPts) out.symmetry = planeFromPoints(...toFigure(edits.symPts, fr), "simetría");
+  if (edits.symPts) out.symmetry = planeFromPoints(...toFigure(edits.symPts, fr, front), "simetría");
   const limbs = (base.limbs ?? []).filter((l) => !edits.limbs.has(l.name));
-  for (const [name, { kind, pts }] of edits.limbs) limbs.push(await call("new_limb", { name, kind, points: toFigure(pts, fr) }));
+  for (const [name, { kind, pts }] of edits.limbs) limbs.push(await call("new_limb", { name, kind, points: toFigure(pts, fr, front) }));
   const merged = JSON.parse(mergeProject(base, out));
   if (edits.limbs.size) merged.limbs = limbs;
   // Siluetas corregidas en el editor 2D (en el marco de la figura): solo valen mientras no cambien la coronilla, el frente,
@@ -811,8 +811,8 @@ async function projectWithPicksCore() {
   renderTrims();
   fillSilLimbs();          // quita la marca «(corregida)» de las siluetas descartadas
   // Cuello y cintura: se conserva lo que ya tenía el proyecto (pasador, cabeza de reemplazo…) y solo cambia el plano.
-  if (edits.headPts) { const h = await call("new_head", { points: toFigure(edits.headPts, fr) }); merged.head = { ...(base.head ?? h), plane: h.plane, pin_center: null }; }
-  if (edits.waistPts) { const w = await call("new_waist", { points: toFigure(edits.waistPts, fr) }); merged.waist = { ...(base.waist ?? w), plane: w.plane, pin_center: null }; }
+  if (edits.headPts) { const h = await call("new_head", { points: toFigure(edits.headPts, fr, front) }); merged.head = { ...(base.head ?? h), plane: h.plane, pin_center: null }; }
+  if (edits.waistPts) { const w = await call("new_waist", { points: toFigure(edits.waistPts, fr, front) }); merged.waist = { ...(base.waist ?? w), plane: w.plane, pin_center: null }; }
   return JSON.stringify(merged);
 }
 
@@ -842,6 +842,17 @@ $("#pick-sym").addEventListener("click", () => {
   viewer.startPicking(3, (pts) => {
     try { viewer.showPlane(planeFromPoints(...pts, "simetría"), 0x3fa9f5, "sim"); edits.symPts = pts; applyHalf(); $("#pickinfo").textContent = "Plano de simetría definido."; }
     catch (e) { $("#pickinfo").textContent = e.message; }
+  });
+});
+// «Simetría automática (x = 0)» (PLA-1): el plano x = 0 del marco de la figura, que el motor ya deja centrada; sin 3 clics a mano.
+$("#sym-auto").addEventListener("click", () => {
+  if (!viewer || !stlBytes || !projText) { $("#pickinfo").textContent = "Cargá un STL (y un proyecto) para definir la simetría."; return; }
+  run(async () => {
+    const base = parsedProject() ?? {}, h = edits.refHeight ?? base.params?.ref_height ?? 100, front = edits.front ?? base.front ?? "+Y";
+    const fr = await call("frame", { crown_z: edits.crown_z ?? base.crown_z ?? null, ref_height: h });
+    edits.symPts = autoSymmetryPoints(fr, h, front);
+    viewer.showPlane(planeFromPoints(...edits.symPts, "simetría"), 0x3fa9f5, "sim"); applyHalf();
+    $("#pickinfo").textContent = "Plano de simetría automático (x = 0 de la figura centrada). Si la figura no está de frente al eje Y, marcalo con 3 clics.";
   });
 });
 $("#pick-crown").addEventListener("click", () => {

@@ -25,4 +25,21 @@ export function mergeProject(base, edits) {
 
 // Lleva puntos del STL crudo al marco de la figura: figura = k·archivo + offset (`figure_frame` del motor).
 // Los planos del .proyecto están en ese marco; los puntos que se eligen en el visor, en el del archivo.
-export const toFigure = (pts, { k, offset }) => pts.map((p) => p.map((x, i) => k * x + offset[i]));
+// «Frente hacia −Y»: el motor gira la figura 180° sobre Z (x, y → −x, −y) antes de usar los planos (cli.run, `Session._rebuild_frames`), así que los
+// planos del proyecto están en la figura ya girada. Es su propia inversa.
+export const flipFront = (pts) => pts.map(([x, y, z]) => [-x, -y, z]);
+
+// Del STL crudo al marco del proyecto: escala y centrado (`frame`) y, con frente −Y, el giro.
+export const toFigure = (pts, { k, offset }, front = "+Y") => {
+  const fig = pts.map((p) => p.map((x, i) => k * x + offset[i]));
+  return front === "-Y" ? flipFront(fig) : fig;
+};
+
+// «Simetría automática (x = 0)» (PLA-1, `Session.auto_symmetry`): el plano x = 0 del marco de la figura, con normal +X como en el escritorio. Devuelve 3 puntos
+// del STL CRUDO (los que guarda `edits.symPts`) que, convertidos con `toFigure`, caen sobre ese plano en pies, y a `side` mm hacia atrás y hacia arriba.
+export function autoSymmetryPoints(frame, refHeight, front = "+Y") {
+  const side = Math.max(10, 0.4 * refHeight);
+  const q = [[0, 0, 0], [0, side, 0], [0, 0, side]];          // en el marco del proyecto: (q1-q0) × (q2-q0) = +X
+  const fig = front === "-Y" ? flipFront(q) : q;
+  return fig.map((p) => p.map((x, i) => (x - frame.offset[i]) / frame.k));
+}

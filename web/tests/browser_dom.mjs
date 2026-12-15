@@ -1084,6 +1084,29 @@ try {
     await pg.close();
   });
 
+  await step("«Simetría automática (x = 0)»: sin proyecto avisa; con proyecto define el plano x = 0 con cualquier frente y se deshace", async () => {
+    const pg = await pageWith(STUB_WORKER);
+    await pg.click("#sym-auto");
+    assert.match(await pg.locator("#pickinfo").innerText(), /Cargá un STL/);
+    await pg.locator("#stl").setInputFiles({ name: "sim.stl", mimeType: "model/stl", buffer: boxStl() });
+    await waitOn(pg, () => document.querySelector("#stlinfo").textContent !== "" && !document.querySelector("#build").disabled, "el STL y el proyecto nuevo");
+    for (const front of ["+Y", "-Y"]) {
+      await pg.selectOption("#front", front);
+      await pg.click("#sym-auto");
+      await waitOn(pg, () => document.querySelector("#pickinfo").textContent.includes("Plano de simetría automático"), "el plano automático");
+      await pg.click("#build");
+      await pg.waitForFunction((f) => document.querySelector("#report").textContent.replace(/\\"/g, '"').includes(`"front":"${f}"`), front);
+      const proj = JSON.parse(JSON.parse(await pg.evaluate(() => document.querySelector("#report").textContent.replace(/^[^\n]*\n/, ""))).proyecto);
+      assert.equal(proj.front, front);
+      const n = proj.symmetry.normal;
+      assert.ok(Math.abs(n[0] - 1) < 1e-9 && Math.abs(n[1]) < 1e-9 && Math.abs(n[2]) < 1e-9, `normal +X con frente ${front}: ${n}`);
+    }
+    await pg.click("#undo");
+    assert.match(await pg.locator("#pickinfo").innerText(), /Deshecho/);
+    assert.deepEqual(pg.errs, []);
+    await pg.close();
+  });
+
   await step("«Catalogar la figura cortada»: crear la línea, elegir lugares, versión nueva sola, el ZIP y el catálogo sobrevive a «Cancelar»", async () => {
     const pg = await pageWith(STUB_WORKER);
     const hint = () => pg.locator("#cn-hint").innerText();
