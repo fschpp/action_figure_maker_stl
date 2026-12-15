@@ -410,6 +410,31 @@ try {
     await page.waitForFunction(() => document.querySelector("#pickinfo").textContent.includes("colineales"));
   });
 
+  await step("teclas del visor: Retroceso/Supr quita el último punto marcado, Esc cancela la selección (y los clics ya no suman)", async () => {
+    await page.evaluate(() => document.activeElement?.blur());
+    await page.click("#pick-arm");
+    await clickAt("#canvas", 0.42, 0.3); await page.waitForFunction(() => document.querySelector("#pickinfo").textContent.startsWith("Punto 1 de 3"));
+    await clickAt("#canvas", 0.58, 0.3); await page.waitForFunction(() => document.querySelector("#pickinfo").textContent.startsWith("Punto 2 de 3"));
+    await page.evaluate(() => document.activeElement?.blur());
+    await page.keyboard.press("Backspace");
+    assert.match(await text("#pickinfo"), /Punto quitado: quedan 1 de 3/);
+    await page.keyboard.press("Delete");
+    assert.match(await text("#pickinfo"), /Punto quitado: marcá 3 puntos/);
+    await page.keyboard.press("Backspace");                       // sin puntos no pasa nada raro
+    assert.match(await text("#pickinfo"), /marcá 3 puntos/);
+    await clickAt("#canvas", 0.5, 0.5); await page.waitForFunction(() => document.querySelector("#pickinfo").textContent.startsWith("Punto 1 de 3"));
+    await page.keyboard.press("Escape");
+    assert.equal(await text("#pickinfo"), "Selección cancelada.");
+    await clickAt("#canvas", 0.55, 0.55); await page.waitForTimeout(150);
+    assert.equal(await text("#pickinfo"), "Selección cancelada.", "cancelado: un clic ya no marca puntos");
+    // en un campo de texto Retroceso es del campo, no del visor
+    await page.click("#pick-arm");
+    await clickAt("#canvas", 0.42, 0.3); await page.waitForFunction(() => document.querySelector("#pickinfo").textContent.startsWith("Punto 1 de 3"));
+    await page.evaluate(() => document.querySelector("#fig-h").dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true })));
+    assert.match(await text("#pickinfo"), /^Punto 1 de 3/);
+    await page.evaluate(() => document.activeElement?.blur()); await page.keyboard.press("Escape");
+  });
+
   await step("planos del brazo y de la pierna; el plano se dibuja (la imagen cambia)", async () => {
     const before = await (await page.locator("#canvas").screenshot()).toString("base64");
     await page.click("#pick-arm");
@@ -838,6 +863,7 @@ try {
     await pg.fill("#pm-q", "");
     assert.equal(await pg.locator("#pm-list .pm-fila:not([hidden])").count(), 49);
     // abrir un proyecto con sus propios valores: son la base (no cuentan como cambios) y lo cambiado antes se descarta
+    pg.once("dialog", (d) => d.accept());      // hay parámetros cambiados sin guardar: pide confirmar
     await pg.locator("#proj").setInputFiles({ name: "linea.proyecto", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ version: 1, symmetry: null, crown_z: null, front: "+Y", params: { ref_height: 100, clearance: 0.35, hip_pin: { shaft_d: 4.5 } }, limbs: [] })) });
     await pg.waitForFunction(() => document.querySelector("#pm-clearance").value === "0.35");
     assert.equal(await pg.inputValue("#pm-hip_pin-shaft_d"), "4.5");
@@ -1230,6 +1256,34 @@ try {
     assert.equal(await p2.locator("#recover").isHidden(), true);
     assert.deepEqual(p2.errs, []);
     await ctx.close();
+  });
+
+  await step("«Siguiente pendiente»: salta al primer paso que pide atención (parámetros y recortes no), con el botón y con Alt+→", async () => {
+    const pg = await pageWith(STUB_WORKER);
+    const btn = pg.locator("#next-pending");
+    const paso = () => pg.locator('.paso[aria-current="step"]').getAttribute("data-step");
+    await pg.waitForTimeout(200);
+    assert.equal(await paso(), "figura");
+    assert.equal(await btn.getAttribute("aria-disabled"), "false", "sin nada cargado todo está pendiente");
+    await pg.locator("#stl").setInputFiles({ name: "sig.stl", mimeType: "model/stl", buffer: boxStl() });
+    await pg.waitForFunction(() => !document.querySelector("#build").disabled && document.querySelector("#stlinfo").textContent);
+    await btn.click();
+    assert.equal(await paso(), "planos", "figura ya está lista: sigue «Planos» (falta la simetría)");
+    await pg.click("#sym-auto");
+    await pg.waitForFunction(() => document.querySelector("#pickinfo").textContent.includes("simetría automático"));
+    await btn.click();
+    assert.equal(await paso(), "miembros", "con la simetría, falta algún miembro");
+    await btn.click();
+    assert.equal(await paso(), "generar", "parámetros y recortes no piden atención: se salta a «Generar»");
+    await pg.keyboard.press("Alt+ArrowRight");
+    assert.equal(await paso(), "miembros", "da la vuelta: «Miembros» sigue con el aviso");
+    await pg.click("#build");
+    await pg.waitForFunction(() => !document.querySelector("#result").hidden);
+    await pg.click('.paso[data-step="figura"]');
+    await btn.click();
+    assert.equal(await paso(), "miembros");
+    assert.deepEqual(pg.errs, []);
+    await pg.close();
   });
 
   await step("«Corregir tolerancias automáticamente»: casilla de «Generar», se deshace, llega al proyecto (y al guardado) y el informe dice qué se corrigió", async () => {

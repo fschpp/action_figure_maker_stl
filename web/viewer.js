@@ -131,6 +131,13 @@ export function createViewer(canvas, { onPick = () => {} } = {}) {
   // Modo de selección: n clics → onDone(puntos). Un arrastre (órbita) no cuenta como clic.
   function startPicking(n, onDone) { picking = { n, pts: [], onDone }; clearMarkers(); canvas.style.cursor = "crosshair"; }
   function cancelPicking() { picking = null; canvas.style.cursor = ""; }
+  // Teclas Retroceso/Supr y Esc (VIS-5): quita el último punto marcado / cancela la selección. `undoPick` devuelve {quedan, de} o null si no se está marcando.
+  function undoPick() {
+    if (!picking) return null;
+    if (picking.pts.length) { picking.pts.pop(); const m = markers.pop(); if (m) scene.remove(m); }
+    return { quedan: picking.pts.length, de: picking.n };
+  }
+  const isPicking = () => !!picking;
   let down = null;
   canvas.addEventListener("pointerdown", (e) => { down = [e.clientX, e.clientY]; });
   canvas.addEventListener("pointerup", (e) => {
@@ -169,5 +176,5 @@ export function createViewer(canvas, { onPick = () => {} } = {}) {
     scene.add(ghost);
   }
 
-  return { loadStl, showPieces, setView, fit, cameraBasis, onCamera, startPicking, cancelPicking, showPlane, setHalf, clearMarkers, addMarker };
+  return { loadStl, showPieces, setView, fit, cameraBasis, onCamera, startPicking, cancelPicking, undoPick, isPicking, showPlane, setHalf, clearMarkers, addMarker };
 }

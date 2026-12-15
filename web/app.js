@@ -2,6 +2,7 @@ import { planeFromPoints, mergeProject, toFigure, autoSymmetryPoints } from "./p
 import { referencedFiles, refsProblem, baseName } from "./refs.js";
 import { initVersionUI } from "./version.js";
 import { downloadCatalog, listCatalog, parseRepo } from "./github.js";
+import { nextPending } from "./steps.js";
 import { guardarSesion, leerSesion, borrarSesion, hace } from "./sesion.js";
 import { LUGARES, catalogProblem, defaultPlaces, figureName, needsNewVersion, placeLabel, summarize } from "./catalogar.js";
 import { wantedFile, describeCatalog, baseColors, colorChanges, bambuOptions, batches, MAX_CATALOG_BYTES, MAX_FILE_BYTES } from "./armar.js";
@@ -93,7 +94,7 @@ let running = false;
 // apagado la única salida era Shift+F5, que además borra los archivos elegidos. Además Firefox conserva el estado `disabled`
 // de los botones al recargar: si se recargaba con una acción en curso, la página nueva arrancaba con los botones apagados y
 // `busy(false)` nunca llegaba a rehabilitarlos. Por eso `applyBusy()` también corre al cargar y en `pageshow`.
-const ALWAYS_ON = new Set(["check-update", "cancel", "log-toggle"]);
+const ALWAYS_ON = new Set(["check-update", "cancel", "log-toggle", "next-pending"]);
 function applyBusy() {
   for (const b of document.querySelectorAll("button")) b.disabled = ALWAYS_ON.has(b.id) || b.matches(".paso, #log-toggle") ? false : running;
   $("#cancel").hidden = !running;
@@ -222,6 +223,10 @@ function stepStates() {
 }
 function renderRail() {
   const st = stepStates();
+  const nx = nextPending(st, step), btn = $("#next-pending");
+  const off = String(nx === null);
+  if (btn.getAttribute("aria-disabled") !== off) btn.setAttribute("aria-disabled", off);
+  btn.dataset.destino = nx ?? "";
   for (const b of document.querySelectorAll(".paso")) {
     const s = st[b.dataset.step] ?? "pend";
     b.dataset.estado = s; b.querySelector(".st").textContent = STATE_ICON[s];
@@ -247,7 +252,9 @@ function renderShell() {
   const vacio = !$("#vista").hidden;
   if ($("#vacio").hidden !== vacio) $("#vacio").hidden = vacio;      // solo si cambia: escribir `hidden` (aunque sea igual) dispara el MutationObserver de syncStage
 }
-for (const b of document.querySelectorAll(".paso")) b.addEventListener("click", () => goStep(b.dataset.step));
+for (const b of document.querySelectorAll(".paso[data-step]")) b.addEventListener("click", () => goStep(b.dataset.step));
+function goNextPending() { const to = nextPending(stepStates(), step); if (to) goStep(to); else $("#pickinfo").textContent = "No queda nada pendiente en el flujo."; }
+$("#next-pending").addEventListener("click", goNextPending);
 $("#rebuild").addEventListener("click", () => { goStep("generar"); $("#build").click(); });
 $("#log-toggle").addEventListener("click", () => {
   const on = $("#log").classList.toggle("abierto");
@@ -435,6 +442,22 @@ document.addEventListener("keydown", (ev) => {
   if (ev.target.closest?.("input:not([type=checkbox]):not([type=range]):not([type=color]), textarea, select, [contenteditable]")) return;   // ahí Ctrl+Z es del campo
   ev.preventDefault();
   stepHistory(k === "y" || ev.shiftKey ? +1 : -1);
+});
+// Teclas del visor (VIS-5): Retroceso/Supr quita el último punto marcado, Esc cancela la selección; Alt+→ va al siguiente paso pendiente.
+document.addEventListener("keydown", (ev) => {
+  if (ev.ctrlKey || ev.metaKey) return;
+  if (ev.target.closest?.("input:not([type=checkbox]):not([type=range]):not([type=color]), textarea, select, [contenteditable]")) return;
+  if (ev.altKey && ev.key === "ArrowRight") { ev.preventDefault(); goNextPending(); return; }
+  if (ev.altKey || !viewer?.isPicking()) return;
+  if (ev.key === "Backspace" || ev.key === "Delete") {
+    ev.preventDefault();
+    const r = viewer.undoPick();
+    $("#pickinfo").textContent = r.quedan ? `Punto quitado: quedan ${r.quedan} de ${r.de}.` : `Punto quitado: marcá ${r.de} punto${r.de === 1 ? "" : "s"} sobre la figura.`;
+  } else if (ev.key === "Escape") {
+    ev.preventDefault();
+    viewer.cancelPicking(); viewer.clearMarkers();
+    $("#pickinfo").textContent = "Selección cancelada.";
+  }
 });
 setInterval(recordEdits, 250);
 resetHistory();

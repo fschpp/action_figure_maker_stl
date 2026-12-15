@@ -59,6 +59,9 @@ h3 { margin: .6rem 0 .2rem; font-size: 1rem; }
 .paso:hover:not(:disabled) { background: var(--suave); }
 .paso[aria-current="step"] { border-color: var(--acento); background: color-mix(in srgb, var(--acento) 14%, transparent); font-weight: 600; }
 .paso .st { width: 1.1em; text-align: center; }
+.siguiente { padding: .3rem .6rem; border: 1px solid var(--borde); border-radius: 4px; background: transparent; color: inherit; cursor: pointer; }
+.siguiente:hover:not([aria-disabled="true"]) { background: var(--suave); }
+.siguiente[aria-disabled="true"] { opacity: .5; cursor: default; }
 .paso[data-estado="ok"] .st { color: var(--ok); }
 .paso[data-estado="aviso"] .st { color: var(--aviso); }
 .paso[data-estado="viejo"] .st, .paso[data-estado="listo"] .st { color: var(--acento); }
