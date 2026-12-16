@@ -13,38 +13,39 @@
 <body>
 <div id="app">
   <header class="topbar">
-    <h1>Action Figure Maker STL</h1>
+    <h1 data-i18n="barra.action_figure_maker_stl">Action Figure Maker STL</h1>
     <details class="menu" id="menu-abrir">
-      <summary>Abrir ▾</summary>
+      <summary data-i18n="barra.abrir">Abrir ▾</summary>
       <div class="menu-items">
-        <button type="button" data-menu="stl">Abrir STL…</button>
-        <button type="button" data-menu="proj">Abrir proyecto…</button>
-        <button type="button" data-menu="demo">Figura de demostración</button>
-        <button type="button" data-menu="proj-new">Proyecto nuevo (valores por defecto)</button>
-        <button type="button" data-menu="catalogo">Armar desde un catálogo…</button>
+        <button type="button" data-menu="stl" data-i18n="barra.abrir_stl">Abrir STL…</button>
+        <button type="button" data-menu="proj" data-i18n="barra.abrir_proyecto">Abrir proyecto…</button>
+        <button type="button" data-menu="demo" data-i18n="barra.figura_de_demostracion">Figura de demostración</button>
+        <button type="button" data-menu="proj-new" data-i18n="barra.proyecto_nuevo_valores_por">Proyecto nuevo (valores por defecto)</button>
+        <button type="button" data-menu="catalogo" data-i18n="barra.armar_desde_un_catalogo">Armar desde un catálogo…</button>
       </div>
     </details>
-    <button id="undo" type="button" class="icono" title="Deshacer (Ctrl+Z)" aria-label="Deshacer" disabled>↶</button>
-    <button id="redo" type="button" class="icono" title="Rehacer (Ctrl+Mayús+Z)" aria-label="Rehacer" disabled>↷</button>
+    <button id="undo" type="button" class="icono" title="Deshacer (Ctrl+Z)" aria-label="Deshacer" disabled data-i18n-aria-label="barra.deshacer" data-i18n-title="barra.deshacer_ctrl_z">↶</button>
+    <button id="redo" type="button" class="icono" title="Rehacer (Ctrl+Mayús+Z)" aria-label="Rehacer" disabled data-i18n-aria-label="barra.rehacer" data-i18n-title="barra.rehacer_ctrl_mayus_z">↷</button>
     <span class="spacer"></span>
-    <button id="save-proj" type="button" title="Guardar el proyecto en el mismo formato del programa de escritorio" disabled>Guardar proyecto</button>
-    <a id="export-top" class="boton" aria-disabled="true" role="button" download="figura.zip">Exportar</a>
+    <select id="lang" aria-label="Idioma" data-i18n-aria-label="barra.idioma" title="Idioma" data-i18n-title="barra.idioma"><option value="es">Español</option><option value="en">English</option><option value="pt">Português</option></select>
+    <button id="save-proj" type="button" title="Guardar el proyecto en el mismo formato del programa de escritorio" disabled data-i18n="barra.guardar_proyecto" data-i18n-title="barra.guardar_el_proyecto_en">Guardar proyecto</button>
+    <a id="export-top" class="boton" aria-disabled="true" role="button" download="figura.zip" data-i18n="barra.exportar">Exportar</a>
   </header>
   <p id="workererror" class="aviso aviso-error" role="alert" hidden></p>
-  <p id="stale" class="aviso" role="status" hidden>La figura generada quedó desactualizada. <button id="rebuild" type="button">Generar de nuevo</button></p>
+  <p id="stale" class="aviso" role="status" hidden><span data-i18n="pagina.la_figura_generada_quedo">La figura generada quedó desactualizada.</span> <button id="rebuild" type="button" data-i18n="pagina.generar_de_nuevo">Generar de nuevo</button></p>
 
-  <p id="recover" class="aviso" role="status" hidden><span id="recover-txt"></span> <button id="recover-yes" type="button">Recuperarla</button> <button id="recover-no" type="button">Descartarla</button></p>
+  <p id="recover" class="aviso" role="status" hidden><span id="recover-txt"></span> <button id="recover-yes" type="button" data-i18n="barra.recuperarla">Recuperarla</button> <button id="recover-no" type="button" data-i18n="barra.descartarla">Descartarla</button></p>
 
   <div class="work">
     <div class="stage-col">
-      <p id="vacio" class="hint">Abrí un STL (y su proyecto) o probá la figura de demostración desde el paso «Figura». Todo se calcula en tu navegador: ningún archivo sale de tu equipo.</p>
+      <p id="vacio" class="hint" data-i18n="pagina.abri_un_stl_y">Abrí un STL (y su proyecto) o probá la figura de demostración desde el paso «Figura». Todo se calcula en tu navegador: ningún archivo sale de tu equipo.</p>
       <section id="vista" hidden>
         <details class="vistas">
-          <summary>Vistas (sin cubo)</summary>
+          <summary data-i18n="pagina.vistas_sin_cubo">Vistas (sin cubo)</summary>
           <div class="barra">
-            <button data-view="front">Frente</button><button data-view="back">Espalda</button>
-            <button data-view="right">Derecha</button><button data-view="left">Izquierda</button>
-            <button data-view="top">Arriba</button><button data-view="bottom">Abajo</button>
+            <button data-view="front" data-i18n="pagina.frente">Frente</button><button data-view="back" data-i18n="pagina.espalda">Espalda</button>
+            <button data-view="right" data-i18n="pagina.derecha">Derecha</button><button data-view="left" data-i18n="pagina.izquierda">Izquierda</button>
+            <button data-view="top" data-i18n="pagina.arriba">Arriba</button><button data-view="bottom" data-i18n="pagina.abajo">Abajo</button>
           </div>
         </details>
         <div class="viewer-wrap"><canvas id="canvas" width="640" height="480"></canvas></div>
@@ -52,118 +53,118 @@
       <div id="sil-editor" class="editor2d" hidden>
         <canvas id="sil-canvas" width="640" height="480"></canvas>
         <div class="barra">
-          <button id="sil-propose">Proponer silueta</button>
-          <button id="sil-clear">Empezar de cero</button>
-          <button id="sil-undo">Deshacer</button>
-          <button id="sil-fit">Encuadrar</button>
-          <button id="sil-save">Usar esta silueta</button>
-          <button id="sil-discard">Descartar los cambios</button>
+          <button id="sil-propose" data-i18n="pagina.proponer_silueta">Proponer silueta</button>
+          <button id="sil-clear" data-i18n="pagina.empezar_de_cero">Empezar de cero</button>
+          <button id="sil-undo" data-i18n="pagina.deshacer">Deshacer</button>
+          <button id="sil-fit" data-i18n="pagina.encuadrar">Encuadrar</button>
+          <button id="sil-save" data-i18n="pagina.usar_esta_silueta">Usar esta silueta</button>
+          <button id="sil-discard" data-i18n="pagina.descartar_los_cambios">Descartar los cambios</button>
         </div>
       </div>
       <div id="rc-editor" class="editor2d" hidden>
         <canvas id="rc-canvas" width="640" height="480"></canvas>
         <div class="barra">
-          <button id="rc-clear">Empezar de cero</button>
-          <button id="rc-undo">Deshacer</button>
-          <button id="rc-fit">Encuadrar</button>
-          <button id="rc-add">Agregar recorte</button>
-          <button id="rc-discard">Descartar</button>
+          <button id="rc-clear" data-i18n="pagina.empezar_de_cero_2">Empezar de cero</button>
+          <button id="rc-undo" data-i18n="pagina.deshacer_2">Deshacer</button>
+          <button id="rc-fit" data-i18n="pagina.encuadrar_2">Encuadrar</button>
+          <button id="rc-add" data-i18n="pagina.agregar_recorte">Agregar recorte</button>
+          <button id="rc-discard" data-i18n="pagina.descartar">Descartar</button>
         </div>
       </div>
     </div>
 
     <aside class="side">
-      <nav class="rail" aria-label="Pasos">
-        <button type="button" id="next-pending" class="siguiente" title="Ir al primer paso que pide atención (Alt+→)" aria-disabled="true">Siguiente pendiente ›</button>
+      <nav class="rail" aria-label="Pasos" data-i18n-aria-label="pagina.pasos">
+        <button type="button" id="next-pending" class="siguiente" title="Ir al primer paso que pide atención (Alt+→)" aria-disabled="true" data-i18n="pagina.siguiente_pendiente" data-i18n-title="pagina.ir_al_primer_paso">Siguiente pendiente ›</button>
         <span class="sep" aria-hidden="true"></span>
-        <button type="button" class="paso" data-step="figura"><span class="st" aria-hidden="true">○</span> Figura</button>
-        <button type="button" class="paso" data-step="planos"><span class="st" aria-hidden="true">○</span> Planos</button>
-        <button type="button" class="paso" data-step="miembros"><span class="st" aria-hidden="true">○</span> Miembros</button>
-        <button type="button" class="paso" data-step="parametros"><span class="st" aria-hidden="true">○</span> Parámetros</button>
-        <button type="button" class="paso" data-step="recortes"><span class="st" aria-hidden="true">○</span> Recortes</button>
-        <button type="button" class="paso" data-step="generar"><span class="st" aria-hidden="true">○</span> Generar</button>
+        <button type="button" class="paso" data-step="figura"><span class="st" aria-hidden="true">○</span> <span data-i18n="pagina.figura">Figura</span></button>
+        <button type="button" class="paso" data-step="planos"><span class="st" aria-hidden="true">○</span> <span data-i18n="pagina.planos">Planos</span></button>
+        <button type="button" class="paso" data-step="miembros"><span class="st" aria-hidden="true">○</span> <span data-i18n="pagina.miembros">Miembros</span></button>
+        <button type="button" class="paso" data-step="parametros"><span class="st" aria-hidden="true">○</span> <span data-i18n="pagina.parametros">Parámetros</span></button>
+        <button type="button" class="paso" data-step="recortes"><span class="st" aria-hidden="true">○</span> <span data-i18n="pagina.recortes">Recortes</span></button>
+        <button type="button" class="paso" data-step="generar"><span class="st" aria-hidden="true">○</span> <span data-i18n="pagina.generar">Generar</span></button>
         <span class="sep" aria-hidden="true"></span>
-        <button type="button" class="paso" data-step="catalogo"><span class="st" aria-hidden="true">○</span> Catálogo</button>
-        <button type="button" class="paso" data-step="probetas"><span class="st" aria-hidden="true">○</span> Probetas</button>
-        <button type="button" class="paso" data-step="perfiles"><span class="st" aria-hidden="true">○</span> Perfiles</button>
+        <button type="button" class="paso" data-step="catalogo"><span class="st" aria-hidden="true">○</span> <span data-i18n="pagina.catalogo">Catálogo</span></button>
+        <button type="button" class="paso" data-step="probetas"><span class="st" aria-hidden="true">○</span> <span data-i18n="pagina.probetas">Probetas</span></button>
+        <button type="button" class="paso" data-step="perfiles"><span class="st" aria-hidden="true">○</span> <span data-i18n="pagina.perfiles">Perfiles</span></button>
       </nav>
 
       <div class="panel" data-panel="figura" hidden>
-        <h2>Figura</h2>
-        <p>Cargá el STL de una pieza y un proyecto, y generá la figura articulada.</p>
-        <button id="demo">Probar con la figura de demostración</button>
+        <h2 data-i18n="figura.figura">Figura</h2>
+        <p data-i18n="figura.carga_el_stl_de">Cargá el STL de una pieza y un proyecto, y generá la figura articulada.</p>
+        <button id="demo" data-i18n="figura.probar_con_la_figura">Probar con la figura de demostración</button>
         <hr>
-        <label>STL de la figura <input id="stl" type="file" accept=".stl"></label>
-        <label>Proyecto (.proyecto / .json) <input id="proj" type="file" accept=".proyecto,.json"></label>
+        <label><span data-i18n="figura.stl_de_la_figura">STL de la figura</span> <input id="stl" type="file" accept=".stl"></label>
+        <label><span data-i18n="figura.proyecto_proyecto_json">Proyecto (.proyecto / .json)</span> <input id="proj" type="file" accept=".proyecto,.json"></label>
         <p id="projinfo" class="hint" aria-live="polite">Sin proyecto: al abrir un STL se crea uno nuevo con los valores por defecto.</p>
         <div id="refs" hidden>
-          <label>Archivos que cita el proyecto <input id="refsel" type="file" multiple accept=".stl,.json"></label>
+          <label><span data-i18n="figura.archivos_que_cita_el">Archivos que cita el proyecto</span> <input id="refsel" type="file" multiple accept=".stl,.json"></label>
           <ul id="reflist" class="hint"></ul>
         </div>
         <p id="stlinfo" aria-live="polite"></p>
-        <button id="decimate" hidden>Reducir el STL a ~10 000 triángulos (más rápido)</button>
+        <button id="decimate" hidden data-i18n="figura.reducir_el_stl_a">Reducir el STL a ~10 000 triángulos (más rápido)</button>
         <div class="barra">
-          <label>Frente de la figura <select id="front"><option value="+Y">+Y</option><option value="-Y">−Y</option></select></label>
-          <button id="pick-crown">Marcar coronilla (1 clic)</button>
+          <label><span data-i18n="figura.frente_de_la_figura">Frente de la figura</span> <select id="front"><option value="+Y">+Y</option><option value="-Y">−Y</option></select></label>
+          <button id="pick-crown" data-i18n="figura.marcar_coronilla_1_clic">Marcar coronilla (1 clic)</button>
         </div>
         <div class="barra">
-          <label title="Pies a coronilla. Reescala la figura y los planos y siluetas del proyecto; no cambia las medidas absolutas (pasadores, holgura, clic).">Altura de la figura (pies–coronilla, mm) <input id="fig-h" type="number" min="20" max="400" step="1" value="100"></label>
-          <button id="fig-h-apply" type="button">Aplicar</button>
+          <label title="Pies a coronilla. Reescala la figura y los planos y siluetas del proyecto; no cambia las medidas absolutas (pasadores, holgura, clic)." data-i18n-title="figura.pies_a_coronilla_reescala"><span data-i18n="figura.altura_de_la_figura">Altura de la figura (pies–coronilla, mm)</span> <input id="fig-h" type="number" min="20" max="400" step="1" value="100"></label>
+          <button id="fig-h-apply" type="button" data-i18n="figura.aplicar">Aplicar</button>
           <span id="fig-h-info" class="hint" aria-live="polite"></span>
         </div>
       </div>
 
       <div class="panel" data-panel="planos" hidden>
-        <h2>Planos</h2>
-        <p class="hint">Cada plano se define con 3 clics sobre la figura (el visor muestra el avance). Sin STL cargado no hay dónde hacer clic.</p>
+        <h2 data-i18n="planos.planos">Planos</h2>
+        <p class="hint" data-i18n="planos.cada_plano_se_define">Cada plano se define con 3 clics sobre la figura (el visor muestra el avance). Sin STL cargado no hay dónde hacer clic.</p>
         <div class="barra">
-          <button id="pick-sym">Plano de simetría (3 clics)</button>
-          <button id="sym-auto" title="Plano x = 0 de la figura centrada, como «Simetría automática (x = 0)» del escritorio">Simetría automática (x = 0)</button>
-          <button id="pick-arm">Plano del brazo (3 clics)</button>
-          <button id="pick-leg">Plano de la pierna (3 clics)</button>
-          <button id="pick-head">Plano del cuello (3 clics)</button>
-          <button id="pick-waist">Plano de la cintura (3 clics)</button>
+          <button id="pick-sym" data-i18n="planos.plano_de_simetria_3">Plano de simetría (3 clics)</button>
+          <button id="sym-auto" title="Plano x = 0 de la figura centrada, como «Simetría automática (x = 0)» del escritorio" data-i18n="planos.simetria_automatica_x_0" data-i18n-title="planos.plano_x_0_de">Simetría automática (x = 0)</button>
+          <button id="pick-arm" data-i18n="planos.plano_del_brazo_3">Plano del brazo (3 clics)</button>
+          <button id="pick-leg" data-i18n="planos.plano_de_la_pierna">Plano de la pierna (3 clics)</button>
+          <button id="pick-head" data-i18n="planos.plano_del_cuello_3">Plano del cuello (3 clics)</button>
+          <button id="pick-waist" data-i18n="planos.plano_de_la_cintura">Plano de la cintura (3 clics)</button>
           <button id="half">Atenuar una mitad: no</button>
         </div>
       </div>
 
       <div class="panel" data-panel="miembros" hidden>
-        <h2>Miembros</h2>
+        <h2 data-i18n="miembros.miembros">Miembros</h2>
         <section id="siluetas" hidden>
 
-      <p class="hint">El motor propone la silueta de cada miembro al generar. Acá la podés ver y corregir: se dibuja la figura vista sobre el plano del miembro y el polígono naranja es lo que se recorta. Clic = agregar un vértice · arrastrar = moverlo · doble clic o clic derecho = quitarlo · rueda = zoom · Shift + arrastrar = desplazar. Los vértices se imantan a la figura (Shift los suelta).</p>
+      <p class="hint" data-i18n="miembros.el_motor_propone_la">El motor propone la silueta de cada miembro al generar. Acá la podés ver y corregir: se dibuja la figura vista sobre el plano del miembro y el polígono naranja es lo que se recorta. Clic = agregar un vértice · arrastrar = moverlo · doble clic o clic derecho = quitarlo · rueda = zoom · Shift + arrastrar = desplazar. Los vértices se imantan a la figura (Shift los suelta).</p>
       <div class="barra">
-        <label>Miembro <select id="sil-limb"></select></label>
-        <button id="sil-open">Abrir el editor</button>
+        <label><span data-i18n="miembros.miembro">Miembro</span> <select id="sil-limb"></select></label>
+        <button id="sil-open" data-i18n="miembros.abrir_el_editor">Abrir el editor</button>
       </div>
       <p id="sil-info" aria-live="polite"></p>
         </section>
-        <p class="needs-stl hint">Primero cargá un STL en el paso «Figura».</p>
+        <p class="needs-stl hint" data-i18n="miembros.primero_carga_un_stl">Primero cargá un STL en el paso «Figura».</p>
       </div>
 
       <div class="panel" data-panel="parametros" hidden>
-        <h2>Parámetros</h2>
-        <p class="hint">Medidas de la figura y de sus articulaciones (holgura, pasadores, clic, rodilla y codo, cintura, mano y pie), los mismos del programa de escritorio. Pasá el puntero por un nombre para ver qué hace. Cualquier cambio deja la figura generada desactualizada: hay que «Generar» de nuevo. Se guardan con «Guardar proyecto» y se pueden llevar a un perfil de línea.</p>
+        <h2 data-i18n="parametros.parametros">Parámetros</h2>
+        <p class="hint" data-i18n="parametros.medidas_de_la_figura">Medidas de la figura y de sus articulaciones (holgura, pasadores, clic, rodilla y codo, cintura, mano y pie), los mismos del programa de escritorio. Pasá el puntero por un nombre para ver qué hace. Cualquier cambio deja la figura generada desactualizada: hay que «Generar» de nuevo. Se guardan con «Guardar proyecto» y se pueden llevar a un perfil de línea.</p>
         <div class="barra">
-          <label>Buscar <input id="pm-q" type="search" placeholder="p. ej. holgura, cadera, clic" autocomplete="off"></label>
-          <button id="pm-reset" type="button" disabled>Restablecer todos</button>
+          <label><span data-i18n="parametros.buscar">Buscar</span> <input id="pm-q" type="search" placeholder="p. ej. holgura, cadera, clic" autocomplete="off" data-i18n-placeholder="parametros.p_ej_holgura_cadera"></label>
+          <button id="pm-reset" type="button" disabled data-i18n="parametros.restablecer_todos">Restablecer todos</button>
         </div>
         <p id="pm-info" class="hint" aria-live="polite"></p>
         <div id="pm-list"></div>
       </div>
 
       <div class="panel" data-panel="recortes" hidden>
-        <h2>Recortes</h2>
+        <h2 data-i18n="recortes.recortes">Recortes</h2>
         <section id="recortes">
 
-      <p class="hint">Para los ajustes propios de cada personaje (la panza, la cola, la capa): se dibuja un polígono sobre un plano, se extruye y se resta de la pieza (o se une a ella). Por defecto se dibuja sobre el plano de simetría y trabaja con el lado +X; el motor espeja el resultado. Mismos controles que el editor de siluetas.</p>
+      <p class="hint" data-i18n="recortes.para_los_ajustes_propios">Para los ajustes propios de cada personaje (la panza, la cola, la capa): se dibuja un polígono sobre un plano, se extruye y se resta de la pieza (o se une a ella). Por defecto se dibuja sobre el plano de simetría y trabaja con el lado +X; el motor espeja el resultado. Mismos controles que el editor de siluetas.</p>
       <div class="barra">
-        <label>Pieza <select id="rc-target"></select></label>
-        <label>Dibujar sobre <select id="rc-plane"></select></label>
-        <label>Operación <select id="rc-op"><option value="subtract">Restar</option><option value="union">Unir</option></select></label>
-        <label>Espesor (mm) <input id="rc-dist" type="number" min="0.5" max="200" step="0.5" value="25"></label>
-        <label><input id="rc-sym" type="checkbox" checked> Simétrico respecto del plano</label>
-        <button id="rc-open">Abrir el editor</button>
+        <label><span data-i18n="recortes.pieza">Pieza</span> <select id="rc-target"></select></label>
+        <label><span data-i18n="recortes.dibujar_sobre">Dibujar sobre</span> <select id="rc-plane"></select></label>
+        <label><span data-i18n="recortes.operacion">Operación</span> <select id="rc-op"><option value="subtract" data-i18n="recortes.restar">Restar</option><option value="union" data-i18n="recortes.unir">Unir</option></select></label>
+        <label><span data-i18n="recortes.espesor_mm">Espesor (mm)</span> <input id="rc-dist" type="number" min="0.5" max="200" step="0.5" value="25"></label>
+        <label><input id="rc-sym" type="checkbox" checked> <span data-i18n="recortes.simetrico_respecto_del_plano">Simétrico respecto del plano</span></label>
+        <button id="rc-open" data-i18n="recortes.abrir_el_editor">Abrir el editor</button>
       </div>
       <p id="rc-info" aria-live="polite"></p>
       <ul id="rc-list"></ul>
@@ -171,123 +172,123 @@
       </div>
 
       <div class="panel" data-panel="generar" hidden>
-        <h2>Generar</h2>
-        <button id="build" disabled>Generar</button> <span id="buildhint" class="hint"></span>
+        <h2 data-i18n="generar.generar">Generar</h2>
+        <button id="build" disabled data-i18n="generar.generar_2">Generar</button> <span id="buildhint" class="hint"></span>
         <details class="exp-opts" id="exp-opts" open>
-          <summary>Opciones de exportación</summary>
-          <label><input id="opt-orient" type="checkbox" checked> Apoyar las piezas en la cama (sentada, cabeza arriba, listas para el laminador)</label>
-          <label><input id="opt-flat" type="checkbox"> Modificar para imprimir sin soportes (aplana piernas y cola y gira los brazos)</label>
-          <label class="sub"><input id="opt-fill" type="checkbox"> Rellenar los muslos hasta la pelvis</label>
-          <label><input id="opt-autotol" type="checkbox" disabled> Corregir automáticamente las tolerancias de la cadera al generar (acorta el vástago o achica la cabeza del pasador si las dos cabezas quedan muy juntas)</label>
-          <p class="hint">Valen para «Generar» y para armar desde un catálogo. La altura del corte está en «Parámetros → Sin soportes». Cambiarlas deja la figura desactualizada: hay que generar de nuevo.</p>
+          <summary data-i18n="generar.opciones_de_exportacion">Opciones de exportación</summary>
+          <label><input id="opt-orient" type="checkbox" checked> <span data-i18n="generar.apoyar_las_piezas_en">Apoyar las piezas en la cama (sentada, cabeza arriba, listas para el laminador)</span></label>
+          <label><input id="opt-flat" type="checkbox"> <span data-i18n="generar.modificar_para_imprimir_sin">Modificar para imprimir sin soportes (aplana piernas y cola y gira los brazos)</span></label>
+          <label class="sub"><input id="opt-fill" type="checkbox"> <span data-i18n="generar.rellenar_los_muslos_hasta">Rellenar los muslos hasta la pelvis</span></label>
+          <label><input id="opt-autotol" type="checkbox" disabled> <span data-i18n="generar.corregir_automaticamente_las_tolerancias">Corregir automáticamente las tolerancias de la cadera al generar (acorta el vástago o achica la cabeza del pasador si las dos cabezas quedan muy juntas)</span></label>
+          <p class="hint" data-i18n="generar.valen_para_generar_y">Valen para «Generar» y para armar desde un catálogo. La altura del corte está en «Parámetros → Sin soportes». Cambiarlas deja la figura desactualizada: hay que generar de nuevo.</p>
         </details>
         <section id="pose" hidden>
-          <h3>Pose de la figura generada</h3>
+          <h3 data-i18n="generar.pose_de_la_figura">Pose de la figura generada</h3>
           <canvas id="pose-canvas" width="640" height="480"></canvas>
           <div class="barra">
-            <label>Cadera <input id="angle" type="range" min="0" max="95" step="1" value="90"> <output id="angle-out">90°</output></label>
-            <button data-pview="right">Costado</button><button data-pview="back">Frente</button><button data-pview="top">Arriba</button>
+            <label><span data-i18n="generar.cadera">Cadera</span> <input id="angle" type="range" min="0" max="95" step="1" value="90"> <output id="angle-out">90°</output></label>
+            <button data-pview="right" data-i18n="generar.costado">Costado</button><button data-pview="back" data-i18n="generar.frente">Frente</button><button data-pview="top" data-i18n="generar.arriba">Arriba</button>
           </div>
           <p id="poseinfo" aria-live="polite"></p>
         </section>
       </div>
 
       <div class="panel" data-panel="catalogo" hidden>
-        <h2>Armar desde un catálogo</h2>
-        <p class="hint"><a href="catalogo/">Explorar catálogos en línea</a>: piezas y héroes publicados por la comunidad.</p>
+        <h2 data-i18n="catalogo.armar_desde_un_catalogo">Armar desde un catálogo</h2>
+        <p class="hint" data-i18n="catalogo.explorar_catalogos_en_linea" data-i18n-html><a href="catalogo/">Explorar catálogos en línea</a>: piezas y héroes publicados por la comunidad.</p>
         <section id="armar">
 
-      <p class="hint">Sin STL ni proyecto: bajá un catálogo público de GitHub o elegí la carpeta de uno (la que contiene <code>linea.json</code>, <code>piezas/</code> y <code>figuras/</code> o <code>recetas/</code>), una figura, y descargá las piezas con su color y, si querés, el 3MF para Bambu Studio. El catálogo se arma en tu navegador: una carpeta no se sube a ningún lado y lo de GitHub solo se baja. Con color es más lento y usa mucha memoria (~2 GB): cerrá otras pestañas.</p>
+      <p class="hint" data-i18n="catalogo.sin_stl_ni_proyecto" data-i18n-html>Sin STL ni proyecto: bajá un catálogo público de GitHub o elegí la carpeta de uno (la que contiene <code>linea.json</code>, <code>piezas/</code> y <code>figuras/</code> o <code>recetas/</code>), una figura, y descargá las piezas con su color y, si querés, el 3MF para Bambu Studio. El catálogo se arma en tu navegador: una carpeta no se sube a ningún lado y lo de GitHub solo se baja. Con color es más lento y usa mucha memoria (~2 GB): cerrá otras pestañas.</p>
       <div class="barra">
-        <label>Repositorio de GitHub <input id="cat-gh" type="text" value="fschpp/action_figures" size="28" spellcheck="false" autocomplete="off" placeholder="dueño/repositorio[@rama]"></label>
-        <button id="cat-gh-load" type="button">Bajar de GitHub</button>
+        <label><span data-i18n="catalogo.repositorio_de_github">Repositorio de GitHub</span> <input id="cat-gh" type="text" value="fschpp/action_figures" size="28" spellcheck="false" autocomplete="off" placeholder="dueño/repositorio[@rama]" data-i18n-placeholder="catalogo.dueno_repositorio_rama"></label>
+        <button id="cat-gh-load" type="button" data-i18n="catalogo.bajar_de_github">Bajar de GitHub</button>
       </div>
-      <label>…o la carpeta del catálogo <input id="cat-dir" type="file" webkitdirectory multiple></label>
+      <label><span data-i18n="catalogo.o_la_carpeta_del">…o la carpeta del catálogo</span> <input id="cat-dir" type="file" webkitdirectory multiple></label>
       <p id="cat-info" class="hint" aria-live="polite"></p>
       <div id="cat-opts" hidden>
         <div class="barra">
-          <label>Figura <select id="cat-recipe"></select></label>
+          <label><span data-i18n="catalogo.figura">Figura</span> <select id="cat-recipe"></select></label>
         </div>
         <fieldset id="cat-colors" hidden>
-          <legend>Colores de esta figura (solo se pide lo que cambies)</legend>
+          <legend data-i18n="catalogo.colores_de_esta_figura">Colores de esta figura (solo se pide lo que cambies)</legend>
           <div id="cat-roles" class="barra"></div>
-          <button id="cat-reset" type="button">Volver a los colores de la receta</button>
+          <button id="cat-reset" type="button" data-i18n="catalogo.volver_a_los_colores">Volver a los colores de la receta</button>
         </fieldset>
         <div class="barra">
-          <label><input id="cat-bambu" type="checkbox" checked> 3MF para Bambu Studio</label>
-          <label>Colores como máximo <input id="cat-bambu-n" type="number" min="1" max="16" step="1" value="8"></label>
-          <label>Área mínima por color (%) <input id="cat-bambu-pct" type="number" min="0" max="99" step="0.1" value="0.5"></label>
+          <label><input id="cat-bambu" type="checkbox" checked> <span data-i18n="catalogo.3mf_para_bambu_studio">3MF para Bambu Studio</span></label>
+          <label><span data-i18n="catalogo.colores_como_maximo">Colores como máximo</span> <input id="cat-bambu-n" type="number" min="1" max="16" step="1" value="8"></label>
+          <label><span data-i18n="catalogo.area_minima_por_color">Área mínima por color (%)</span> <input id="cat-bambu-pct" type="number" min="0" max="99" step="0.1" value="0.5"></label>
         </div>
-        <button id="cat-build">Armar la figura</button>
+        <button id="cat-build" data-i18n="catalogo.armar_la_figura">Armar la figura</button>
       </div>
         </section>
         <section id="catalogar">
-          <h2>Catalogar la figura cortada</h2>
-          <p class="hint">Guarda en un catálogo las piezas de la figura abierta (cabeza, torso, brazo, pierna) con sus puertos, como «Catalogar esta figura…» del escritorio. Hace falta el STL, el proyecto con sus planos y siluetas, y un catálogo: abrí uno arriba o creá una línea nueva. La web no escribe en tu carpeta: al terminar bajá el catálogo en un ZIP.</p>
+          <h2 data-i18n="catalogo.catalogar_la_figura_cortada">Catalogar la figura cortada</h2>
+          <p class="hint" data-i18n="catalogo.guarda_en_un_catalogo">Guarda en un catálogo las piezas de la figura abierta (cabeza, torso, brazo, pierna) con sus puertos, como «Catalogar esta figura…» del escritorio. Hace falta el STL, el proyecto con sus planos y siluetas, y un catálogo: abrí uno arriba o creá una línea nueva. La web no escribe en tu carpeta: al terminar bajá el catálogo en un ZIP.</p>
           <div class="barra">
-            <label>Línea nueva <input id="cn-name" type="text" size="16" spellcheck="false" autocomplete="off" placeholder="p. ej. proceres-127"></label>
-            <label>Altura (mm) <input id="cn-h" type="number" value="100" min="1" max="1000" step="1"></label>
-            <button id="cn-create" type="button">Crear catálogo</button>
+            <label><span data-i18n="catalogo.linea_nueva">Línea nueva</span> <input id="cn-name" type="text" size="16" spellcheck="false" autocomplete="off" placeholder="p. ej. proceres-127" data-i18n-placeholder="catalogo.p_ej_proceres_127"></label>
+            <label><span data-i18n="catalogo.altura_mm">Altura (mm)</span> <input id="cn-h" type="number" value="100" min="1" max="1000" step="1"></label>
+            <button id="cn-create" type="button" data-i18n="catalogo.crear_catalogo">Crear catálogo</button>
           </div>
-          <button id="cn-open" type="button">Catalogar esta figura…</button> <span id="cn-hint" class="hint"></span>
+          <button id="cn-open" type="button" data-i18n="catalogo.catalogar_esta_figura">Catalogar esta figura…</button> <span id="cn-hint" class="hint"></span>
           <fieldset id="cn-opts" hidden>
             <legend id="cn-prefix">Piezas que se guardan</legend>
             <div id="cn-places"></div>
-            <label><input id="cn-newv" type="checkbox"> Guardar como versión nueva si la pieza ya está</label>
+            <label><input id="cn-newv" type="checkbox"> <span data-i18n="catalogo.guardar_como_version_nueva">Guardar como versión nueva si la pieza ya está</span></label>
             <p id="cn-note" class="hint"></p>
-            <button id="cn-go" type="button">Catalogar</button>
+            <button id="cn-go" type="button" data-i18n="catalogo.catalogar">Catalogar</button>
           </fieldset>
           <div id="cn-result" hidden>
             <p id="cn-done" class="hint"></p>
             <ul id="cn-list"></ul>
-            <button id="cn-zip" type="button">Bajar el catálogo (ZIP)</button>
+            <button id="cn-zip" type="button" data-i18n="catalogo.bajar_el_catalogo_zip">Bajar el catálogo (ZIP)</button>
           </div>
         </section>
       </div>
 
       <div class="panel" data-panel="probetas" hidden>
-        <h2>Probetas de calibración</h2>
+        <h2 data-i18n="probetas.probetas_de_calibracion">Probetas de calibración</h2>
         <section id="probetas">
 
-      <p class="hint">Placas chicas para imprimir antes de la figura y elegir la holgura que mejor funciona en tu impresora.</p>
-      <label>Tipo
+      <p class="hint" data-i18n="probetas.placas_chicas_para_imprimir">Placas chicas para imprimir antes de la figura y elegir la holgura que mejor funciona en tu impresora.</p>
+      <label><span data-i18n="probetas.tipo">Tipo</span>
         <select id="pb-tipo">
-          <option value="hongo">Hongo (cadera / hombro)</option>
-          <option value="bisagra">Bisagra (rodilla / codo)</option>
-          <option value="clic">Clic (disco con muescas)</option>
+          <option value="hongo" data-i18n="probetas.hongo_cadera_hombro">Hongo (cadera / hombro)</option>
+          <option value="bisagra" data-i18n="probetas.bisagra_rodilla_codo">Bisagra (rodilla / codo)</option>
+          <option value="clic" data-i18n="probetas.clic_disco_con_muescas">Clic (disco con muescas)</option>
         </select>
       </label>
-      <label id="pb-boq-l" hidden>Boquilla (mm) <input id="pb-boq" type="number" step="0.1" min="0.2" max="1.2" value="0.4"></label>
-      <button id="pb-gen">Generar probetas</button>
+      <label id="pb-boq-l" hidden><span data-i18n="probetas.boquilla_mm">Boquilla (mm)</span> <input id="pb-boq" type="number" step="0.1" min="0.2" max="1.2" value="0.4"></label>
+      <button id="pb-gen" data-i18n="probetas.generar_probetas">Generar probetas</button>
       <p id="pb-res" hidden><a id="pb-dl" download="probetas.zip">Descargar probetas</a></p>
       <pre id="pb-txt" hidden></pre>
         </section>
       </div>
 
       <div class="panel" data-panel="perfiles" hidden>
-        <h2>Perfil de línea</h2>
+        <h2 data-i18n="perfiles.perfil_de_linea">Perfil de línea</h2>
         <section id="perfiles">
 
-      <p class="hint">Un perfil guarda los parámetros comunes de una línea de figuras (altura de referencia, holgura, pasadores, pose, margen) para no repetirlos en cada personaje. Se guarda en este navegador; exportalo para llevarlo a otro equipo.</p>
+      <p class="hint" data-i18n="perfiles.un_perfil_guarda_los">Un perfil guarda los parámetros comunes de una línea de figuras (altura de referencia, holgura, pasadores, pose, margen) para no repetirlos en cada personaje. Se guarda en este navegador; exportalo para llevarlo a otro equipo.</p>
       <div class="barra">
-        <label>Nombre <input id="pf-name" type="text" maxlength="60" placeholder="p. ej. Héroes 13 cm"></label>
-        <button id="pf-save" disabled>Guardar los parámetros del proyecto cargado</button>
+        <label><span data-i18n="perfiles.nombre">Nombre</span> <input id="pf-name" type="text" maxlength="60" placeholder="p. ej. Héroes 13 cm" data-i18n-placeholder="perfiles.p_ej_heroes_13"></label>
+        <button id="pf-save" disabled data-i18n="perfiles.guardar_los_parametros_del">Guardar los parámetros del proyecto cargado</button>
       </div>
       <div class="barra">
-        <label>Perfiles guardados <select id="pf-list"></select></label>
-        <button id="pf-apply" disabled>Aplicar al proyecto cargado</button>
-        <button id="pf-del" disabled>Eliminar</button>
+        <label><span data-i18n="perfiles.perfiles_guardados">Perfiles guardados</span> <select id="pf-list"></select></label>
+        <button id="pf-apply" disabled data-i18n="perfiles.aplicar_al_proyecto_cargado">Aplicar al proyecto cargado</button>
+        <button id="pf-del" disabled data-i18n="perfiles.eliminar">Eliminar</button>
       </div>
       <div class="barra">
-        <button id="pf-export" disabled>Exportar perfiles</button>
-        <label>Importar (perfiles exportados o el <code>linea.json</code> de un catálogo) <input id="pf-import" type="file" accept=".json"></label>
+        <button id="pf-export" disabled data-i18n="perfiles.exportar_perfiles">Exportar perfiles</button>
+        <label><span data-i18n="perfiles.importar" data-i18n-html>Importar (perfiles exportados o el <code>linea.json</code> de un catálogo)</span> <input id="pf-import" type="file" accept=".json"></label>
       </div>
       <p id="pf-info" class="hint" aria-live="polite"></p>
         </section>
       </div>
       <div class="resultado">
         <p id="result" hidden><a id="download" download="figura.zip">Descargar ZIP</a></p>
-        <h3 id="reph" hidden>Informe de validación</h3>
+        <h3 id="reph" hidden data-i18n="pagina.informe_de_validacion">Informe de validación</h3>
         <pre id="report" hidden></pre>
       </div>
     </aside>
@@ -298,11 +299,11 @@
       <p id="pickinfo" aria-live="polite"></p>
       <progress id="bar" max="100" value="0" hidden></progress>
       <p id="stage" aria-live="polite"></p>
-      <button id="cancel" type="button" hidden>Cancelar</button>
+      <button id="cancel" type="button" hidden data-i18n="estado.cancelar">Cancelar</button>
       <button id="log-toggle" type="button" aria-expanded="false">Registro ▴</button>
       <span class="verbar">
         <span id="version-label">Versión: …</span>
-        <button id="check-update" type="button">Buscar actualización</button>
+        <button id="check-update" type="button" data-i18n="estado.buscar_actualizacion">Buscar actualización</button>
         <span id="update-status" aria-live="polite"></span>
       </span>
     </div>

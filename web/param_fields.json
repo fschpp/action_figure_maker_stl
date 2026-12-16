@@ -1,6 +1,6 @@
 {
  "format": "afm-param-fields",
- "version": 1,
+ "version": 2,
  "groups": [
   "Generales",
   "Pasador de hombro",
@@ -12,6 +12,30 @@
   "Pie articulado",
   "Sin soportes"
  ],
+ "groups_tr": {
+  "en": [
+   "General",
+   "Shoulder pin",
+   "Hip pin",
+   "Click mechanism",
+   "Knee / elbow",
+   "Waist",
+   "Articulated hand",
+   "Articulated foot",
+   "No supports"
+  ],
+  "pt": [
+   "Gerais",
+   "Pino do ombro",
+   "Pino do quadril",
+   "Mecanismo de clique",
+   "Joelho / cotovelo",
+   "Cintura",
+   "Mão articulada",
+   "Pé articulado",
+   "Sem suportes"
+  ]
+ },
  "fields": [
   {
    "key": "clearance",
@@ -23,7 +47,19 @@
    "step": 0.05,
    "dec": 2,
    "bool": false,
-   "default": 0.5
+   "default": 0.5,
+   "tr": {
+    "en": {
+     "label": "Limb–cavity clearance (mm)",
+     "help": "Free space between the moving part and the cavity it sits in. Higher: it turns freely and prints without seizing, but has some play. Lower: a tighter fit, but it can stick if the printer is not accurate.",
+     "group": "General"
+    },
+    "pt": {
+     "label": "Folga membro–cavidade (mm)",
+     "help": "Espaço livre entre a peça que se move e a cavidade onde ela entra. Maior: gira solta e imprime sem travar, mas fica com folga. Menor: encaixa melhor, mas pode ficar presa se a impressora não for precisa.",
+     "group": "Gerais"
+    }
+   }
   },
   {
    "key": "burr",
@@ -35,7 +71,19 @@
    "step": 0.05,
    "dec": 2,
    "bool": false,
-   "default": 0.66
+   "default": 0.66,
+   "tr": {
+    "en": {
+     "label": "Burr to shave off the face (mm)",
+     "help": "How much the edge of the contact face between body and limb is shaved so print burrs do not stop them from fitting together. Higher: fits more easily, but leaves a small step.",
+     "group": "General"
+    },
+    "pt": {
+     "label": "Rebarba a rebaixar na face (mm)",
+     "help": "Quanto se rebaixa a borda da face de contato entre o corpo e o membro para que a rebarba da impressão não impeça o encaixe. Maior: encaixa com mais facilidade, mas deixa um pequeno degrau.",
+     "group": "Gerais"
+    }
+   }
   },
   {
    "key": "sit_angle",
@@ -47,7 +95,19 @@
    "step": 5.0,
    "dec": 0,
    "bool": false,
-   "default": 90.0
+   "default": 90.0,
+   "tr": {
+    "en": {
+     "label": "Seated pose angle (°)",
+     "help": "Hip angle at which the figure is printed and previewed sitting. 0° = legs down, 90° = thighs horizontal. It also sets how far the torso is carved so the leg can bend.",
+     "group": "General"
+    },
+    "pt": {
+     "label": "Ângulo da pose sentada (°)",
+     "help": "Ângulo do quadril com que a figura é impressa e pré-visualizada sentada. 0° = pernas para baixo, 90° = coxas horizontais. Também define até onde o tronco é esculpido para a perna poder flexionar.",
+     "group": "Gerais"
+    }
+   }
   },
   {
    "key": "flat_depth",
@@ -59,7 +119,19 @@
    "step": 0.1,
    "dec": 1,
    "bool": false,
-   "default": 1.0
+   "default": 1.0,
+   "tr": {
+    "en": {
+     "label": "Cut against the print bed: height above the bed (mm)",
+     "help": "Height above the lowest point of the tail at which the figure is cut to lie flat on the bed (support-free printing). Higher: a wider, steadier base, but more of the figure is lost.",
+     "group": "No supports"
+    },
+    "pt": {
+     "label": "Corte contra a mesa de impressão: altura sobre a mesa (mm)",
+     "help": "Altura sobre o ponto mais baixo da cauda em que a figura é cortada para ficar plana na mesa (impressão sem suportes). Maior: base mais larga e estável, mas perde-se mais da figura.",
+     "group": "Sem suportes"
+    }
+   }
   },
   {
    "key": "torso_mirror",
@@ -71,7 +143,19 @@
    "step": 1.0,
    "dec": 0,
    "bool": true,
-   "default": true
+   "default": true,
+   "tr": {
+    "en": {
+     "label": "Mirrored torso",
+     "help": "Makes the torso symmetric by copying one half onto the other. Off: the torso is kept as it comes in the STL, even if it is asymmetric.",
+     "group": "General"
+    },
+    "pt": {
+     "label": "Torso espelhado",
+     "help": "Deixa o tronco simétrico copiando uma metade na outra. Desligado: o tronco é mantido como vem no STL, mesmo que seja assimétrico.",
+     "group": "Gerais"
+    }
+   }
   },
   {
    "key": "hip_margin",
@@ -83,7 +167,19 @@
    "step": 1.0,
    "dec": 0,
    "bool": false,
-   "default": 5.0
+   "default": 5.0,
+   "tr": {
+    "en": {
+     "label": "Hip limit margin (°)",
+     "help": "Extra degrees, beyond the sitting pose, that the torso is carved so the leg can bend. Higher: the leg turns further before colliding, but more torso material is removed.",
+     "group": "General"
+    },
+    "pt": {
+     "label": "Margem do limite do quadril (°)",
+     "help": "Graus extras, além da pose sentada, em que o tronco é esculpido para a perna poder flexionar. Maior: a perna gira mais antes de bater, mas se retira mais material do tronco.",
+     "group": "Gerais"
+    }
+   }
   },
   {
    "key": "waist_pin.shaft_d",
@@ -95,7 +191,19 @@
    "step": 0.1,
    "dec": 1,
    "bool": false,
-   "default": 6.0
+   "default": 6.0,
+   "tr": {
+    "en": {
+     "label": "Waist: shaft Ø (mm)",
+     "help": "Diameter of the shaft (the thin part) of the waist pin. Higher: a stronger pin, but it needs more room and leaves less wall. Lower: weaker. If it does not fit in the part, it shrinks by itself.",
+     "group": "Waist"
+    },
+    "pt": {
+     "label": "Cintura: Ø da haste (mm)",
+     "help": "Diâmetro da haste (a parte fina) do pino da cintura. Maior: pino mais resistente, mas precisa de mais espaço e deixa menos parede. Menor: mais fraco. Se não couber na peça, diminui sozinho.",
+     "group": "Cintura"
+    }
+   }
   },
   {
    "key": "waist_pin.shaft_len",
@@ -107,7 +215,19 @@
    "step": 0.1,
    "dec": 1,
    "bool": false,
-   "default": 3.0
+   "default": 3.0,
+   "tr": {
+    "en": {
+     "label": "Waist: shaft length (mm)",
+     "help": "Shaft length of the waist pin: the distance between the part and the head. It sets the wall left behind the head (length − 2·clearance). Higher: a thicker wall, but the joint sits further apart.",
+     "group": "Waist"
+    },
+    "pt": {
+     "label": "Cintura: comprimento da haste (mm)",
+     "help": "Comprimento da haste do pino da cintura: a distância entre a peça e a cabeça. Define a parede que fica atrás da cabeça (comprimento − 2·folga). Maior: parede mais grossa, mas a articulação fica mais afastada.",
+     "group": "Cintura"
+    }
+   }
   },
   {
    "key": "waist_pin.head_d",
@@ -119,7 +239,19 @@
    "step": 0.1,
    "dec": 1,
    "bool": false,
-   "default": 10.0
+   "default": 10.0,
+   "tr": {
+    "en": {
+     "label": "Waist: head Ø (mm)",
+     "help": "Diameter of the head (the mushroom) of the waist pin, which keeps it from coming out. It has to be much larger than the shaft to retain (ratio of 1.6 or more). Higher: holds better, but needs more room.",
+     "group": "Waist"
+    },
+    "pt": {
+     "label": "Cintura: Ø da cabeça (mm)",
+     "help": "Diâmetro da cabeça (o cogumelo) do pino da cintura, que impede que ele saia. Precisa ser bem maior que a haste para reter (relação de 1,6 ou mais). Maior: segura melhor, mas pede mais espaço.",
+     "group": "Cintura"
+    }
+   }
   },
   {
    "key": "waist_pin.head_h",
@@ -131,7 +263,19 @@
    "step": 0.05,
    "dec": 2,
    "bool": false,
-   "default": 3.0
+   "default": 3.0,
+   "tr": {
+    "en": {
+     "label": "Waist: head height (mm)",
+     "help": "Height of the head of the waist pin. Higher: a sturdier head that does not break, but more material and more overhang when printing. Lower: prints better, but is more fragile.",
+     "group": "Waist"
+    },
+    "pt": {
+     "label": "Cintura: altura da cabeça (mm)",
+     "help": "Altura da cabeça do pino da cintura. Maior: cabeça mais firme, que não quebra, mas mais material e mais balanço ao imprimir. Menor: imprime melhor, mas é mais frágil.",
+     "group": "Cintura"
+    }
+   }
   },
   {
    "key": "waist_twist",
@@ -143,7 +287,19 @@
    "step": 5.0,
    "dec": 0,
    "bool": false,
-   "default": 45.0
+   "default": 45.0,
+   "tr": {
+    "en": {
+     "label": "Waist: free rotation to each side to validate (°)",
+     "help": "Angle the chest must be able to turn to each side of the waist without colliding. The engine checks it every 5°. Higher: more turn is required; if something collides earlier, the report gives the maximum possible.",
+     "group": "Waist"
+    },
+    "pt": {
+     "label": "Cintura: giro livre para cada lado a validar (°)",
+     "help": "Ângulo que o peito deve poder girar para cada lado da cintura sem bater. O motor confere a cada 5°. Maior: exige-se mais giro; se algo bater antes, o relatório indica o máximo possível.",
+     "group": "Cintura"
+    }
+   }
   },
   {
    "key": "shoulder_pin.shaft_d",
@@ -155,7 +311,19 @@
    "step": 0.1,
    "dec": 1,
    "bool": false,
-   "default": 4.1
+   "default": 4.1,
+   "tr": {
+    "en": {
+     "label": "Shoulder: shaft Ø (mm)",
+     "help": "Diameter of the shaft (the thin part) of the shoulder pin. Higher: a stronger pin, but it needs more room and leaves less wall. Lower: weaker. If it does not fit in the part, it shrinks by itself.",
+     "group": "Shoulder pin"
+    },
+    "pt": {
+     "label": "Ombro: Ø da haste (mm)",
+     "help": "Diâmetro da haste (a parte fina) do pino do ombro. Maior: pino mais resistente, mas precisa de mais espaço e deixa menos parede. Menor: mais fraco. Se não couber na peça, diminui sozinho.",
+     "group": "Pino do ombro"
+    }
+   }
   },
   {
    "key": "shoulder_pin.shaft_len",
@@ -167,7 +335,19 @@
    "step": 0.1,
    "dec": 1,
    "bool": false,
-   "default": 2.5
+   "default": 2.5,
+   "tr": {
+    "en": {
+     "label": "Shoulder: shaft length (mm)",
+     "help": "Shaft length of the shoulder pin: the distance between the part and the head. It sets the wall left behind the head (length − 2·clearance). Higher: a thicker wall, but the joint sits further apart.",
+     "group": "Shoulder pin"
+    },
+    "pt": {
+     "label": "Ombro: comprimento da haste (mm)",
+     "help": "Comprimento da haste do pino do ombro: a distância entre a peça e a cabeça. Define a parede que fica atrás da cabeça (comprimento − 2·folga). Maior: parede mais grossa, mas a articulação fica mais afastada.",
+     "group": "Pino do ombro"
+    }
+   }
   },
   {
    "key": "shoulder_pin.head_d",
@@ -179,7 +359,19 @@
    "step": 0.1,
    "dec": 1,
    "bool": false,
-   "default": 6.6
+   "default": 6.6,
+   "tr": {
+    "en": {
+     "label": "Shoulder: head Ø (mm)",
+     "help": "Diameter of the head (the mushroom) of the shoulder pin, which keeps it from coming out. It has to be much larger than the shaft to retain (ratio of 1.6 or more). Higher: holds better, but needs more room.",
+     "group": "Shoulder pin"
+    },
+    "pt": {
+     "label": "Ombro: Ø da cabeça (mm)",
+     "help": "Diâmetro da cabeça (o cogumelo) do pino do ombro, que impede que ele saia. Precisa ser bem maior que a haste para reter (relação de 1,6 ou mais). Maior: segura melhor, mas pede mais espaço.",
+     "group": "Pino do ombro"
+    }
+   }
   },
   {
    "key": "shoulder_pin.head_h",
@@ -191,7 +383,19 @@
    "step": 0.05,
    "dec": 2,
    "bool": false,
-   "default": 1.65
+   "default": 1.65,
+   "tr": {
+    "en": {
+     "label": "Shoulder: head height (mm)",
+     "help": "Height of the head of the shoulder pin. Higher: a sturdier head that does not break, but more material and more overhang when printing. Lower: prints better, but is more fragile.",
+     "group": "Shoulder pin"
+    },
+    "pt": {
+     "label": "Ombro: altura da cabeça (mm)",
+     "help": "Altura da cabeça do pino do ombro. Maior: cabeça mais firme, que não quebra, mas mais material e mais balanço ao imprimir. Menor: imprime melhor, mas é mais frágil.",
+     "group": "Pino do ombro"
+    }
+   }
   },
   {
    "key": "hand_pin.shaft_d",
@@ -203,7 +407,19 @@
    "step": 0.1,
    "dec": 1,
    "bool": false,
-   "default": 3.0
+   "default": 3.0,
+   "tr": {
+    "en": {
+     "label": "Articulated hand: shaft Ø (mm)",
+     "help": "Diameter of the shaft (the thin part) of the articulated hand pin. Higher: a stronger pin, but it needs more room and leaves less wall. Lower: weaker. If it does not fit in the part, it shrinks by itself.",
+     "group": "Articulated hand"
+    },
+    "pt": {
+     "label": "Mão articulada: Ø da haste (mm)",
+     "help": "Diâmetro da haste (a parte fina) do pino da mão articulada. Maior: pino mais resistente, mas precisa de mais espaço e deixa menos parede. Menor: mais fraco. Se não couber na peça, diminui sozinho.",
+     "group": "Mão articulada"
+    }
+   }
   },
   {
    "key": "hand_pin.shaft_len",
@@ -215,7 +431,19 @@
    "step": 0.1,
    "dec": 1,
    "bool": false,
-   "default": 2.4
+   "default": 2.4,
+   "tr": {
+    "en": {
+     "label": "Articulated hand: shaft length (mm)",
+     "help": "Shaft length of the articulated hand pin: the distance between the part and the head. It sets the wall left behind the head (length − 2·clearance). Higher: a thicker wall, but the joint sits further apart.",
+     "group": "Articulated hand"
+    },
+    "pt": {
+     "label": "Mão articulada: comprimento da haste (mm)",
+     "help": "Comprimento da haste do pino da mão articulada: a distância entre a peça e a cabeça. Define a parede que fica atrás da cabeça (comprimento − 2·folga). Maior: parede mais grossa, mas a articulação fica mais afastada.",
+     "group": "Mão articulada"
+    }
+   }
   },
   {
    "key": "hand_pin.head_d",
@@ -227,7 +455,19 @@
    "step": 0.1,
    "dec": 1,
    "bool": false,
-   "default": 4.6
+   "default": 4.6,
+   "tr": {
+    "en": {
+     "label": "Articulated hand: head Ø (mm)",
+     "help": "Diameter of the head (the mushroom) of the articulated hand pin, which keeps it from coming out. It has to be much larger than the shaft to retain (ratio of 1.6 or more). Higher: holds better, but needs more room.",
+     "group": "Articulated hand"
+    },
+    "pt": {
+     "label": "Mão articulada: Ø da cabeça (mm)",
+     "help": "Diâmetro da cabeça (o cogumelo) do pino da mão articulada, que impede que ele saia. Precisa ser bem maior que a haste para reter (relação de 1,6 ou mais). Maior: segura melhor, mas pede mais espaço.",
+     "group": "Mão articulada"
+    }
+   }
   },
   {
    "key": "hand_pin.head_h",
@@ -239,7 +479,19 @@
    "step": 0.05,
    "dec": 2,
    "bool": false,
-   "default": 1.2
+   "default": 1.2,
+   "tr": {
+    "en": {
+     "label": "Articulated hand: head height (mm)",
+     "help": "Height of the head of the articulated hand pin. Higher: a sturdier head that does not break, but more material and more overhang when printing. Lower: prints better, but is more fragile.",
+     "group": "Articulated hand"
+    },
+    "pt": {
+     "label": "Mão articulada: altura da cabeça (mm)",
+     "help": "Altura da cabeça do pino da mão articulada. Maior: cabeça mais firme, que não quebra, mas mais material e mais balanço ao imprimir. Menor: imprime melhor, mas é mais frágil.",
+     "group": "Mão articulada"
+    }
+   }
   },
   {
    "key": "foot_pin.shaft_d",
@@ -251,7 +503,19 @@
    "step": 0.1,
    "dec": 1,
    "bool": false,
-   "default": 4.0
+   "default": 4.0,
+   "tr": {
+    "en": {
+     "label": "Articulated foot: shaft Ø (mm)",
+     "help": "Diameter of the shaft (the thin part) of the articulated foot pin. Higher: a stronger pin, but it needs more room and leaves less wall. Lower: weaker. If it does not fit in the part, it shrinks by itself.",
+     "group": "Articulated foot"
+    },
+    "pt": {
+     "label": "Pé articulado: Ø da haste (mm)",
+     "help": "Diâmetro da haste (a parte fina) do pino do pé articulado. Maior: pino mais resistente, mas precisa de mais espaço e deixa menos parede. Menor: mais fraco. Se não couber na peça, diminui sozinho.",
+     "group": "Pé articulado"
+    }
+   }
   },
   {
    "key": "foot_pin.shaft_len",
@@ -263,7 +527,19 @@
    "step": 0.1,
    "dec": 1,
    "bool": false,
-   "default": 3.2
+   "default": 3.2,
+   "tr": {
+    "en": {
+     "label": "Articulated foot: shaft length (mm)",
+     "help": "Shaft length of the articulated foot pin: the distance between the part and the head. It sets the wall left behind the head (length − 2·clearance). Higher: a thicker wall, but the joint sits further apart.",
+     "group": "Articulated foot"
+    },
+    "pt": {
+     "label": "Pé articulado: comprimento da haste (mm)",
+     "help": "Comprimento da haste do pino do pé articulado: a distância entre a peça e a cabeça. Define a parede que fica atrás da cabeça (comprimento − 2·folga). Maior: parede mais grossa, mas a articulação fica mais afastada.",
+     "group": "Pé articulado"
+    }
+   }
   },
   {
    "key": "foot_pin.head_d",
@@ -275,7 +551,19 @@
    "step": 0.1,
    "dec": 1,
    "bool": false,
-   "default": 6.1
+   "default": 6.1,
+   "tr": {
+    "en": {
+     "label": "Articulated foot: head Ø (mm)",
+     "help": "Diameter of the head (the mushroom) of the articulated foot pin, which keeps it from coming out. It has to be much larger than the shaft to retain (ratio of 1.6 or more). Higher: holds better, but needs more room.",
+     "group": "Articulated foot"
+    },
+    "pt": {
+     "label": "Pé articulado: Ø da cabeça (mm)",
+     "help": "Diâmetro da cabeça (o cogumelo) do pino do pé articulado, que impede que ele saia. Precisa ser bem maior que a haste para reter (relação de 1,6 ou mais). Maior: segura melhor, mas pede mais espaço.",
+     "group": "Pé articulado"
+    }
+   }
   },
   {
    "key": "foot_pin.head_h",
@@ -287,7 +575,19 @@
    "step": 0.05,
    "dec": 2,
    "bool": false,
-   "default": 1.6
+   "default": 1.6,
+   "tr": {
+    "en": {
+     "label": "Articulated foot: head height (mm)",
+     "help": "Height of the head of the articulated foot pin. Higher: a sturdier head that does not break, but more material and more overhang when printing. Lower: prints better, but is more fragile.",
+     "group": "Articulated foot"
+    },
+    "pt": {
+     "label": "Pé articulado: altura da cabeça (mm)",
+     "help": "Altura da cabeça do pino do pé articulado. Maior: cabeça mais firme, que não quebra, mas mais material e mais balanço ao imprimir. Menor: imprime melhor, mas é mais frágil.",
+     "group": "Pé articulado"
+    }
+   }
   },
   {
    "key": "hip_pin.shaft_d",
@@ -299,7 +599,19 @@
    "step": 0.1,
    "dec": 1,
    "bool": false,
-   "default": 5.0
+   "default": 5.0,
+   "tr": {
+    "en": {
+     "label": "Hip: shaft Ø (mm)",
+     "help": "Diameter of the shaft (the thin part) of the hip pin. Higher: a stronger pin, but it needs more room and leaves less wall. Lower: weaker. If it does not fit in the part, it shrinks by itself.",
+     "group": "Hip pin"
+    },
+    "pt": {
+     "label": "Quadril: Ø da haste (mm)",
+     "help": "Diâmetro da haste (a parte fina) do pino do quadril. Maior: pino mais resistente, mas precisa de mais espaço e deixa menos parede. Menor: mais fraco. Se não couber na peça, diminui sozinho.",
+     "group": "Pino do quadril"
+    }
+   }
   },
   {
    "key": "hip_pin.shaft_len",
@@ -311,7 +623,19 @@
    "step": 0.1,
    "dec": 1,
    "bool": false,
-   "default": 4.1
+   "default": 4.1,
+   "tr": {
+    "en": {
+     "label": "Hip: shaft length (mm)",
+     "help": "Shaft length of the hip pin: the distance between the part and the head. It sets the wall left behind the head (length − 2·clearance). Higher: a thicker wall, but the joint sits further apart.",
+     "group": "Hip pin"
+    },
+    "pt": {
+     "label": "Quadril: comprimento da haste (mm)",
+     "help": "Comprimento da haste do pino do quadril: a distância entre a peça e a cabeça. Define a parede que fica atrás da cabeça (comprimento − 2·folga). Maior: parede mais grossa, mas a articulação fica mais afastada.",
+     "group": "Pino do quadril"
+    }
+   }
   },
   {
    "key": "hip_pin.head_d",
@@ -323,7 +647,19 @@
    "step": 0.1,
    "dec": 1,
    "bool": false,
-   "default": 6.6
+   "default": 6.6,
+   "tr": {
+    "en": {
+     "label": "Hip: head Ø (mm)",
+     "help": "Diameter of the head (the mushroom) of the hip pin, which keeps it from coming out. It has to be much larger than the shaft to retain (ratio of 1.6 or more). Higher: holds better, but needs more room.",
+     "group": "Hip pin"
+    },
+    "pt": {
+     "label": "Quadril: Ø da cabeça (mm)",
+     "help": "Diâmetro da cabeça (o cogumelo) do pino do quadril, que impede que ele saia. Precisa ser bem maior que a haste para reter (relação de 1,6 ou mais). Maior: segura melhor, mas pede mais espaço.",
+     "group": "Pino do quadril"
+    }
+   }
   },
   {
    "key": "hip_pin.head_h",
@@ -335,7 +671,19 @@
    "step": 0.05,
    "dec": 2,
    "bool": false,
-   "default": 2.5
+   "default": 2.5,
+   "tr": {
+    "en": {
+     "label": "Hip: head height (mm)",
+     "help": "Height of the head of the hip pin. Higher: a sturdier head that does not break, but more material and more overhang when printing. Lower: prints better, but is more fragile.",
+     "group": "Hip pin"
+    },
+    "pt": {
+     "label": "Quadril: altura da cabeça (mm)",
+     "help": "Altura da cabeça do pino do quadril. Maior: cabeça mais firme, que não quebra, mas mais material e mais balanço ao imprimir. Menor: imprime melhor, mas é mais frágil.",
+     "group": "Pino do quadril"
+    }
+   }
   },
   {
    "key": "shoulder_detent",
@@ -347,7 +695,19 @@
    "step": 1.0,
    "dec": 0,
    "bool": true,
-   "default": false
+   "default": false,
+   "tr": {
+    "en": {
+     "label": "Shoulder: click mechanism",
+     "help": "Adds a click mechanism to the shoulder: a notched disc on the arm and two tabs on the torso that lock it at certain angles. Off: only the mushroom pin, which turns freely.",
+     "group": "Click mechanism"
+    },
+    "pt": {
+     "label": "Ombro: mecanismo de clique",
+     "help": "Adiciona ao ombro um mecanismo de clique: um disco com entalhes no braço e duas linguetas no tronco que o travam em certos ângulos. Desligado: só o pino de cogumelo, que gira solto.",
+     "group": "Mecanismo de clique"
+    }
+   }
   },
   {
    "key": "hip_detent",
@@ -359,7 +719,19 @@
    "step": 1.0,
    "dec": 0,
    "bool": true,
-   "default": false
+   "default": false,
+   "tr": {
+    "en": {
+     "label": "Hip: click mechanism",
+     "help": "Adds a click mechanism to the hip: a notched disc on the leg and two tabs on the torso that lock it at certain angles. Off: only the mushroom pin, which turns freely.",
+     "group": "Click mechanism"
+    },
+    "pt": {
+     "label": "Quadril: mecanismo de clique",
+     "help": "Adiciona ao quadril um mecanismo de clique: um disco com entalhes na perna e duas linguetas no tronco que o travam em certos ângulos. Desligado: só o pino de cogumelo, que gira solto.",
+     "group": "Mecanismo de clique"
+    }
+   }
   },
   {
    "key": "detent.n_notches",
@@ -371,7 +743,19 @@
    "step": 1.0,
    "dec": 0,
    "bool": false,
-   "default": 4
+   "default": 4,
+   "tr": {
+    "en": {
+     "label": "Click: number of notches",
+     "help": "Number of notches on the disc, that is, how many click positions there are per turn (4 = one every 90°). More notches: more positions, but smaller and more delicate.",
+     "group": "Click mechanism"
+    },
+    "pt": {
+     "label": "Clique: quantidade de entalhes",
+     "help": "Quantidade de entalhes do disco, ou seja, quantas posições com clique há por volta (4 = uma a cada 90°). Mais entalhes: mais posições, mas menores e mais delicadas.",
+     "group": "Mecanismo de clique"
+    }
+   }
   },
   {
    "key": "detent.disc_d",
@@ -383,7 +767,19 @@
    "step": 0.1,
    "dec": 1,
    "bool": false,
-   "default": 8.0
+   "default": 8.0,
+   "tr": {
+    "en": {
+     "label": "Click: disc Ø (mm)",
+     "help": "Diameter of the notched disc. Higher: deeper notches and a firmer click, but it needs more room in the shoulder or hip.",
+     "group": "Click mechanism"
+    },
+    "pt": {
+     "label": "Clique: Ø do disco (mm)",
+     "help": "Diâmetro do disco com entalhes. Maior: entalhes mais profundos e clique mais firme, mas precisa de mais espaço no ombro ou no quadril.",
+     "group": "Mecanismo de clique"
+    }
+   }
   },
   {
    "key": "detent.disc_h",
@@ -395,7 +791,19 @@
    "step": 0.1,
    "dec": 1,
    "bool": false,
-   "default": 2.5
+   "default": 2.5,
+   "tr": {
+    "en": {
+     "label": "Click: disc height (mm)",
+     "help": "Thickness of the disc. Higher: a stronger disc and more support for the tab tip, but the assembly takes up more length.",
+     "group": "Click mechanism"
+    },
+    "pt": {
+     "label": "Clique: altura do disco (mm)",
+     "help": "Espessura do disco. Maior: disco mais resistente e mais apoio para a ponta da lingueta, mas o conjunto ocupa mais comprimento.",
+     "group": "Mecanismo de clique"
+    }
+   }
   },
   {
    "key": "detent.notch_depth",
@@ -407,7 +815,19 @@
    "step": 0.05,
    "dec": 2,
    "bool": false,
-   "default": 0.8
+   "default": 0.8,
+   "tr": {
+    "en": {
+     "label": "Click: notch depth (mm)",
+     "help": "Depth of each notch. Higher: a more marked click, but the tab bends more and works harder. Lower: a soft click that is easy to overcome.",
+     "group": "Click mechanism"
+    },
+    "pt": {
+     "label": "Clique: profundidade do entalhe (mm)",
+     "help": "Profundidade de cada entalhe. Maior: clique mais marcado, mas a lingueta flexiona mais e se esforça mais. Menor: clique suave e fácil de vencer.",
+     "group": "Mecanismo de clique"
+    }
+   }
   },
   {
    "key": "detent.flank_deg",
@@ -419,7 +839,19 @@
    "step": 1.0,
    "dec": 0,
    "bool": false,
-   "default": 30.0
+   "default": 30.0,
+   "tr": {
+    "en": {
+     "label": "Click: flank angle (°)",
+     "help": "Slope of the notch walls. Higher: steeper flanks, so the click is harder to overcome. Lower: gentle flanks, the joint turns with less effort and the click is weaker.",
+     "group": "Click mechanism"
+    },
+    "pt": {
+     "label": "Clique: ângulo do flanco (°)",
+     "help": "Inclinação das paredes do entalhe. Maior: flancos mais inclinados, o clique custa mais a vencer. Menor: flancos suaves, a articulação gira com menos esforço e o clique é mais fraco.",
+     "group": "Mecanismo de clique"
+    }
+   }
   },
   {
    "key": "detent.tip_r",
@@ -431,7 +863,19 @@
    "step": 0.05,
    "dec": 2,
    "bool": false,
-   "default": 0.7
+   "default": 0.7,
+   "tr": {
+    "en": {
+     "label": "Click: tip radius (mm)",
+     "help": "Rounding radius of the tab tip that drops into the notch. Higher: a blunt tip, softer click. Lower: a finer tip, a more marked click.",
+     "group": "Click mechanism"
+    },
+    "pt": {
+     "label": "Clique: raio da ponta (mm)",
+     "help": "Raio de arredondamento da ponta da lingueta que cai no entalhe. Maior: ponta romba, clique mais suave. Menor: ponta mais fina, clique mais marcado.",
+     "group": "Mecanismo de clique"
+    }
+   }
   },
   {
    "key": "detent.detent_gap",
@@ -443,7 +887,19 @@
    "step": 0.05,
    "dec": 2,
    "bool": false,
-   "default": 0.3
+   "default": 0.3,
+   "tr": {
+    "en": {
+     "label": "Click: tip/notch clearance (mm)",
+     "help": "Space between the tab tip and the bottom of the notch. Higher: it does not fuse when printing, but the click is loose. Lower: firmer, but the tip can end up welded to the notch.",
+     "group": "Click mechanism"
+    },
+    "pt": {
+     "label": "Clique: folga ponta/entalhe (mm)",
+     "help": "Espaço entre a ponta da lingueta e o fundo do entalhe. Maior: não funde ao imprimir, mas o clique fica frouxo. Menor: mais firme, mas a ponta pode ficar soldada ao entalhe.",
+     "group": "Mecanismo de clique"
+    }
+   }
   },
   {
    "key": "detent.slit_w",
@@ -455,7 +911,19 @@
    "step": 0.05,
    "dec": 2,
    "bool": false,
-   "default": 0.5
+   "default": 0.5,
+   "tr": {
+    "en": {
+     "label": "Click: tab slot (mm)",
+     "help": "Width of the slots that free the tab around and underneath it. Higher: the separation prints reliably, but there is more play. Lower: more compact, with a risk of fusing.",
+     "group": "Click mechanism"
+    },
+    "pt": {
+     "label": "Clique: fenda da lingueta (mm)",
+     "help": "Largura das fendas que deixam a lingueta livre ao redor e por baixo. Maior: a separação imprime com segurança, mas há mais folga. Menor: mais compacto, com risco de fundir.",
+     "group": "Mecanismo de clique"
+    }
+   }
   },
   {
    "key": "detent.flex_gap",
@@ -467,7 +935,19 @@
    "step": 0.05,
    "dec": 2,
    "bool": false,
-   "default": 1.0
+   "default": 1.0,
+   "tr": {
+    "en": {
+     "label": "Click: upper slot = flex + slot (mm)",
+     "help": "Free space above the tab (flex + slot) so it can lift when leaving the notch. Higher: more travel to bend. Lower: saves room but holds the tab back.",
+     "group": "Click mechanism"
+    },
+    "pt": {
+     "label": "Clique: fenda superior = flexão + fenda (mm)",
+     "help": "Espaço livre acima da lingueta (flexão + fenda) para que ela possa levantar ao sair do entalhe. Maior: mais curso para flexionar. Menor: economiza espaço, mas a freia.",
+     "group": "Mecanismo de clique"
+    }
+   }
   },
   {
    "key": "detent.finger_t",
@@ -479,7 +959,19 @@
    "step": 0.1,
    "dec": 1,
    "bool": false,
-   "default": 1.2
+   "default": 1.2,
+   "tr": {
+    "en": {
+     "label": "Click: tab thickness (mm)",
+     "help": "Thickness of the tab. Higher: stiffer, a stronger and sturdier click. Lower: more flexible, but it can break or fail to hold the position.",
+     "group": "Click mechanism"
+    },
+    "pt": {
+     "label": "Clique: espessura da lingueta (mm)",
+     "help": "Espessura da lingueta. Maior: mais dura, clique mais forte e resistente. Menor: mais flexível, mas pode quebrar ou não segurar a posição.",
+     "group": "Mecanismo de clique"
+    }
+   }
   },
   {
    "key": "detent.finger_len",
@@ -491,7 +983,19 @@
    "step": 0.5,
    "dec": 1,
    "bool": false,
-   "default": 10.0
+   "default": 10.0,
+   "tr": {
+    "en": {
+     "label": "Click: tab length (mm)",
+     "help": "Length of the tab. Higher: more flexible and less stress when bending, but it needs more room in the torso; if there is no room, the engine shortens it and says so. Lower: stiffer.",
+     "group": "Click mechanism"
+    },
+    "pt": {
+     "label": "Clique: comprimento da lingueta (mm)",
+     "help": "Comprimento da lingueta. Maior: mais flexível e com menos esforço ao flexionar, mas pede mais espaço no tronco; se não houver lugar, o motor a encurta e avisa. Menor: mais rígida.",
+     "group": "Mecanismo de clique"
+    }
+   }
   },
   {
    "key": "detent.finger_w",
@@ -503,7 +1007,19 @@
    "step": 0.5,
    "dec": 1,
    "bool": false,
-   "default": 4.0
+   "default": 4.0,
+   "tr": {
+    "en": {
+     "label": "Click: tab width (mm)",
+     "help": "Width of the tab. Higher: stiffer and stronger. Lower: more flexible and easier to break.",
+     "group": "Click mechanism"
+    },
+    "pt": {
+     "label": "Clique: largura da lingueta (mm)",
+     "help": "Largura da lingueta. Maior: mais rígida e resistente. Menor: mais flexível e mais fácil de quebrar.",
+     "group": "Mecanismo de clique"
+    }
+   }
   },
   {
    "key": "detent.print_angle",
@@ -515,7 +1031,19 @@
    "step": 1.0,
    "dec": 0,
    "bool": false,
-   "default": 10.0
+   "default": 10.0,
+   "tr": {
+    "en": {
+     "label": "Click: arm angle when printing (°)",
+     "help": "Angle at which the arm is printed, which sets the angles where the clicks fall. On the shoulder, with 10° the clicks are at 10°, 100°, 190° and 280°.",
+     "group": "Click mechanism"
+    },
+    "pt": {
+     "label": "Clique: ângulo do braço ao imprimir (°)",
+     "help": "Ângulo em que o braço é impresso, que define em quais ângulos caem os cliques. No ombro, com 10° os cliques ficam em 10°, 100°, 190° e 280°.",
+     "group": "Mecanismo de clique"
+    }
+   }
   },
   {
    "key": "hinge_pin.pin_d",
@@ -527,7 +1055,19 @@
    "step": 0.1,
    "dec": 1,
    "bool": false,
-   "default": 2.4
+   "default": 2.4,
+   "tr": {
+    "en": {
+     "label": "Knee/elbow: pin Ø (mm)",
+     "help": "Diameter of the pin (the cylindrical peg) of the knee or elbow. Higher: stronger, but leaves less wall in thin limbs. Lower: weaker and close to the minimum that prints well.",
+     "group": "Knee / elbow"
+    },
+    "pt": {
+     "label": "Joelho/cotovelo: Ø do pino (mm)",
+     "help": "Diâmetro do pino (o pino cilíndrico) do joelho ou do cotovelo. Maior: mais resistente, mas deixa menos parede em membros finos. Menor: mais fraco e perto do mínimo que imprime bem.",
+     "group": "Joelho / cotovelo"
+    }
+   }
   },
   {
    "key": "hinge_pin.pin_len",
@@ -539,7 +1079,19 @@
    "step": 0.1,
    "dec": 1,
    "bool": false,
-   "default": 1.2
+   "default": 1.2,
+   "tr": {
+    "en": {
+     "label": "Knee/elbow: pin length (mm)",
+     "help": "How far each pin sticks out from the tab side, into the limb. Higher: holds better, but leaves less wall. Lower: more wall, but the tab is held less.",
+     "group": "Knee / elbow"
+    },
+    "pt": {
+     "label": "Joelho/cotovelo: comprimento do pino (mm)",
+     "help": "Quanto cada pino sai do lado da lingueta, para dentro do membro. Maior: segura melhor, mas deixa menos parede. Menor: mais parede, mas a lingueta fica menos presa.",
+     "group": "Joelho / cotovelo"
+    }
+   }
   },
   {
    "key": "hinge_pin.tongue_t",
@@ -551,7 +1103,19 @@
    "step": 0.1,
    "dec": 1,
    "bool": false,
-   "default": 2.4
+   "default": 2.4,
+   "tr": {
+    "en": {
+     "label": "Knee/elbow: tab thickness (mm)",
+     "help": "Thickness of the hinge tab (the part that goes into the slot). Higher: stronger, but the slot in the other limb is wider. Lower: more fragile.",
+     "group": "Knee / elbow"
+    },
+    "pt": {
+     "label": "Joelho/cotovelo: espessura da lingueta (mm)",
+     "help": "Espessura da lingueta da dobradiça (a peça que entra na fenda). Maior: mais resistente, mas a fenda do outro membro fica mais larga. Menor: mais frágil.",
+     "group": "Joelho / cotovelo"
+    }
+   }
   },
   {
    "key": "hinge_pin.end_r",
@@ -563,7 +1127,19 @@
    "step": 0.1,
    "dec": 1,
    "bool": false,
-   "default": 3.6
+   "default": 3.6,
+   "tr": {
+    "en": {
+     "label": "Knee/elbow: tab radius (mm)",
+     "help": "Radius of the round tip of the tab around the axis (with a straight neck, the width is 2 × radius). Higher: a sturdier tab and more wall around the pin, but it takes more room.",
+     "group": "Knee / elbow"
+    },
+    "pt": {
+     "label": "Joelho/cotovelo: raio da lingueta (mm)",
+     "help": "Raio da ponta redonda da lingueta ao redor do eixo (com pescoço reto, a largura é 2 × raio). Maior: lingueta mais robusta e mais parede ao redor do pino, mas ocupa mais espaço.",
+     "group": "Joelho / cotovelo"
+    }
+   }
   },
   {
    "key": "hinge_pin.neck",
@@ -575,7 +1151,19 @@
    "step": 1.0,
    "dec": 0,
    "bool": true,
-   "default": true
+   "default": true,
+   "tr": {
+    "en": {
+     "label": "Knee/elbow: tab with straight neck",
+     "help": "On: the tab is an inverted U with straight sides that go down to the body; it is stronger and prints without supports. Off: a round disc that only touches the body along a short chord.",
+     "group": "Knee / elbow"
+    },
+    "pt": {
+     "label": "Joelho/cotovelo: lingueta com pescoço reto",
+     "help": "Ligado: a lingueta é um U invertido com lados retos que descem até o corpo; é mais resistente e imprime sem suportes. Desligado: um disco redondo que só toca o corpo numa corda curta.",
+     "group": "Joelho / cotovelo"
+    }
+   }
   },
   {
    "key": "hinge_pin.rod",
@@ -587,7 +1175,19 @@
    "step": 1.0,
    "dec": 0,
    "bool": true,
-   "default": true
+   "default": true,
+   "tr": {
+    "en": {
+     "label": "Knee/elbow: through shaft",
+     "help": "On: a single shaft welded to the tab crosses a hole in the arm and holds it. Off: two short pins, one on each side of the tab.",
+     "group": "Knee / elbow"
+    },
+    "pt": {
+     "label": "Joelho/cotovelo: haste passante",
+     "help": "Ligado: uma única haste soldada à lingueta atravessa um furo do braço e o prende. Desligado: dois pinos curtos, um de cada lado da lingueta.",
+     "group": "Joelho / cotovelo"
+    }
+   }
   },
   {
    "key": "hinge_pin.rod_wall",
@@ -599,7 +1199,19 @@
    "step": 0.1,
    "dec": 1,
    "bool": false,
-   "default": 1.2
+   "default": 1.2,
+   "tr": {
+    "en": {
+     "label": "Knee/elbow: wall behind the shaft (mm)",
+     "help": "Material left covering each end of the shaft on the outside of the arm. Higher: more wall, but the shaft gets shorter. 0 = a hole open from side to side.",
+     "group": "Knee / elbow"
+    },
+    "pt": {
+     "label": "Joelho/cotovelo: parede atrás da haste (mm)",
+     "help": "Material que cobre cada ponta da haste por fora do braço. Maior: mais parede, mas a haste fica mais curta. 0 = furo aberto de lado a lado.",
+     "group": "Joelho / cotovelo"
+    }
+   }
   }
  ]
 }

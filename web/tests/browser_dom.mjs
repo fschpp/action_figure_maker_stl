@@ -138,6 +138,8 @@ const browser = await chromium.launch({
     "--disable-background-networking", "--proxy-server=direct://", "--proxy-bypass-list=*"],   // sin tráfico de fondo de Chrome
   timeout: 30000,
 });
+// Playwright emula `en-US` por defecto y la página elige el idioma del navegador: las pruebas leen la página en español (el selector de idioma tiene su propio paso).
+{ const nc = browser.newContext.bind(browser); browser.newContext = (o = {}) => nc({ locale: "es-AR", ...o }); }
 // La página tiene el armazón del escritorio: cada control vive en el panel de su paso y solo el paso activo se ve. Para que las
 // pruebas lean como lo haría una persona, cada acción sobre un control de un panel oculto primero «hace clic» en su paso del riel.
 const PANEL_METHODS = ["click", "dblclick", "fill", "check", "uncheck", "selectOption", "setInputFiles", "innerText", "isVisible", "isHidden", "isDisabled", "isEnabled", "inputValue", "hover", "focus", "press", "boundingBox", "allInnerTexts", "waitFor", "screenshot"];
@@ -552,8 +554,8 @@ try {
   });
 
   // ---- el worker falla: la página tiene que decirlo y no quedar «ocupada» para siempre ----
-  const pageWith = async (workerBody) => {
-    const pg = withPanels(await (await browser.newContext()).newPage());
+  const pageWith = async (workerBody, ctxOpts = {}, url = base) => {
+    const pg = withPanels(await (await browser.newContext(ctxOpts)).newPage());
     pg.setDefaultTimeout(8000);
     await pg.route("**/worker.js", (r) => r.fulfill({ contentType: "text/javascript", body: workerBody }));
     await pg.route(/\/(version\.json|build-info\.js)/, (r) => r.fulfill({ status: 404, body: "" }));
@@ -563,7 +565,7 @@ try {
     });
     pg.errs = [];
     pg.on("pageerror", (e) => pg.errs.push("pageerror: " + e.message));
-    await pg.goto(base);
+    await pg.goto(url);
     return pg;
   };
   // Espera una condición y, si no se cumple, dice qué mostraba ESA página (el log y los errores), no la principal.
@@ -1284,6 +1286,45 @@ try {
     assert.equal(await paso(), "miembros");
     assert.deepEqual(pg.errs, []);
     await pg.close();
+  });
+
+  await step("idioma: se elige por el navegador (?lang= manda), el selector cambia textos fijos y parámetros, se recuerda al recargar y la búsqueda sigue el idioma", async () => {
+    const pg = await pageWith(STUB_WORKER, { locale: "pt-BR" });
+    await pg.waitForFunction(() => document.documentElement.lang === "pt");
+    assert.equal(await pg.inputValue("#lang"), "pt");
+    assert.equal(await pg.locator("#build").innerText(), "Gerar");
+    assert.match(await pg.title(), /^Action Figure Maker — articule sua figura/);
+    assert.match(await pg.locator('.paso[data-step="miembros"]').innerText(), /○\s+Membros$/);
+    // a mano: inglés. Cambia lo fijo, los atributos (title, placeholder) y los parámetros
+    await pg.selectOption("#lang", "en");
+    await pg.waitForFunction(() => document.documentElement.lang === "en");
+    assert.equal(await pg.locator("#build").innerText(), "Generate");
+    assert.match(await pg.locator('.paso[data-step="miembros"]').innerText(), /○\s+Limbs$/);
+    assert.match(await pg.title(), /^Action Figure Maker — articulate your figure/);
+    assert.equal(await pg.getAttribute("#pm-q", "placeholder"), "e.g. clearance, hip, click");
+    assert.equal(await pg.getAttribute("#redo", "aria-label"), "Redo");
+    await pg.click('.paso[data-step="parametros"]');
+    await pg.waitForFunction(() => document.querySelectorAll("#pm-list .pm-fila").length === 49);
+    assert.match(await pg.locator("#pm-list .pm-fila").first().innerText(), /Limb–cavity clearance \(mm\)/);
+    assert.equal(await pg.locator("#pm-list .pm-grupo summary").first().innerText(), "General");
+    await pg.fill("#pm-q", "hip pin");
+    assert.ok((await pg.locator("#pm-list .pm-fila:not([hidden])").count()) >= 4, "la búsqueda usa las palabras del idioma elegido");
+    await pg.fill("#pm-q", "");
+    // se recuerda al recargar; ?lang= manda sobre lo recordado
+    await pg.reload(); await pg.waitForFunction(() => document.documentElement.lang === "en");
+    assert.equal(await pg.inputValue("#lang"), "en");
+    await pg.goto(`${base}?lang=es`); await pg.waitForFunction(() => document.querySelector("#build").innerText === "Generar");
+    assert.equal(await pg.inputValue("#lang"), "es");
+    await pg.click('.paso[data-step="parametros"]');
+    await pg.waitForFunction(() => document.querySelectorAll("#pm-list .pm-fila").length === 49);
+    assert.match(await pg.locator("#pm-list .pm-fila").first().innerText(), /Holgura miembro–cavidad \(mm\)/);
+    assert.deepEqual(pg.errs, []);
+    await pg.close();
+    // sin almacenamiento y con un idioma que no existe: español
+    const pg2 = await pageWith(STUB_WORKER, { locale: "ja-JP" });
+    assert.equal(await pg2.locator("#build").innerText(), "Generar");
+    assert.equal(await pg2.inputValue("#lang"), "es");
+    await pg2.close();
   });
 
   await step("«Corregir tolerancias automáticamente»: casilla de «Generar», se deshace, llega al proyecto (y al guardado) y el informe dice qué se corrigió", async () => {

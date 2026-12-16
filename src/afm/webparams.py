@@ -16,31 +16,55 @@ from .params import Params
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "web", "param_fields.json")
 
 
+OTHER_LANGUAGES = ("en", "pt")          # el español es el texto de origen (`label`, `help`, `group`); estos van en `tr`
+
+
+def _texts(key: str, label) -> dict:
+    """Etiqueta corta, ayuda y grupo de un parámetro en el idioma actual de `afm.i18n`."""
+    from .gui import param_meta as PM
+    short, hint = PM.split_label(i18n.loc(label))
+    return {"label": short, "help": PM.help_text(key) or hint, "group": i18n.loc(PM.group_of(key))}
+
+
 def param_fields() -> list[dict]:
     from .gui import param_meta as PM
     from .gui.controller import PARAM_FIELDS
-    i18n.set_language("es")
     import dataclasses
     full = dataclasses.asdict(Params())
     out = []
-    for key, label, lo, hi, step, dec in PARAM_FIELDS:
-        v = full
-        for k in key.split("."):
-            v = v[k]
-        short, hint = PM.split_label(i18n.loc(label))
-        out.append({
-            "key": key, "label": short, "help": PM.help_text(key) or hint, "group": i18n.loc(PM.group_of(key)),
-            "min": lo, "max": hi, "step": step, "dec": dec, "bool": PM.is_boolean(key),
-            "default": bool(v) if PM.is_boolean(key) else v,
-        })
+    try:
+        for key, label, lo, hi, step, dec in PARAM_FIELDS:
+            v = full
+            for k in key.split("."):
+                v = v[k]
+            i18n.set_language("es")
+            row = {"key": key, **_texts(key, label), "min": lo, "max": hi, "step": step, "dec": dec, "bool": PM.is_boolean(key),
+                   "default": bool(v) if PM.is_boolean(key) else v}
+            tr = {}
+            for lang in OTHER_LANGUAGES:       # los mismos textos del escritorio en inglés y portugués
+                i18n.set_language(lang)
+                tr[lang] = _texts(key, label)
+            row["tr"] = tr
+            out.append(row)
+    finally:
+        i18n.set_language("es")
     return out
 
 
 def render() -> str:
     from .gui import param_meta as PM
-    i18n.set_language("es")
-    groups = [i18n.loc(g) for g in (*PM.PARAM_GROUPS, PM.GENERATE_GROUP)]       # en el orden del escritorio
-    return json.dumps({"format": "afm-param-fields", "version": 1, "groups": groups, "fields": param_fields()}, ensure_ascii=False, indent=1) + "\n"
+    allg = (*PM.PARAM_GROUPS, PM.GENERATE_GROUP)                                  # en el orden del escritorio
+    try:
+        i18n.set_language("es")
+        groups = [i18n.loc(g) for g in allg]
+        groups_tr = {}
+        for lang in OTHER_LANGUAGES:
+            i18n.set_language(lang)
+            groups_tr[lang] = [i18n.loc(g) for g in allg]
+    finally:
+        i18n.set_language("es")
+    return json.dumps({"format": "afm-param-fields", "version": 2, "groups": groups, "groups_tr": groups_tr, "fields": param_fields()},
+                      ensure_ascii=False, indent=1) + "\n"
 
 
 if __name__ == "__main__":

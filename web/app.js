@@ -3,6 +3,7 @@ import { referencedFiles, refsProblem, baseName } from "./refs.js";
 import { initVersionUI } from "./version.js";
 import { downloadCatalog, listCatalog, parseRepo } from "./github.js";
 import { nextPending } from "./steps.js";
+import { initI18n, setLang, getLang, isReady, t } from "./i18n.js";
 import { guardarSesion, leerSesion, borrarSesion, hace } from "./sesion.js";
 import { LUGARES, catalogProblem, defaultPlaces, figureName, needsNewVersion, placeLabel, summarize } from "./catalogar.js";
 import { wantedFile, describeCatalog, baseColors, colorChanges, bambuOptions, batches, MAX_CATALOG_BYTES, MAX_FILE_BYTES } from "./armar.js";
@@ -18,7 +19,6 @@ const pending = new Map();
 let ready = null;          // promesa de init (se inicia con el primer uso)
 const MAX_STL_BYTES = 75 * 1024 * 1024;   // = webapi.MAX_STL_BYTES
 let stlBytes = null, projText = null;
-const BASE_TITLE = document.title;
 let savedSnap = null;       // lo elegido (`snapEdits`) la última vez que se abrió, se empezó o se guardó el proyecto: null = todavía no hay nada que perder
 const edits = { symPts: null, crown_z: null, front: null, limbs: new Map(), headPts: null, waistPts: null, polys: new Map(), trims: [], params: new Map(), refHeight: null, autoTol: null };   // lo elegido en el visor (puntos crudos) y los parámetros cambiados (clave → valor)
 const refFiles = new Map();   // archivos que cita el proyecto (cabeza, mano, pie): nombre → { bytes, sent }; `sent` = ya está en el motor
@@ -281,7 +281,10 @@ new MutationObserver(syncStage).observe(document.querySelector(".stage-col"), { 
 for (const t of ["click", "change", "input", "pointerup"]) document.addEventListener(t, () => setTimeout(renderShell, 30), true);
 
 // --- Parámetros (G4): la lista del escritorio (`param_fields.json`, generada con `python -m afm.webparams`) como formulario por grupos ---
-let paramFields = null, paramGroups = [], paramSig = null;
+let paramFields = null, paramGroups = [], paramGroupsTr = {}, paramSig = null;
+// Textos de un parámetro en el idioma de la página: los del escritorio en español (`label`, `help`, `group`) o los de `tr[idioma]`.
+const pf = (f) => { const x = getLang() === "es" ? null : f.tr?.[getLang()]; return x ? { ...f, ...x } : f; };
+const groupName = (g) => (getLang() === "es" ? g : paramGroupsTr[getLang()]?.[paramGroups.indexOf(g)] ?? g);
 const pmInfo = (t) => { $("#pm-info").textContent = t; };
 const baseParams = () => parsedProject()?.params;
 const paramValue = (f) => edits.params.has(f.key) ? edits.params.get(f.key) : effective(baseParams(), f);
@@ -316,17 +319,17 @@ function renderParams() {
     for (const g of paramGroups) {
       const fs = paramFields.filter((f) => f.group === g); if (!fs.length) continue;
       const d = document.createElement("details"); d.className = "pm-grupo"; d.dataset.group = g; d.open = g === paramGroups[0];
-      const sm = document.createElement("summary"); sm.append(g); const n = document.createElement("span"); n.className = "pm-n"; sm.append(n); d.append(sm);
+      const sm = document.createElement("summary"); sm.append(groupName(g)); const n = document.createElement("span"); n.className = "pm-n"; sm.append(n); d.append(sm);
       for (const f of fs) {
         const row = document.createElement("div"); row.className = "pm-fila"; row.dataset.key = f.key;
-        const lab = document.createElement("label"); lab.title = f.help; lab.append(f.label + " ");
+        const lab = document.createElement("label"); lab.title = pf(f).help; lab.append(pf(f).label + " ");
         const inp = document.createElement("input"); inp.id = "pm-" + f.key.replaceAll(".", "-");
         if (f.bool) inp.type = "checkbox";
         else { inp.type = "number"; inp.min = f.min; inp.max = f.max; inp.step = f.step; inp.inputMode = "decimal"; }
         lab.append(inp);
         const rev = document.createElement("button"); rev.type = "button"; rev.className = "icono pm-rev"; rev.textContent = "↺";
         rev.title = `Volver al valor por defecto (${formatValue(f, f.default)})`;
-        const help = document.createElement("p"); help.className = "hint pm-ayuda"; help.textContent = f.help;
+        const help = document.createElement("p"); help.className = "hint pm-ayuda"; help.textContent = pf(f).help;
         row.append(lab, rev, help); d.append(row);
         inp.addEventListener("input", () => {
           const raw = f.bool ? null : Number(inp.value.replace(",", ".")), v = f.bool ? inp.checked : clampValue(f, inp.value);
@@ -351,7 +354,7 @@ function filterParams() {
   const q = $("#pm-q").value; let shown = 0;
   for (const g of $("#pm-list").querySelectorAll(".pm-grupo")) {
     let n = 0;
-    for (const row of g.querySelectorAll(".pm-fila")) { const vis = matches(q, paramFields.find((x) => x.key === row.dataset.key)); row.hidden = !vis; if (vis) n++; }
+    for (const row of g.querySelectorAll(".pm-fila")) { const vis = matches(q, pf(paramFields.find((x) => x.key === row.dataset.key))); row.hidden = !vis; if (vis) n++; }
     g.hidden = !n; shown += n;
     if (q.trim() && n) g.open = true;
   }
@@ -365,7 +368,7 @@ $("#pm-reset").addEventListener("click", () => {
   paramSig = null; renderParams(); renderShell();
 });
 fetch(new URL("param_fields.json", import.meta.url)).then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then((d) => {
-  paramFields = d.fields; paramGroups = d.groups; paramSig = null; renderParams(); renderShell();
+  paramFields = d.fields; paramGroups = d.groups; paramGroupsTr = d.groups_tr ?? {}; paramSig = null; renderParams(); renderShell();
 }).catch((e) => { pmInfo("No se pudo leer la lista de parámetros (" + e.message + "). Recargá la página."); });
 
 // --- Deshacer / rehacer (G3): historial de lo elegido en el visor (planos, coronilla, frente, siluetas, recortes) ---
@@ -382,7 +385,7 @@ function describeEdit(prev, next) {
   if (k === "params") {
     const A = new Map(a.params), B = new Map(b.params), keys = [...new Set([...A.keys(), ...B.keys()])].filter((x) => A.get(x) !== B.get(x));
     const f = keys.length === 1 && paramFields?.find((x) => x.key === keys[0]);
-    return f ? `parámetro «${f.label}»` : `${keys.length} parámetros`;
+    return f ? `parámetro «${pf(f).label}»` : `${keys.length} parámetros`;
   }
   return EDIT_LABELS[k] ?? "cambio";
 }
@@ -462,13 +465,23 @@ document.addEventListener("keydown", (ev) => {
 setInterval(recordEdits, 250);
 resetHistory();
 
+// --- Idioma (HDR-7): selector en la barra; los textos fijos de la página los pone web/i18n.js (data-i18n) y lo que arma este código se rehace al cambiar ---
+$("#lang").addEventListener("change", (e) => setLang(e.target.value));
+window.addEventListener("afm-lang", () => {
+  $("#lang").value = getLang();
+  $("#pm-list").replaceChildren(); paramSig = null; renderParams();       // etiquetas, ayudas y grupos de los parámetros
+  renderShell();
+});
+initI18n();
+
 // --- Cambios sin guardar (HDR-5, VIS-9): título con el nombre del proyecto y «*», aviso al cerrar la pestaña y confirmación antes de descartar ---
 // Lo que se puede perder es lo elegido en la página (planos, siluetas, recortes, parámetros, altura): lo que ya estaba en el proyecto abierto no.
 function isDirty() { return savedSnap !== null && snapEdits() !== savedSnap; }
 function renderTitle() {
+  if (!isReady()) return;         // el título (y el idioma) llegan con web/i18n.js; el evento «afm-lang» vuelve a llamar acá
   const name = projName ?? (stlFileName ? stlFileName.replace(/\.stl$/i, "") : null);
-  const t = `${isDirty() ? "*" : ""}${name ? name + " — " : ""}${BASE_TITLE}`;
-  if (document.title !== t) document.title = t;
+  const title = `${isDirty() ? "*" : ""}${name ? name + " — " : ""}${t("app.title")}`;
+  if (document.title !== title) document.title = title;
 }
 function confirmDiscard(what) {
   recordEdits();

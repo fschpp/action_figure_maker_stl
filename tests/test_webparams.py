@@ -43,3 +43,20 @@ def test_what_the_page_writes_into_a_project_loads_as_params():
     assert p.detent.n_notches == 6 and p.detent.disc_d == Params().detent.disc_d
     assert p.hinge_pin.tongue_t == 2.0 and p.hinge_pin.neck is False and p.hinge_pin.rod is True
     assert Params.from_dict(p.to_dict()) == p
+
+
+def test_every_field_has_its_english_and_portuguese_texts_from_the_desktop_catalogs():
+    """`tr[en|pt]` sale de los mismos catálogos que el escritorio (`afm.i18n`): etiqueta, ayuda y grupo, y los grupos van en el mismo orden."""
+    doc = json.loads(webparams.render())
+    assert doc["version"] == 2
+    for lang in ("en", "pt"):
+        assert len(doc["groups_tr"][lang]) == len(doc["groups"])
+        assert len(set(doc["groups_tr"][lang])) == len(doc["groups"]), "grupos repetidos: la traducción no distingue dos grupos"
+    for f in doc["fields"]:
+        for lang in ("en", "pt"):
+            tr = f["tr"][lang]
+            assert tr["label"] and tr["help"] and tr["group"], (f["key"], lang)
+            assert tr["group"] == doc["groups_tr"][lang][doc["groups"].index(f["group"])], (f["key"], lang)
+        assert f["tr"]["en"]["label"] != f["label"] or f["key"] in {"hip_pin.shaft_d"}, f["key"]      # sin dejar el español en el inglés
+    from afm import i18n
+    assert i18n.get_language() == "es", "generar el JSON no puede dejar otro idioma puesto"

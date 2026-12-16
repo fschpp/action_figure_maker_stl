@@ -27,6 +27,7 @@ jobs:
       - run: node web/tests/catalogar_node.mjs
       - run: node web/tests/sesion_node.mjs
       - run: node web/tests/steps_node.mjs
+      - run: node web/tests/i18n_node.mjs
       - name: Galería de catálogos en línea (lógica y interfaz con jsdom)
         run: node web/tests/galeria_node.mjs
       - run: node web/tests/polygon_node.mjs
