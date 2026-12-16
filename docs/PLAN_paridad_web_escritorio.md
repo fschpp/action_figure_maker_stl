@@ -3,7 +3,7 @@
 Repo: https://github.com/fschpp/action_figure_maker_stl
 Pedido del dueño (2026-12-13): «fijarse qué otra función de la GUI no existe en la web, hacer una lista de cada función que falta y escribirla en un plan, tiene que ser lo más similar posible».
 
-**Versión:** 1.3 — 2026-12-15 (entrega H2: cambios sin guardar, autoguardado, teclas), sobre `main` `b4fbe34`; v1.2 2026-12-15 (entrega H1) sobre `a47a2f8`; v1.1 2026-12-14 (decisiones del dueño y entrega H0) sobre `a2e7ebf`; v1.0 2026-12-13 sobre `aeda4df` (G1–G5 mergeados + guía `tutorial_web.md`).
+**Versión:** 1.4 — 2026-12-16 (entrega H1b parte 1: idioma de los textos fijos y los parámetros), sobre `main` `2c491c2`; v1.3 2026-12-15 (entrega H2) sobre `b4fbe34`; v1.2 2026-12-15 (entrega H1) sobre `a47a2f8`; v1.1 2026-12-14 (decisiones del dueño y entrega H0) sobre `a2e7ebf`; v1.0 2026-12-13 sobre `aeda4df` (G1–G5 mergeados + guía `tutorial_web.md`).
 **Marcas:** **[V]** comprobado en el código o medido en esta revisión · **[I]** inferido, a validar · **[P]** pendiente de decidir o medir.
 **Estado:** ✔ la web ya lo tiene · ◐ lo tiene a medias · ✘ no existe en la web.
 **Prioridad:** **P0** sin esto la salida de la web difiere de la del escritorio o el flujo no se puede completar · **P1** flujo diario del dueño (héroes de la línea Próceres, color Bambu, Firefox) · **P2** comodidad y parecido · **P3** avanzado o poco usado.
@@ -17,7 +17,7 @@ El escritorio tiene **~35 000 líneas de GUI** (`src/afm/gui/`, 61 módulos) y e
 
 | Área | Funciones del escritorio | ✔ | ◐ | ✘ | Qué pesa más |
 |---|---|---|---|---|---|
-| Cabecera y ventana (HDR) | 9 | 5 | 2 | 2 | cambios sin guardar, idioma, arrastrar y soltar |
+| Cabecera y ventana (HDR) | 9 | 5 | 3 | 1 | cambios sin guardar, idioma, arrastrar y soltar |
 | Figura (FIG) | 9 | 4 | 2 | 3 | altura de la figura, espejo en vivo, voladizos |
 | Planos (PLA) | 26 | 6 | 3 | 17 | simetría automática, rodilla y codo, «Corte a», cabeza/mano/pie estándar |
 | Miembros (MIE) | 13 | 2 | 6 | 5 | pasador sobre la cara de corte, 2.ª silueta, silueta automática |
@@ -29,7 +29,7 @@ El escritorio tiene **~35 000 líneas de GUI** (`src/afm/gui/`, 61 módulos) y e
 | Accesorios (ACC) | 12 | 0 | 1 | 11 | agarre, armas, cabalgadura, montura |
 | Visor y ayudas (VIS) | 14 | 4 | 6 | 4 | lista de planos, barra contextual, teclado, Estado |
 | Compartir y extensiones (EXT) | 7 | 2 | 0 | 5 | explorar en línea ya existe aparte; instalar, publicar, plugins |
-| **Total** | **149** | **35** | **29** | **85** | |
+| **Total** | **149** | **35** | **30** | **84** | |
 
 **Lo que cambia la estimación [V].** De los 61 módulos de `src/afm/gui/`, **42 se importan sin GTK** (probado con `sys.modules["gi"] = None`): `controller`, `session`, `figure_builder`, `catalog_manager`, `catalog_import`, `retouch_session`, `retouch_editor`, `palette_editor`, `roles_wizard`, `hero_wizard`, `weapon_session`, `ride_pick`, `mount_pick`, `import_zip`, `publish`, `installed_packages`, `step_state`, `picking`, `param_meta`, `render`… Solo las ventanas (`*_window.py`, `window.py`, `widgets.py`, `progress_panel`, `param_diagram_view`…) necesitan GTK. Y **`Controller()` se instancia sin GTK** (470 miembros públicos, modo `Mode.VIEW`). O sea: casi toda la *lógica* de lo que falta ya está escrita y probada (`tests/test_gui_*.py`); lo que falta es la *vista* en HTML y el puente al worker. Esa es la base de «lo más parecido posible»: mismo código, no una segunda implementación que se desvíe.
 
@@ -62,7 +62,7 @@ Cada fila: **función del escritorio** (con el módulo donde vive) · **web hoy*
 | HDR-4 | **Guardar** (sobrescribe el proyecto abierto) y **Guardar como** (copia con otro nombre) | ◐ solo baja `<stl>.proyecto` | P2 · S | Pedir el nombre antes de bajar («Guardar como…») y recordar el último. El navegador del dueño (Firefox) **no** tiene File System Access API: sobrescribir en el sitio no es posible; se dice en la ayuda. En Chrome se puede ofrecer con `showSaveFilePicker` **[I]**. |
 | HDR-5 | **Título con `*`** y aviso de «cambios sin guardar» al nuevo/abrir/cerrar (`gui/test_gui_dirty`) | ✔ (H2: título `*nombre — …`, `beforeunload`, confirmación al abrir STL/proyecto y «Proyecto nuevo»; «Guardar proyecto» limpia el `*`) | ~~P1 · S~~ | Comparar `edits` + parámetros con lo último guardado (ya existe la «huella» de figura desactualizada); `document.title` con `*`; `beforeunload` y confirmación en «Proyecto nuevo»/«Abrir». Hoy recargar la pestaña pierde todo sin aviso. |
 | HDR-6 | **Nuevo** (descarta la figura y vuelve al inicio) | ◐ «Abrir ▾ → Proyecto nuevo» crea un proyecto de valores por defecto, no vuelve al inicio | P2 · S | Botón «Nuevo» propio en la barra; con confirmación de HDR-5. |
-| HDR-7 | **Idioma** es/en/pt, cambio en caliente (`afm.i18n`) | ✘ (todo en español, escrito a mano en `index.html`/`app.js`) | **P1** (decidido 2026-12-14) · L | Exportar los catálogos de `afm.i18n` a `web/i18n.json` (generado, con test de «está al día»), `data-i18n` en el HTML y `t()` en el JS; selector en la barra; `localStorage` recuerda la elección. Es la tarea que más toca todos los archivos: hacerla **después** de las pantallas nuevas para no traducir dos veces. |
+| HDR-7 | **Idioma** es/en/pt, cambio en caliente (`afm.i18n`) | ◐ (H1b parte 1: selector en la barra, `web/i18n.js`, `web/i18n/{es,en,pt}.json` con los 150 textos fijos del HTML y los 49 parámetros con los textos del escritorio; **faltan** los mensajes que arma `app.js`, `version.js` y el motor) | **P1** (decidido 2026-12-14) · L | Parte 2: pasar a `t()` los avisos, el registro, los errores y los rótulos que arma el código (unos 130 lugares en `app.js`, más `version.js`, `armar.js`, `catalogar.js`) y pedirle al motor el idioma (`afm.i18n.set_language` en el worker) para que sus avances e informes salgan en el mismo idioma. Las pantallas nuevas ya nacen con `data-i18n`/`t()`. |
 | HDR-8 | **Arrastrar y soltar** STL, `.proyecto` y zip de catálogo sobre la ventana | ✘ | P2 · S | `dragover/drop` en `#app`; decidir por extensión; el zip va a CAT-13. |
 | HDR-9 | **Autoguardado** | ✔ (H2, solo web: `web/sesion.js`, IndexedDB cada 30 s y al ocultar la pestaña; «Recuperarla / Descartarla») | ~~P1 · M~~ | `IndexedDB` con el proyecto + `edits` cada 30 s; al abrir, «Recuperar la sesión anterior». No existe en el escritorio: se agrega porque en el navegador perder la pestaña es más probable. |
 
@@ -269,7 +269,7 @@ Se puede mezclar: A para lo que ya es un modo (PLA, MIE, FIG), B para catálogo 
 
 **H1 · Salida igual a la del escritorio (P0, hecho 2026-12-15).** FIG-3 altura de la figura, PLA-1 simetría automática, GEN-3 corregir tolerancias. **Decisión:** en vez de pasar `EngineSession.build` por `Session.build`, la corrección vive en `cli.run` (misma llamada a `P.hip_pin_gap_fix`, mismo texto): así la web y la línea de órdenes la honran igual; `Session.build` del escritorio sigue con su copia. Hallazgo: con «Frente −Y» el motor gira la figura 180° sobre Z antes de usar los planos del proyecto y la web no lo hacía con los puntos elegidos en el visor (planos espejados); corregido en `toFigure`. Es lo único que hoy hace que **la misma figura dé otra pieza** en la web. 3–5 días **[I]**.
 
-**H1b · Idioma (P1, decidido el 2026-12-14).** HDR-7 completo: JSON de textos generado, `t()`, selector y paso de las pantallas existentes. 3–4 días.
+**H1b · Idioma (P1, decidido el 2026-12-14).** HDR-7. **Parte 1 hecha (2026-12-16):** `web/i18n.js` (`t()`, `applyI18n`, selector; idioma por `?lang=`, lo recordado o el del navegador), JSON por idioma con claves planas, español dentro del HTML y una prueba (`i18n_node.mjs`) que falla si los tres idiomas no tienen las mismas claves, variables y marcas, o si el español del HTML se aparta de `es.json`; parámetros en los tres idiomas desde los catálogos del escritorio (`param_fields.json` v2). **Parte 2 pendiente:** los mensajes que arma el código y los del motor. Regla para las pantallas nuevas: todo texto va con `data-i18n` en el HTML o `t("clave")` en el código, con la clave en los tres JSON (las del código llevan el prefijo `js.`).
 
 **H2 · No perder trabajo y teclas (P1, hecho 2026-12-15 salvo VIS-4 y PLA-22).** HDR-5 cambios sin guardar, HDR-9 autoguardado, VIS-5 teclas, VIS-2 «Siguiente pendiente», VIS-9 ✔. Quedan para una entrega propia, **H2b**: VIS-4 barra contextual y PLA-22 lista de planos (las dos tocan el visor y los textos de modo, mejor junto con H1b idioma). Detalle: lo «perdible» es lo elegido en la página (planos, siluetas, recortes, parámetros, altura, casilla de tolerancias); lo que ya traía el proyecto abierto no. El autoguardado guarda también el STL (aparte, solo cuando cambia) para poder recuperar los puntos del visor, que son coordenadas de ese STL.
 

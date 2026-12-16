@@ -1,3 +1,23 @@
+## Current Focus — Paridad web ↔ escritorio, entrega H1b parte 1: idioma es/en/pt (2026-12-16, rama `web_y`, sobre origin/main 2c491c2)
+**Objetivo inmediato.** HDR-7 (el idioma sí importa, decidido el 2026-12-14): infraestructura, selector, los textos fijos de la página y los 49 parámetros en español, inglés y portugués. Los mensajes que arma el código quedan para la parte 2.
+
+### Todo List
+- [x] Done: origin/main = 2c491c2 (H2 ya mergeado)
+- [x] Done: `web/i18n.js` (`t`, `applyI18n`, `setLang`, `initI18n`, `detectLang`), selector `#lang` en la barra, idioma recordado en `localStorage` (`afm-lang`), `?lang=` manda
+- [x] Done: `web/index.html` marcado con `data-i18n*` (150 textos); `web/i18n/{es,en,pt}.json` con la terminología del escritorio (Limbs/Membros, Outline/Silhueta, Trims/Recortes…)
+- [x] Done: `param_fields.json` v2 con `tr` y `groups_tr` desde los catálogos del escritorio; `app.js` localiza etiqueta, ayuda, grupo y búsqueda y rehace la lista al cambiar de idioma
+- [x] Done: pruebas: `i18n_node` 461 ✓, `test_webparams` 4 ✓, paso de navegador «idioma»; las pruebas de navegador fijan `locale: "es-AR"` (Playwright emula en-US)
+- [x] Done: `browser_dom` completo 55 pasos ✓ (1 nuevo)
+- [ ] Todo: parte 2: mensajes de `app.js` (~130 sitios), `version.js`, `armar.js`, `catalogar.js` y los del motor (`afm.i18n.set_language` en el worker)
+- [ ] Todo: que el dueño revise las traducciones al inglés y al portugués (las escribí yo con la terminología del escritorio)
+
+### Latest Blockers/Discoveries
+- Playwright emula `en-US`: sin fijar `locale` todas las pruebas de navegador habrían leído la página en inglés.
+- Los elementos que el código reescribe (`#projinfo`, `#pickinfo`, `#half`, `#log-toggle`, `#version-label`…) NO llevan `data-i18n`: los pone el código y pasan a `t()` en la parte 2.
+- El título de la pestaña se arma con `t("app.title")` (`renderTitle`); antes de que carguen los textos `t()` devuelve la clave, por eso `renderTitle` espera a `isReady()` (la suite lo detectó: el título salía «app.title»).
+- Los títulos de «Deshacer», «Rehacer» y «Guardar proyecto» los reescribe `renderShell` en español: parte 2.
+- El Stop hook pide push; no se hace (el dueño recibe parches `git am`).
+
 ## Current Focus — Paridad web ↔ escritorio, entrega H2: no perder trabajo y teclas (2026-12-16, rama `web_x`, sobre origin/main b4fbe34)
 **Objetivo inmediato.** Que cerrar o recargar la pestaña no pierda el trabajo (aviso de cambios sin guardar y autoguardado con «Recuperar») y las primeras teclas del escritorio (Retroceso, Esc, «Siguiente pendiente»). Serie de 4 parches.
 
