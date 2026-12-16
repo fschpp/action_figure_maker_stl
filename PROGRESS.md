@@ -1,3 +1,23 @@
+## Current Focus — Paridad web ↔ escritorio, entrega H2: no perder trabajo y teclas (2026-12-16, rama `web_x`, sobre origin/main b4fbe34)
+**Objetivo inmediato.** Que cerrar o recargar la pestaña no pierda el trabajo (aviso de cambios sin guardar y autoguardado con «Recuperar») y las primeras teclas del escritorio (Retroceso, Esc, «Siguiente pendiente»). Serie de 4 parches.
+
+### Todo List
+- [x] Done: origin/main = b4fbe34 (H1 ya mergeado)
+- [x] Done: parche 1 HDR-5 + VIS-9: título `*nombre — …`, `beforeunload`, confirmación al abrir STL/proyecto y «Proyecto nuevo», guardar limpia el `*`
+- [x] Done: parche 2 HDR-9: `web/sesion.js` (IndexedDB: proyecto, lo elegido y el STL aparte), autoguardado cada 30 s y al ocultar la pestaña, aviso «Recuperarla / Descartarla»; `openStl(bytes, nombre)` sacada del manejador del STL
+- [x] Done: parche 3 VIS-5 + VIS-2: Retroceso/Supr y Esc en el visor, «Siguiente pendiente ›» y Alt+→ (`web/steps.js`, mismas reglas que `step_state.next_pending`); `sesion_node` y `steps_node` en la CI
+- [x] Done: parche 4 docs: plan de paridad v1.3 (35 ✔ / 29 ◐ / 85 ✘), guía de la web, PROGRESS
+- [x] Done: pruebas: `browser_dom` completo 54 pasos ✓ (5 nuevos), `sesion_node` 5 ✓, `steps_node` 8 ✓, `planes_node` ✓
+- [ ] Todo: probar en el Firefox del dueño: recargar con cambios, recuperar sesión con un STL real pesado (el STL va a IndexedDB: medir cuánto tarda guardar 20–70 MB) y las teclas del visor
+- [ ] Todo: siguiente según el plan: H2b (VIS-4 barra contextual y PLA-22 lista de planos), H1b (idioma, P1) o H3
+
+### Latest Blockers/Discoveries
+- Los tests que abrían un proyecto o «Proyecto nuevo» con cambios pendientes ahora reciben la confirmación: hubo que aceptar el diálogo en 2 pasos viejos de `browser_dom.mjs`.
+- `pkill -f browser_dom` mata también al propio shell cuando el comando lo nombra: usar el PID.
+- `applyBusy` deshabilita todo `button` mientras corre una acción: el botón «Siguiente pendiente» está en `ALWAYS_ON` y no usa `disabled` sino `aria-disabled`.
+- El autoguardado escribe el STL entero en IndexedDB solo cuando cambia; si el STL pesa 75 MB el primer guardado puede tardar: a medir en el Firefox del dueño.
+- Stop hook pide push; no se hace (el dueño recibe parches `git am`).
+
 ## Current Focus — Paridad web ↔ escritorio, entrega H1: la misma figura da la misma pieza (2026-12-15, rama `web_w`, sobre origin/main a47a2f8)
 **Objetivo inmediato.** Las tres cosas que hacían que la web diera otra pieza que el escritorio: altura de la figura (FIG-3), simetría automática x = 0 (PLA-1) y corregir tolerancias de la cadera al generar (GEN-3). Serie de 4 parches (3 de código + docs).
 

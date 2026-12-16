@@ -13,11 +13,15 @@ La versión web hace en tu navegador (sin instalar nada y sin subir tu figura a 
 | **Guardar proyecto** | Baja `<nombre del STL>.proyecto` en el mismo formato que el escritorio: el proyecto abierto más lo que marcaste en el visor y los parámetros que cambiaste. |
 | **Generar de nuevo** | Aparece junto al aviso de **figura desactualizada**: cualquier cambio (un plano, una silueta, un parámetro, una opción de exportación) deja obsoleto el resultado y hay que generar otra vez. |
 
+**No perder trabajo.** El título de la pestaña lleva el nombre del proyecto (o del STL) y un **\*** cuando hay cambios sin guardar (lo que elegiste en el visor, los parámetros, la altura, las opciones). Si cerrás la pestaña, recargás o abrís otro STL, otro proyecto o uno nuevo con cambios pendientes, el navegador o la página te lo avisan. Además la página **autoguarda la sesión** en tu navegador (cada 30 s y al ocultar la pestaña; incluye el STL, sin subir nada a ningún servidor): si la pestaña se cierra o se descarta por falta de memoria, al volver a abrir el sitio aparece **«Recuperarla / Descartarla»**. Guardar el proyecto o abrir uno nuevo borra el autoguardado. Con las cookies o datos del sitio bloqueados (ventana privada) funciona igual, sin autoguardado.
+
+**Teclas en el visor.** Mientras marcás puntos: **Retroceso** o **Supr** quita el último punto y **Esc** cancela la selección. **Alt+→** va al siguiente paso pendiente.
+
 Abajo está la **barra de estado**: lo que hay bajo el puntero, la barra de progreso de la acción en curso con **Cancelar**, y el **Registro** (tiempos y avisos del motor; es lo que conviene pegar si algo falla).
 
 ## El riel de pasos
 
-Los pasos se marcan con un icono: ○ pendiente, ✓ listo, ⚠ falta algo, ⟳ desactualizado, ▶ para generar. El paso elegido queda en la dirección de la página (`#planos`, …), así que al recargar volvés al mismo lugar.
+Los pasos se marcan con un icono: ○ pendiente, ✓ listo, ⚠ falta algo, ⟳ desactualizado, ▶ para generar. **Siguiente pendiente ›** (arriba del riel, o Alt+→) salta al primer paso que pide atención (parámetros y recortes nunca lo piden). El paso elegido queda en la dirección de la página (`#planos`, …), así que al recargar volvés al mismo lugar.
 
 1. **Figura.** Abrí el STL (o probá con la figura de demostración). Si tenés un proyecto, abrilo también; **con solo el STL se crea un proyecto nuevo con los valores por defecto**, como en el escritorio. *Archivos que cita el proyecto* adjunta la cabeza, la mano o el pie de reemplazo por nombre. Elegí hacia dónde mira la figura (*Frente +Y / −Y*) y, si lleva sombrero u orejas, **Marcar coronilla** (1 clic). **Altura de la figura** (pies–coronilla, de 20 a 400 mm) reescala la figura y sus planos como en el escritorio; se aplica al generar o guardar y se puede deshacer.
 2. **Planos.** Con 3 clics sobre la figura: plano de **simetría** (o **Simetría automática (x = 0)**, sin clics, para una figura ya centrada), del **brazo**, de la **pierna**, del **cuello** y de la **cintura**. El **cubo de vista** (arriba a la izquierda del visor) lleva la cámara a una cara con un clic; **Encuadrar** deshace el zoom; *Atenuar una mitad* ayuda a ver los planos.

@@ -3,7 +3,7 @@
 Repo: https://github.com/fschpp/action_figure_maker_stl
 Pedido del dueño (2026-12-13): «fijarse qué otra función de la GUI no existe en la web, hacer una lista de cada función que falta y escribirla en un plan, tiene que ser lo más similar posible».
 
-**Versión:** 1.2 — 2026-12-15 (entrega H1), sobre `main` `a47a2f8`; v1.1 2026-12-14 (decisiones del dueño y entrega H0) sobre `a2e7ebf`; v1.0 2026-12-13 sobre `aeda4df` (G1–G5 mergeados + guía `tutorial_web.md`).
+**Versión:** 1.3 — 2026-12-15 (entrega H2: cambios sin guardar, autoguardado, teclas), sobre `main` `b4fbe34`; v1.2 2026-12-15 (entrega H1) sobre `a47a2f8`; v1.1 2026-12-14 (decisiones del dueño y entrega H0) sobre `a2e7ebf`; v1.0 2026-12-13 sobre `aeda4df` (G1–G5 mergeados + guía `tutorial_web.md`).
 **Marcas:** **[V]** comprobado en el código o medido en esta revisión · **[I]** inferido, a validar · **[P]** pendiente de decidir o medir.
 **Estado:** ✔ la web ya lo tiene · ◐ lo tiene a medias · ✘ no existe en la web.
 **Prioridad:** **P0** sin esto la salida de la web difiere de la del escritorio o el flujo no se puede completar · **P1** flujo diario del dueño (héroes de la línea Próceres, color Bambu, Firefox) · **P2** comodidad y parecido · **P3** avanzado o poco usado.
@@ -17,7 +17,7 @@ El escritorio tiene **~35 000 líneas de GUI** (`src/afm/gui/`, 61 módulos) y e
 
 | Área | Funciones del escritorio | ✔ | ◐ | ✘ | Qué pesa más |
 |---|---|---|---|---|---|
-| Cabecera y ventana (HDR) | 9 | 3 | 2 | 4 | cambios sin guardar, idioma, arrastrar y soltar |
+| Cabecera y ventana (HDR) | 9 | 5 | 2 | 2 | cambios sin guardar, idioma, arrastrar y soltar |
 | Figura (FIG) | 9 | 4 | 2 | 3 | altura de la figura, espejo en vivo, voladizos |
 | Planos (PLA) | 26 | 6 | 3 | 17 | simetría automática, rodilla y codo, «Corte a», cabeza/mano/pie estándar |
 | Miembros (MIE) | 13 | 2 | 6 | 5 | pasador sobre la cara de corte, 2.ª silueta, silueta automática |
@@ -27,9 +27,9 @@ El escritorio tiene **~35 000 líneas de GUI** (`src/afm/gui/`, 61 módulos) y e
 | Catálogo (CAT) | 30 | 3 | 1 | 26 | catalogar, guía de cortes, administrar, héroe nuevo |
 | Color y retoque (COL) | 10 | 1 | 3 | 6 | retocar color, paleta, roles desde FBX |
 | Accesorios (ACC) | 12 | 0 | 1 | 11 | agarre, armas, cabalgadura, montura |
-| Visor y ayudas (VIS) | 14 | 2 | 6 | 6 | lista de planos, barra contextual, teclado, Estado |
+| Visor y ayudas (VIS) | 14 | 4 | 6 | 4 | lista de planos, barra contextual, teclado, Estado |
 | Compartir y extensiones (EXT) | 7 | 2 | 0 | 5 | explorar en línea ya existe aparte; instalar, publicar, plugins |
-| **Total** | **149** | **31** | **29** | **89** | |
+| **Total** | **149** | **35** | **29** | **85** | |
 
 **Lo que cambia la estimación [V].** De los 61 módulos de `src/afm/gui/`, **42 se importan sin GTK** (probado con `sys.modules["gi"] = None`): `controller`, `session`, `figure_builder`, `catalog_manager`, `catalog_import`, `retouch_session`, `retouch_editor`, `palette_editor`, `roles_wizard`, `hero_wizard`, `weapon_session`, `ride_pick`, `mount_pick`, `import_zip`, `publish`, `installed_packages`, `step_state`, `picking`, `param_meta`, `render`… Solo las ventanas (`*_window.py`, `window.py`, `widgets.py`, `progress_panel`, `param_diagram_view`…) necesitan GTK. Y **`Controller()` se instancia sin GTK** (470 miembros públicos, modo `Mode.VIEW`). O sea: casi toda la *lógica* de lo que falta ya está escrita y probada (`tests/test_gui_*.py`); lo que falta es la *vista* en HTML y el puente al worker. Esa es la base de «lo más parecido posible»: mismo código, no una segunda implementación que se desvíe.
 
@@ -60,11 +60,11 @@ Cada fila: **función del escritorio** (con el módulo donde vive) · **web hoy*
 | HDR-2 | **Deshacer / rehacer** (50 pasos, Ctrl+Z / Ctrl+Mayús+Z / Ctrl+Y) | ✔ (G3) | — | La web guarda fotos de lo elegido cada 250 ms; el escritorio guarda el proyecto entero (`gui/history.py`, 64 MB). Cuando entren acciones que cambian el proyecto (PLA-*, MIE-*), conviene pasar a fotos del `Project` completo como el escritorio. |
 | HDR-3 | **Exportar** (genera y guarda las piezas) | ✔ (`#export-top`, ZIP) | — | — |
 | HDR-4 | **Guardar** (sobrescribe el proyecto abierto) y **Guardar como** (copia con otro nombre) | ◐ solo baja `<stl>.proyecto` | P2 · S | Pedir el nombre antes de bajar («Guardar como…») y recordar el último. El navegador del dueño (Firefox) **no** tiene File System Access API: sobrescribir en el sitio no es posible; se dice en la ayuda. En Chrome se puede ofrecer con `showSaveFilePicker` **[I]**. |
-| HDR-5 | **Título con `*`** y aviso de «cambios sin guardar» al nuevo/abrir/cerrar (`gui/test_gui_dirty`) | ✘ | **P1 · S** | Comparar `edits` + parámetros con lo último guardado (ya existe la «huella» de figura desactualizada); `document.title` con `*`; `beforeunload` y confirmación en «Proyecto nuevo»/«Abrir». Hoy recargar la pestaña pierde todo sin aviso. |
+| HDR-5 | **Título con `*`** y aviso de «cambios sin guardar» al nuevo/abrir/cerrar (`gui/test_gui_dirty`) | ✔ (H2: título `*nombre — …`, `beforeunload`, confirmación al abrir STL/proyecto y «Proyecto nuevo»; «Guardar proyecto» limpia el `*`) | ~~P1 · S~~ | Comparar `edits` + parámetros con lo último guardado (ya existe la «huella» de figura desactualizada); `document.title` con `*`; `beforeunload` y confirmación en «Proyecto nuevo»/«Abrir». Hoy recargar la pestaña pierde todo sin aviso. |
 | HDR-6 | **Nuevo** (descarta la figura y vuelve al inicio) | ◐ «Abrir ▾ → Proyecto nuevo» crea un proyecto de valores por defecto, no vuelve al inicio | P2 · S | Botón «Nuevo» propio en la barra; con confirmación de HDR-5. |
 | HDR-7 | **Idioma** es/en/pt, cambio en caliente (`afm.i18n`) | ✘ (todo en español, escrito a mano en `index.html`/`app.js`) | **P1** (decidido 2026-12-14) · L | Exportar los catálogos de `afm.i18n` a `web/i18n.json` (generado, con test de «está al día»), `data-i18n` en el HTML y `t()` en el JS; selector en la barra; `localStorage` recuerda la elección. Es la tarea que más toca todos los archivos: hacerla **después** de las pantallas nuevas para no traducir dos veces. |
 | HDR-8 | **Arrastrar y soltar** STL, `.proyecto` y zip de catálogo sobre la ventana | ✘ | P2 · S | `dragover/drop` en `#app`; decidir por extensión; el zip va a CAT-13. |
-| HDR-9 | **Autoguardado** | ✘ en ambos; **solo web**: el navegador puede descartar la pestaña (R6) | **P1 · M** | `IndexedDB` con el proyecto + `edits` cada 30 s; al abrir, «Recuperar la sesión anterior». No existe en el escritorio: se agrega porque en el navegador perder la pestaña es más probable. |
+| HDR-9 | **Autoguardado** | ✔ (H2, solo web: `web/sesion.js`, IndexedDB cada 30 s y al ocultar la pestaña; «Recuperarla / Descartarla») | ~~P1 · M~~ | `IndexedDB` con el proyecto + `edits` cada 30 s; al abrir, «Recuperar la sesión anterior». No existe en el escritorio: se agrega porque en el navegador perder la pestaña es más probable. |
 
 ### FIG — Figura (`steps/figura.py`)
 
@@ -228,14 +228,14 @@ Todo esto vive en `weapon_session.py`, `weapon_sim.py`, `ride_pick.py`, `mount_p
 | ID | Función | Web hoy | Prio/Esf. | Cómo |
 |---|---|---|---|---|
 | VIS-1 | Cubo de vista y «Encuadrar» | ✔ (G2) | — | — |
-| VIS-2 | Riel de pasos con íconos y «Siguiente pendiente» | ◐ íconos sí (G1); **botón «Siguiente pendiente» no** | P1 · S | `step_state.next_pending` → ya hay las reglas en Python; exportarlas o repetirlas en JS con un test que compare. |
+| VIS-2 | Riel de pasos con íconos y «Siguiente pendiente» | ✔ (H2: botón «Siguiente pendiente ›» y Alt+→, `web/steps.js`) | ~~P1 · S~~ | `step_state.next_pending` → ya hay las reglas en Python; exportarlas o repetirlas en JS con un test que compare. |
 | VIS-3 | **Estado clickeable** (la barra de estado salta al próximo paso pendiente) | ✘ | P2 · S | Clic en el mensaje = VIS-2. |
 | VIS-4 | **Barra contextual sobre el visor** (`mode_bar.py`: qué se está haciendo, Aceptar/Cancelar, «Más ▾» con ayudas del modo) | ✘ (`#pickinfo` es una línea de texto) | **P1 · M** | Barra flotante con el texto del modo, botones Aceptar/Cancelar y ayuda; los textos salen de `mode_bar.py`/`help_text.py`. Es lo que más cambia la sensación de uso. |
-| VIS-5 | **Teclas**: Retroceso/Supr (quita el último punto), Esc (cancela el modo), Intro (cierra el polígono), flechas (0,1/1 mm) para el pasador, el corte y la altura sin soportes, `M` imán, `H` calor | ✘ (solo Ctrl+Z/Y) | **P1 · S** | Un `keydown` que despache por el modo activo (como `window._on_key`). |
+| VIS-5 | **Teclas**: Retroceso/Supr (quita el último punto), Esc (cancela el modo), Intro (cierra el polígono), flechas (0,1/1 mm) para el pasador, el corte y la altura sin soportes, `M` imán, `H` calor | ◐ (H2: Retroceso/Supr quita el último punto, Esc cancela la selección, Alt+→ siguiente pendiente; faltan Intro, flechas de 0,1/1 mm, `M` y `H`, que dependen de las pantallas del pasador y el corte) | P1 · S | Un `keydown` que despache por el modo activo (como `window._on_key`). |
 | VIS-6 | **Snap a vértice** a 1,5 mm al elegir un punto | ◐ clic exacto sobre la malla | P2 · S | `picking.py` ya lo calcula; llevarlo al clic de `viewer.js`. |
 | VIS-7 | **Selección de puntos con deshacer punto a punto** | ◐ | P1 · S | Retroceso (VIS-5). |
 | VIS-8 | **Ayudas «Más ▾» por modo** (`help_text.py`) | ✘ | P2 · M | Exportar los textos como JSON. |
-| VIS-9 | **Título de la ventana con el nombre del proyecto y `*`** | ✘ | P1 · S | Con HDR-5. |
+| VIS-9 | **Título de la ventana con el nombre del proyecto y `*`** | ✔ (H2, junto con HDR-5) | ~~P1 · S~~ | Con HDR-5. |
 | VIS-10 | **Mostrar todos los planos / pines / contornos** (interruptores) | ✘ | P1 · S | Capas; ver PLA-22. |
 | VIS-11 | **Vistas: Frente, Atrás, Izquierda, Derecha, Arriba, Abajo** | ✔ | — | — |
 | VIS-12 | **Cámara ortográfica / perspectiva** (`camera.py`) | ◐ | P3 · S | Comprobar que el visor tenga el mismo selector. |
@@ -271,7 +271,7 @@ Se puede mezclar: A para lo que ya es un modo (PLA, MIE, FIG), B para catálogo 
 
 **H1b · Idioma (P1, decidido el 2026-12-14).** HDR-7 completo: JSON de textos generado, `t()`, selector y paso de las pantallas existentes. 3–4 días.
 
-**H2 · No perder trabajo y teclas (P1).** HDR-5 cambios sin guardar, HDR-9 autoguardado, VIS-5 teclas, VIS-4 barra contextual, VIS-2 «Siguiente pendiente», VIS-9, PLA-22 lista de planos. 4–6 días.
+**H2 · No perder trabajo y teclas (P1, hecho 2026-12-15 salvo VIS-4 y PLA-22).** HDR-5 cambios sin guardar, HDR-9 autoguardado, VIS-5 teclas, VIS-2 «Siguiente pendiente», VIS-9 ✔. Quedan para una entrega propia, **H2b**: VIS-4 barra contextual y PLA-22 lista de planos (las dos tocan el visor y los textos de modo, mejor junto con H1b idioma). Detalle: lo «perdible» es lo elegido en la página (planos, siluetas, recortes, parámetros, altura, casilla de tolerancias); lo que ya traía el proyecto abierto no. El autoguardado guarda también el STL (aparte, solo cuando cambia) para poder recuperar los puntos del visor, que son coordenadas de ese STL.
 
 **H3 · Planos que faltan (P1).** PLA-4, PLA-7, PLA-12 (corte a mm), PLA-8 (rodilla y codo), PAR-3 tipo de articulación por lugar, MIE-4 y MIE-7 (silueta desde el contorno, 2.ª silueta). 6–9 días.
 
