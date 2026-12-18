@@ -1,3 +1,4 @@
+import "./_es.mjs";
 import assert from "node:assert/strict";
 import { hace } from "../sesion.js";
 

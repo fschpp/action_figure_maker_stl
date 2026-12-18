@@ -1,3 +1,4 @@
+import "./_es.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { planeFromPoints, mergeProject, toFigure, flipFront, autoSymmetryPoints } from "../planes.js";

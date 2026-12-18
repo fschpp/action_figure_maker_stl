@@ -1,6 +1,7 @@
 // «Bajar el catálogo de GitHub» (fase F3): lista los archivos de un repositorio público con la API de GitHub y baja solo los que
 // el motor usa desde raw.githubusercontent.com. Las dos direcciones aceptan pedidos desde el navegador (CORS); los zips de los
 // Releases no, por eso no se bajan zips. Lógica pura con `fetch` inyectable, para probarla con Node sin red.
+import { t as tr } from "./i18n.js";
 import { MAX_CATALOG_BYTES, MAX_FILE_BYTES, wantedFile } from "./armar.js";
 
 export const API = "https://api.github.com";
@@ -13,12 +14,12 @@ export function parseRepo(text) {
   let t = String(text ?? "").trim(), ref = null;
   const url = /^https:\/\/github\.com\/([^/]+)\/([^/]+?)(?:\.git)?(?:\/tree\/([^?#]+))?\/?(?:[?#].*)?$/i.exec(t);
   if (url) { t = `${url[1]}/${url[2]}`; ref = url[3] ?? null; }
-  else if (/^https?:\/\//i.test(t)) throw new Error("solo se aceptan direcciones de github.com (https://github.com/dueño/repositorio)");
+  else if (/^https?:\/\//i.test(t)) throw new Error(tr("js.gh_solo_github"));
   const at = t.indexOf("@");
   if (at >= 0) { ref = t.slice(at + 1) || null; t = t.slice(0, at); }
   const m = /^([^/]+)\/([^/]+?)(?:\.git)?$/.exec(t);
-  if (!m || !NAME.test(m[1]) || !NAME.test(m[2])) throw new Error("escribí el repositorio como dueño/nombre, por ejemplo fschpp/action_figures");
-  if (ref !== null && (!REF.test(ref) || ref.split("/").includes("..") || ref.startsWith("/") || ref.endsWith("/"))) throw new Error(`la rama o etiqueta «${ref}» no es válida`);
+  if (!m || !NAME.test(m[1]) || !NAME.test(m[2])) throw new Error(tr("js.gh_formato"));
+  if (ref !== null && (!REF.test(ref) || ref.split("/").includes("..") || ref.startsWith("/") || ref.endsWith("/"))) throw new Error(tr("js.gh_rama_mala", { ref }));
   return { owner: m[1], repo: m[2], ref };
 }
 
@@ -28,26 +29,26 @@ export const rawUrl = ({ owner, repo }, ref, path) => `${RAW}/${owner}/${repo}/$
 async function getJson(fetchFn, url, what) {
   let r;
   try { r = await fetchFn(url, { headers: { accept: "application/vnd.github+json" }, credentials: "omit", referrerPolicy: "no-referrer" }); }
-  catch { throw new Error(`no se pudo conectar con GitHub para ${what}; revisá la conexión`); }
+  catch { throw new Error(tr("js.gh_sin_conexion", { what })); }
   if (r.ok) return r.json();
-  if (r.status === 404) throw new Error(`GitHub no encontró ${what}: revisá el nombre (el repositorio tiene que ser público) y la rama`);
+  if (r.status === 404) throw new Error(tr("js.gh_no_encontro", { what }));
   if (r.status === 403 || r.status === 429) {
     const rest = r.headers?.get?.("x-ratelimit-remaining");
     const msg = await r.json().then((b) => String(b?.message ?? ""), () => "");          // si el navegador no deja leer el encabezado, el texto de GitHub lo dice
     throw new Error(rest === "0" || r.status === 429 || /rate limit/i.test(msg)
-      ? "GitHub limita los pedidos sin sesión (60 por hora desde una misma red): probá de nuevo más tarde, o elegí la carpeta del catálogo"
-      : `GitHub rechazó el pedido para ${what} (HTTP 403)`);
+      ? tr("js.gh_limite")
+      : tr("js.gh_rechazo", { what }));
   }
-  throw new Error(`GitHub respondió HTTP ${r.status} al pedir ${what}`);
+  throw new Error(tr("js.gh_http", { status: r.status, what }));
 }
 
 // → { ref, files: [{path, size}] (solo lo que usa el motor y entra en el navegador), omitidos: [{path, size}] (demasiado grandes) }
 export async function listCatalog(spec, fetchFn = fetch.bind(globalThis)) {
   let ref = spec.ref;
-  if (!ref) ref = (await getJson(fetchFn, `${API}/repos/${spec.owner}/${spec.repo}`, `el repositorio ${spec.owner}/${spec.repo}`)).default_branch;
-  if (typeof ref !== "string" || !REF.test(ref)) throw new Error("GitHub no informó la rama por defecto del repositorio");
-  const tree = await getJson(fetchFn, `${API}/repos/${spec.owner}/${spec.repo}/git/trees/${encodeURIComponent(ref)}?recursive=1`, `la rama «${ref}» de ${spec.owner}/${spec.repo}`);
-  if (tree.truncated) throw new Error("el repositorio tiene demasiados archivos para listarlo de una vez: usá un repositorio solo de catálogo, o elegí la carpeta");
+  if (!ref) ref = (await getJson(fetchFn, `${API}/repos/${spec.owner}/${spec.repo}`, tr("js.gh_what_repo", { repo: `${spec.owner}/${spec.repo}` }))).default_branch;
+  if (typeof ref !== "string" || !REF.test(ref)) throw new Error(tr("js.gh_sin_rama"));
+  const tree = await getJson(fetchFn, `${API}/repos/${spec.owner}/${spec.repo}/git/trees/${encodeURIComponent(ref)}?recursive=1`, tr("js.gh_what_rama", { ref, repo: `${spec.owner}/${spec.repo}` }));
+  if (tree.truncated) throw new Error(tr("js.gh_truncado"));
   const files = [], omitidos = [];
   for (const n of Array.isArray(tree.tree) ? tree.tree : []) {
     if (n?.type !== "blob" || typeof n.path !== "string" || !wantedFile(n.path)) continue;
@@ -55,7 +56,7 @@ export async function listCatalog(spec, fetchFn = fetch.bind(globalThis)) {
     (size > MAX_FILE_BYTES ? omitidos : files).push({ path: n.path, size });
   }
   const total = files.reduce((a, f) => a + f.size, 0);
-  if (total > MAX_CATALOG_BYTES) throw new Error(`el repositorio trae ${(total / 1048576).toFixed(0)} MB de piezas (el máximo es ${MAX_CATALOG_BYTES / 1048576} MB)`);
+  if (total > MAX_CATALOG_BYTES) throw new Error(tr("js.gh_pesa", { mb: (total / 1048576).toFixed(0), max: MAX_CATALOG_BYTES / 1048576 }));
   return { ref, files, omitidos };
 }
 
@@ -72,11 +73,11 @@ export async function downloadCatalog(spec, listing, { fetchFn = fetch.bind(glob
       try {
         let r;
         try { r = await fetchFn(rawUrl(spec, listing.ref, f.path), { credentials: "omit", referrerPolicy: "no-referrer" }); }
-        catch { throw new Error(`no se pudo bajar «${f.path}»; revisá la conexión`); }
-        if (!r.ok) throw new Error(`no se pudo bajar «${f.path}» (HTTP ${r.status})`);
+        catch { throw new Error(tr("js.gh_no_baja_red", { path: f.path })); }
+        if (!r.ok) throw new Error(tr("js.gh_no_baja_http", { path: f.path, status: r.status }));
         const b = new Uint8Array(await r.arrayBuffer());
-        if (isLfsPointer(b)) throw new Error(`«${f.path}» está en Git LFS y no se puede bajar así: elegí la carpeta del catálogo clonada`);
-        if (f.size && b.length !== f.size) throw new Error(`«${f.path}» llegó incompleto (${b.length} de ${f.size} bytes)`);
+        if (isLfsPointer(b)) throw new Error(tr("js.gh_lfs", { path: f.path }));
+        if (f.size && b.length !== f.size) throw new Error(tr("js.gh_incompleto", { path: f.path, got: b.length, size: f.size }));
         out.set(f.path, b); onProgress(++done, listing.files.length);
       } catch (e) { failure ??= e; }
     }

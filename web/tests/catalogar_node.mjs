@@ -1,3 +1,4 @@
+import "./_es.mjs";
 // Pruebas de web/catalogar.js (sin navegador): node web/tests/catalogar_node.mjs
 import assert from "node:assert/strict";
 import { catalogProblem, defaultPlaces, figureName, needsNewVersion, placeLabel, summarize } from "../catalogar.js";

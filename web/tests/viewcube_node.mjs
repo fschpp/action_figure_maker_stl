@@ -1,3 +1,4 @@
+import "./_es.mjs";
 // Matemática del cubo de vista (web/viewcube.js): la cara que mira a la cámara es la de la vista, y cada cara se lee derecha.
 import assert from "node:assert/strict";
 import { FACES, faceTransforms, toCss } from "../viewcube.js";

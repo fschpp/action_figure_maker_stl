@@ -2,6 +2,7 @@
 // polígono que lo envuelve: clic = agregar un vértice, arrastrar = moverlo, doble clic o clic derecho = quitarlo.
 // Coordenadas del modelo: (u, v) del plano, en mm; la pantalla tiene el eje y hacia abajo.
 // La parte pura (sin DOM) se prueba en Node: web/tests/polygon_node.mjs.
+import { t } from "./i18n.js";
 
 export const VERTEX_R = 8;          // px: radio para agarrar un vértice
 export const SNAP_R = 8;            // px: radio para imantarse a un vértice de la figura
@@ -86,9 +87,9 @@ export function selfIntersects(poly) {
 
 // null si el polígono sirve; si no, el motivo en español.
 export function validatePolygon(poly) {
-  if (poly.length < 3) return "El polígono necesita al menos 3 vértices.";
-  if (selfIntersects(poly)) return "El polígono se cruza consigo mismo: mové un vértice para destrabarlo.";
-  if (Math.abs(area(poly)) < 1) return "El polígono es casi plano (área menor a 1 mm²).";
+  if (poly.length < 3) return t("js.poly_3");
+  if (selfIntersects(poly)) return t("js.poly_cruza");
+  if (Math.abs(area(poly)) < 1) return t("js.poly_plano");
   return null;
 }
 

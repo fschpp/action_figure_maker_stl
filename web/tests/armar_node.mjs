@@ -1,3 +1,4 @@
+import "./_es.mjs";
 // web/armar.js sin navegador: filtro de archivos, raíz del catálogo, recetas, roles, cambios de color y opciones de Bambu.
 import assert from "node:assert/strict";
 import { wantedFile, catalogRootOf, describeCatalog, baseColors, colorChanges, bambuOptions, batches } from "../armar.js";

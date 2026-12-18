@@ -2,6 +2,7 @@
 // se cierra sin querer). Se guarda en IndexedDB lo que se perdería —el proyecto abierto, lo elegido en el visor y el STL— y al volver a abrir la
 // página se ofrece recuperarlo. Todo queda en el navegador de quien lo usa; nada sale de su equipo.
 // Cualquier falla de IndexedDB (ventana privada, datos bloqueados) se ignora: la página funciona igual, solo sin autoguardado.
+import { t, tn } from "./i18n.js";
 const DB = "afm-sesion", STORE = "s";
 
 function open() {
@@ -11,7 +12,7 @@ function open() {
     r.onupgradeneeded = () => r.result.createObjectStore(STORE);
     r.onsuccess = () => res(r.result);
     r.onerror = () => rej(r.error);
-    r.onblocked = () => rej(new Error("IndexedDB bloqueada"));
+    r.onblocked = () => rej(new Error(t("js.idb_bloqueada")));
   });
 }
 async function op(mode, fn) {
@@ -50,13 +51,13 @@ export async function borrarSesion() {
 }
 
 // «hace 3 minutos» para el aviso de recuperar.
-export function hace(t, ahora = Date.now()) {
-  const s = Math.max(0, Math.round((ahora - t) / 1000));
-  if (s < 90) return "hace un momento";
+export function hace(desde, ahora = Date.now()) {
+  const s = Math.max(0, Math.round((ahora - desde) / 1000));
+  if (s < 90) return t("js.hace_momento");
   const m = Math.round(s / 60);
-  if (m < 60) return `hace ${m} minutos`;
+  if (m < 60) return t("js.hace_minutos", { n: m });
   const h = Math.round(m / 60);
-  if (h < 36) return `hace ${h} hora${h === 1 ? "" : "s"}`;
+  if (h < 36) return tn("js.hace_horas", h);
   const d = Math.round(h / 24);
-  return `hace ${d} días`;
+  return t("js.hace_dias", { n: d });
 }

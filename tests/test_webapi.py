@@ -563,3 +563,55 @@ def test_auto_fix_tolerances_rebuilds_with_the_fixed_hip_pin_and_reports_it(monk
         saved = json.loads(z.read("on.proyecto"))["params"]
     assert saved["hip_pin"]["shaft_len"] == fix["despues"]["shaft_len"] and saved["auto_fix_tolerances"] is True
     monkeypatch.setattr(P, "hip_pin_gap_fix", real)
+
+
+# --- idioma del motor (HDR-7): lo que el motor dice sale en el idioma que pide la página y el código no depende de las palabras ---
+@pytest.fixture
+def language():
+    from afm.i18n import get_language, set_language
+    before = get_language()
+    yield set_language
+    set_language(before)
+
+
+def test_engine_messages_follow_the_language(language):
+    said = {}
+    for lang in ("es", "en", "pt"):
+        language(lang)
+        s = EngineSession()
+        with pytest.raises(ValueError) as exc:
+            s.load_stl(b"abc")
+        said[lang] = str(exc.value)
+        s.close()
+    assert len(set(said.values())) == 3 and "malla de triángulos" in said["es"] and "triangle mesh" in said["en"] and "malha de triângulos" in said["pt"]
+
+
+def test_referenced_files_do_not_depend_on_the_words(language):
+    from afm.webapi import _referenced_files
+    data = {"hand": {"path": "/x/mano.stl"}}
+    language("es")
+    es = _referenced_files(data)
+    language("en")
+    en = _referenced_files(data)
+    assert [e[1:] for e in es] == [e[1:] for e in en]                       # mismo archivo, opcional, campo y marca de medidas
+    assert es[0][0] != en[0][0] and en[1][0] == "standard hand (measurements)" and en[1][4] is True
+
+
+@pytest.mark.parametrize("lang, corta", [("es", "se detuvo en"), ("en", "stopped at"), ("pt", "parou em")])
+def test_heavy_warning_is_removed_by_identity_not_by_a_word(language, monkeypatch, lang, corta):
+    import afm.webapi as webapi
+    fs = pytest.importorskip("fast_simplification")
+    language(lang)
+    monkeypatch.setattr(webapi, "HEAVY_STL_TRIANGLES", 1000)          # para que la malla de la prueba ya sea «pesada» al cargarla
+    heavy = make_doll().subdivide().subdivide()
+    buf = io.BytesIO()
+    heavy.export(buf, file_type="stl")
+    real = fs.simplify
+    monkeypatch.setattr(fs, "simplify", lambda v, f, target_reduction, **kw: real(v, f, target_reduction=1 - 3 * (1 - target_reduction), **kw))
+    s = EngineSession()
+    info = s.load_stl(buf.getvalue())
+    assert webapi._aviso_pesado(info["triangulos"]) in info["avisos"]
+    r = s.decimate_loaded(2000)
+    assert r["reduccion_corta"] and any(corta in a for a in r["avisos"])
+    assert webapi._aviso_pesado(r["triangulos"]) not in r["avisos"] and not any(a.startswith(webapi._aviso_pesado(0)[:20]) for a in r["avisos"])
+    s.close()

@@ -2,6 +2,7 @@
 // Protocolo: init, bench, load_stl, add_file, project_files, decimate_stl, frame, new_project, new_limb, new_head, new_waist, limb_editor, trim_editor, preview_pose, make_test_coupons, build, demo, add_catalog, new_catalog, catalog_add_options, catalog_add, catalog_changed, catalog_read, catalog_zip, armar → progress / result / error.
 import { PYODIDE_BASE, PYODIDE_PACKAGES, MICROPIP_PACKAGES, WHEELS_MANIFEST } from "./config.js";
 import { createEngine } from "./engine.js";
+import { loadLang } from "./i18n.js";
 
 // Worker de tipo "module" (ver app.js): Pyodide se importa con su build ESM.
 const { loadPyodide } = await import(PYODIDE_BASE + "pyodide.mjs");
@@ -10,12 +11,14 @@ let engine = null;
 const post = (msg, transfer = []) => self.postMessage(msg, transfer);
 const progress = (stage, pct) => post({ type: "progress", stage, pct });
 
+let lang = "es";
 async function init() {
+  await loadLang(lang);
   const man = await (await fetch(new URL(WHEELS_MANIFEST, import.meta.url))).json();
   const wheelUrls = [...(man.extra ?? []), man.engine].map((f) => new URL(`./wheels/${f}`, import.meta.url).href);
   engine = await createEngine({
     loadPyodide, indexURL: PYODIDE_BASE, pyodidePackages: PYODIDE_PACKAGES, pypiPackages: MICROPIP_PACKAGES,
-    wheelUrls, progress,
+    wheelUrls, progress, lang,
   });
 }
 
@@ -30,7 +33,10 @@ function unpack(r) {
 self.onmessage = async (ev) => {
   const { id, type } = ev.data;
   try {
-    if (type === "init") { await init(); post({ id, type: "result", value: "ok" }); }
+    if (type === "set_lang") {         // el idioma de la página: los textos del worker (etapas) y los del motor, si ya está cargado
+      lang = ev.data.lang ?? "es"; await loadLang(lang); engine?.setLanguage(lang); post({ id, type: "result", value: lang });
+    }
+    else if (type === "init") { if (ev.data.lang) lang = ev.data.lang; await init(); post({ id, type: "result", value: "ok" }); }
     else if (type === "bench") { post({ id, type: "result", value: engine.bench() }); }
     else if (type === "load_stl") { post({ id, type: "result", value: engine.loadStl(ev.data.bytes) }); }
     else if (type === "add_file") { post({ id, type: "result", value: engine.addFile(ev.data.name, ev.data.bytes) }); }

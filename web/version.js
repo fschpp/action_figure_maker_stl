@@ -4,13 +4,16 @@
 // - version.json (generado en el mismo build) dice qué versión está publicada AHORA; se pide salteando la caché.
 // Si difieren, «Actualizar ahora» vuelve a bajar los archivos salteando la caché y recarga la página.
 
+import { t, getLang } from "./i18n.js";
+
 export const shortId = (commit) => (commit && commit !== "dev" ? String(commit).slice(0, 7) : "dev");
 
+const LOCALES = { es: "es-AR", en: "en-GB", pt: "pt-BR" };
 export function formatBuild(b) {
-  if (!b || !b.commit) return "versión de desarrollo (sin datos de compilación)";
-  const t = b.built_at ? new Date(b.built_at) : null;
-  const when = t && !Number.isNaN(t.getTime()) ? t.toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short" }) : "fecha desconocida";
-  return `${shortId(b.commit)} · publicada ${when}`;
+  if (!b || !b.commit) return t("js.ver_dev");
+  const d = b.built_at ? new Date(b.built_at) : null;
+  const when = d && !Number.isNaN(d.getTime()) ? d.toLocaleString(LOCALES[getLang()] ?? "es-AR", { dateStyle: "short", timeStyle: "short" }) : t("js.ver_fecha_desconocida");
+  return t("js.ver_publicada", { id: shortId(b.commit), when });
 }
 
 // "unknown" (no hay con qué comparar) | "current" | "outdated" | "ahead" (la copia local es más nueva que la publicada)
@@ -26,7 +29,7 @@ export async function fetchRemote(url, { fetchFn = fetch, now = Date.now } = {})
   const r = await fetchFn(`${url}?t=${now()}`, { cache: "no-store" });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   const v = await r.json();
-  if (!v || typeof v.commit !== "string") throw new Error("version.json inválido");
+  if (!v || typeof v.commit !== "string") throw new Error(t("js.ver_json_invalido"));
   return v;
 }
 
@@ -43,33 +46,37 @@ export async function refreshFiles(files, { fetchFn = fetch, base } = {}) {
 // Conecta el label y el botón. `el` = {label, button, status} (cualquier objeto con textContent / addEventListener).
 export function initVersionUI({ el, build, versionUrl, base, fetchFn = fetch, reload = () => location.reload(), beforeReload = () => true }) {
   let remote = null, state = "unknown";
-  const render = (status, btnText = "Buscar actualización") => { el.status.textContent = status; el.button.textContent = btnText; };
-  el.label.textContent = `Versión: ${formatBuild(build)}`;
+  // Lo que se ve se guarda como función: si cambia el idioma (evento «afm-lang») se vuelve a escribir.
+  let shown = { status: () => "", btn: () => t("estado.buscar_actualizacion") };
+  const redraw = () => { el.label.textContent = t("js.ver_label", { build: formatBuild(build) }); el.status.textContent = shown.status(); el.button.textContent = shown.btn(); };
+  const render = (status, btn = () => t("estado.buscar_actualizacion")) => { shown = { status, btn }; redraw(); };
+  redraw();
+  globalThis.addEventListener?.("afm-lang", redraw);
 
   async function check({ silent = false } = {}) {
-    render("Comprobando…");
+    render(() => t("js.ver_comprobando"));
     try {
       remote = await fetchRemote(versionUrl, { fetchFn });
     } catch (e) {
       state = "error";
-      render(silent ? "" : `No se pudo comprobar la versión publicada (${e.message}). ¿Sin conexión?`);
+      render(silent ? () => "" : () => t("js.ver_error", { detail: e.message }));
       return state;
     }
     state = compareBuilds(build, remote);
-    if (state === "current") render("✓ Estás usando la última versión.");
-    else if (state === "outdated") render(`⚠ Hay una versión más nueva (${formatBuild(remote)}). Estás usando una vieja guardada en la caché.`, "Actualizar ahora");
-    else if (state === "ahead") render("Tu copia es más nueva que la publicada (puede que el sitio se esté actualizando todavía).");
-    else render("Versión de desarrollo: no hay con qué compararla.");
+    if (state === "current") render(() => t("js.ver_actual"));
+    else if (state === "outdated") render(() => t("js.ver_vieja", { build: formatBuild(remote) }), () => t("js.ver_actualizar"));
+    else if (state === "ahead") render(() => t("js.ver_adelantada"));
+    else render(() => t("js.ver_desconocida"));
     return state;
   }
 
   async function update() {
-    render("Descargando la versión nueva…", "Actualizar ahora");
+    render(() => t("js.ver_descargando"), () => t("js.ver_actualizar"));
     const { failed } = await refreshFiles(["./", ...(remote?.files ?? [])], { fetchFn, base });
-    if (failed.length) el.status.textContent = `No se pudieron actualizar: ${failed.join(", ")}. Se recarga igual.`;
+    if (failed.length) render(() => t("js.ver_fallaron", { lista: failed.join(", ") }), () => t("js.ver_actualizar"));
     // Recargar corta lo que esté corriendo (una generación puede llevar muchos minutos): la página puede pedir confirmación.
     // Si se cancela, la versión nueva ya quedó en la caché y se aplica en la próxima recarga; el botón sigue disponible.
-    if (!beforeReload()) { el.status.textContent = "Versión nueva descargada: se aplica al recargar la página (la acción en curso sigue)."; return; }
+    if (!beforeReload()) { render(() => t("js.ver_descargada"), () => t("js.ver_actualizar")); return; }
     reload();
   }
 

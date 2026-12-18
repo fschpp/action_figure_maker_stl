@@ -1,3 +1,4 @@
+import "./_es.mjs";
 // Lógica pura de web/refs.js: qué archivos cita un proyecto de escritorio y qué no soporta la web.
 import assert from "node:assert/strict";
 import { referencedFiles, refsProblem, baseName } from "../refs.js";

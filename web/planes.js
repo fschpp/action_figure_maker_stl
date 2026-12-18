@@ -1,4 +1,5 @@
 // Plano por 3 puntos: misma matemática que afm.planes.Plane.from_points (sin DOM ni three.js, para probarlo en Node).
+import { t } from "./i18n.js";
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const norm = (a) => Math.hypot(a[0], a[1], a[2]);
@@ -6,7 +7,7 @@ const norm = (a) => Math.hypot(a[0], a[1], a[2]);
 export function planeFromPoints(p0, p1, p2, name = "") {
   const n = cross(sub(p1, p0), sub(p2, p0));
   const len = norm(n);
-  if (len < 1e-9) throw new Error("Los 3 puntos son colineales: no definen un plano");
+  if (len < 1e-9) throw new Error(t("js.plano_colineales"));
   return { name, origin: [...p0], normal: n.map((x) => x / len) };
 }
 

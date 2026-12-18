@@ -71,7 +71,7 @@ def make_colorizer(color: dict, mesh, params, progress=print, post=None, frame=N
         tm = load_textured(path)
         info = {"fuente": os.path.abspath(path)}
     for w in tm.info.get("avisos", []):
-        progress(f"AVISO: {w}")
+        progress(tr("web.aviso", texto=w))
     if "base_color" not in tm.images:
         progress(tr("color.aviso_sin_textura", ruta=os.path.basename(path)))
         info["omitido"] = "sin_textura"
@@ -140,7 +140,7 @@ def run(stl_path: str, project: Project, outdir: str, name: str, progress=print,
     parts = resolve_parts(project.parts, catalog_root) if project.parts else None
     mesh, rep = meshio.load_figure(stl_path, project.params.ref_height, project.crown_z)
     for w in rep.warnings:
-        progress(f"AVISO: {w}")
+        progress(tr("web.aviso", texto=w))
     if not sin_color:
         color = _with_roles(color, project, catalog_root, project_dir)
     mode_a = bool(rep.color_source_path) and not sin_color
@@ -256,14 +256,13 @@ def _rest_click_arms_on_plane(recipe, asm, catalog_root: str | None, flat: float
     if not adv:
         return asm
     angle = max(a["angulo_apoyo"] for a in adv.values())      # el ángulo de impresión es un parámetro global de la línea
-    progress(f"Sin soportes: el brazo con clic cuelga bajo el plano; se rearma con el brazo girado a {angle:g}° "
-             f"(antes {asm.params.detent.print_angle:g}°)…")
+    progress(tr("web.sin_soportes", angulo=f"{angle:g}", antes=f"{asm.params.detent.print_angle:g}"))
     new = assemble(recipe, catalog_root, progress=progress, print_angle=angle)
     if fill_hip:
         new.params = dataclasses.replace(new.params, flat_fill_hip=True)
     left = P.flat_click_advice(new.res, flat)
     for n, a in left.items():
-        progress(f"AVISO: {n}: tras girar el brazo a {angle:g}° todavía cuelga {a['cuelga_mm']:.1f} mm bajo el plano")
+        progress(tr("web.aviso", texto=tr("web.sin_soportes_cuelga", n=n, angulo=f"{angle:g}", mm=f"{a['cuelga_mm']:.1f}")))
     return new
 
 
@@ -313,7 +312,7 @@ def run_armar(recipe_path: str, outdir: str, name: str | None = None, catalog_ro
         from .compat import record
         record(asm, val, time.time() - t0)
     except (OSError, ValueError) as exc:
-        progress(f"AVISO: no se pudo guardar el resultado en compat.json: {exc}")
+        progress(tr("web.aviso", texto=tr("web.compat_no", detail=exc)))
     items = []
     if recipe.accesorios:                 # acompañan a la figura: STL aparte en piezas/ y al lado de la figura en el ensamblado, no en el puño
         from .recipe import load_accessories
@@ -330,10 +329,10 @@ def run_armar(recipe_path: str, outdir: str, name: str | None = None, catalog_ro
     except PaletteRolesError:      # a la paleta le faltan roles de las piezas elegidas: no se inventa color, se frena antes de exportar
         raise
     except (ValueError, OSError) as exc:
-        progress(f"AVISO: no se pudo preparar el color de las piezas: {exc}")
+        progress(tr("web.aviso", texto=tr("web.color_no", detail=exc)))
         c_src = {}
     for key, why in (color_info or {}).get("omitidas", {}).items():
-        progress(f"AVISO: «{key}» sin color propio: {why}")
+        progress(tr("web.aviso", texto=tr("web.color_omitida", pieza=key, why=why)))
     if c_src:
         from .colorexport import Colorizer
 
@@ -496,7 +495,7 @@ def run_extract_hand(stl_path: str, project: Project, points, out_dir: str, name
 
     mesh, rep = meshio.load_figure(stl_path, project.params.ref_height, project.crown_z)
     for w in rep.warnings:
-        progress(f"AVISO: {w}")
+        progress(tr("web.aviso", texto=w))
     if project.front == "-Y":
         mesh.apply_transform([[-1, 0, 0, 0], [0, -1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]])
     mesh = P.align_to_symmetry(mesh, project.symmetry)

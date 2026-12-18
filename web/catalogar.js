@@ -1,15 +1,19 @@
 // «Catalogar esta figura» (CAT-2/CAT-3): lógica pura, sin DOM, para probarla con Node. Espeja `window._on_catalog_add` del escritorio
 // sobre lo que devuelve `EngineSession.catalog_add_options` ({prefijo, lugares: [{lugar, disponible, nota, existentes}], cabeza_reemplazo}).
 
+import { t } from "./i18n.js";
+
 export const LUGARES = ["cabeza", "torso", "brazo", "pierna"];
 
+const LUGAR_KEY = { cabeza: "js.lugar_cabeza", torso: "js.lugar_torso", brazo: "js.lugar_brazo", pierna: "js.lugar_pierna" };
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 // El texto de cada casilla: «Brazo — nota  (ya está: brazo-x-01@1)».
 export function placeLabel(row) {
-  let t = cap(row.lugar) + (row.nota ? ` — ${row.nota}` : "");
-  if (row.existentes?.length) t += `  (ya está: ${row.existentes.join(", ")})`;
-  return t;
+  const nombre = LUGAR_KEY[row.lugar] ? t(LUGAR_KEY[row.lugar]) : cap(row.lugar);
+  let txt = nombre + (row.nota ? t("js.lugar_nota", { nota: row.nota }) : "");
+  if (row.existentes?.length) txt += t("js.lugar_existe", { lista: row.existentes.join(", ") });
+  return txt;
 }
 
 // Lo que viene marcado: lo disponible que todavía no salió de esta figura (la cabeza se marca también si hay cabeza de reemplazo).
@@ -31,10 +35,10 @@ export function figureName(fileName) {
 
 // Por qué no se puede catalogar ahora ("" si se puede).
 export function catalogProblem({ hasStl, hasProject, hasCatalog, running }) {
-  if (running) return "hay una acción en curso";
-  if (!hasStl) return "falta cargar el STL";
-  if (!hasProject) return "falta cargar el proyecto";
-  if (!hasCatalog) return "falta abrir un catálogo o crear uno nuevo";
+  if (running) return t("js.accion_en_curso");
+  if (!hasStl) return t("js.falta_stl");
+  if (!hasProject) return t("js.falta_proyecto");
+  if (!hasCatalog) return t("js.falta_catalogo");
   return "";
 }
 

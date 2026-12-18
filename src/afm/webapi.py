@@ -22,7 +22,14 @@ import tempfile
 import zipfile
 from typing import Callable
 
+from .i18n import tr
+
 ProgressCb = Callable[[str], None]
+
+
+def _aviso_pesado(n: int) -> str:
+    """El aviso de «STL pesado»: `decimate_stl` lo quita (o lo cambia) comparando el texto entero, no una palabra del idioma."""
+    return tr("web.aviso_pesado", n=n, max=HEAVY_STL_TRIANGLES)
 
 
 def _progress(cb: ProgressCb | None):
@@ -42,9 +49,7 @@ MAX_CATALOG_BYTES = 300 * 1024 * 1024        # lo que se copia de la carpeta del
 
 
 # Campos del proyecto que citan un archivo del escritorio: (ruta dentro del dict, descripción, ¿se puede omitir?).
-_FILE_FIELDS = (("head.replacement_path", "cabeza de reemplazo", False), ("hand.path", "mano estándar", False),
-                ("foot.path", "pie estándar", False))
-_FIELD_OF = {desc: campo for campo, desc, _ in _FILE_FIELDS}
+_FILE_FIELDS = (("head.replacement_path", "web.campo_cabeza", False), ("hand.path", "web.campo_mano", False), ("foot.path", "web.campo_pie", False))
 
 
 def _field_holder(d: dict, campo: str):
@@ -55,9 +60,11 @@ def _field_holder(d: dict, campo: str):
 
 
 def _referenced_files(data: dict) -> list:
-    """[(descripción del campo, nombre del archivo, opcional)] de lo que el proyecto cita; la mano suma su `.mano.json`."""
+    """[(descripción del campo, nombre del archivo, opcional, ruta del campo, ¿son las medidas?)] de lo que el proyecto cita; la mano
+    suma su `.mano.json`. La descripción sale en el idioma actual: nada del código se apoya en ese texto."""
     out = []
-    for campo, desc, opcional in _FILE_FIELDS:
+    for campo, clave, opcional in _FILE_FIELDS:
+        desc = tr(clave)
         try:
             holder, key = _field_holder(data, campo)
         except (KeyError, TypeError):
@@ -66,9 +73,9 @@ def _referenced_files(data: dict) -> list:
         if not ruta:
             continue
         nombre = os.path.basename(str(ruta).replace("\\", "/"))
-        out.append((desc, nombre, opcional))
+        out.append((desc, nombre, opcional, campo, False))
         if campo in ("hand.path", "foot.path"):
-            out.append((desc + " (medidas)", os.path.splitext(nombre)[0] + ".mano.json", True))
+            out.append((tr("web.campo_medidas", campo=desc), os.path.splitext(nombre)[0] + ".mano.json", True, campo, True))
     return out
 
 
@@ -77,13 +84,13 @@ def _unsupported(data: dict) -> tuple[list, list]:
     escritorio); un aviso solo quita el color, que la web no hornea."""
     bloqueos, avisos = [], []
     if data.get("parts"):
-        bloqueos.append("piezas de catálogo (parts): la web no tiene el catálogo; sin ellas la figura sería otra")
+        bloqueos.append(tr("web.bloqueo_parts"))
     if data.get("accesorios"):
-        bloqueos.append("accesorios del catálogo: la web no tiene el catálogo")
+        bloqueos.append(tr("web.bloqueo_accesorios"))
     if data.get("color"):
-        avisos.append("el proyecto tiene color (FBX o roles): la web genera solo la geometría, sin color")
+        avisos.append(tr("web.aviso_color"))
     if (data.get("head") or {}).get("replacement_color_path"):
-        avisos.append("la cabeza de reemplazo trae su FBX de color: la web no lo usa")
+        avisos.append(tr("web.aviso_cabeza_fbx"))
     return bloqueos, avisos
 
 
@@ -103,17 +110,15 @@ class EngineSession:
         import trimesh
 
         if len(data) > MAX_STL_BYTES:
-            raise ValueError(f"el STL pesa {len(data) / 1048576:.0f} MB (el máximo en el navegador es {MAX_STL_BYTES // 1048576} MB): "
-                             "reducilo a ~10 000 triángulos con MeshLab, Blender o similar antes de cargarlo")
+            raise ValueError(tr("web.stl_pesa", mb=f"{len(data) / 1048576:.0f}", max=MAX_STL_BYTES // 1048576))
         try:
             mesh = trimesh.load(io.BytesIO(bytes(data)), file_type="stl", process=False)
         except Exception as exc:        # noqa: BLE001 — se informa tal cual al usuario
-            raise ValueError(f"no se pudo leer el STL: {exc}") from exc
+            raise ValueError(tr("web.stl_ilegible", detail=exc)) from exc
         if not isinstance(mesh, trimesh.Trimesh) or len(mesh.faces) == 0:
-            raise ValueError("el archivo no contiene una malla de triángulos")
+            raise ValueError(tr("web.stl_sin_malla"))
         if len(mesh.faces) > MAX_STL_TRIANGLES:
-            raise ValueError(f"el STL tiene {len(mesh.faces)} triángulos (el máximo en el navegador es {MAX_STL_TRIANGLES}): "
-                             "reducilo a ~10 000 triángulos con MeshLab, Blender o similar antes de cargarlo")
+            raise ValueError(tr("web.stl_triangulos", n=len(mesh.faces), max=MAX_STL_TRIANGLES))
         path = os.path.join(self._dir, "figura.stl")
         with open(path, "wb") as f:
             f.write(bytes(data))
@@ -121,11 +126,9 @@ class EngineSession:
         self._z_up = int(mesh.extents.argmax()) == 2
         merged = mesh.copy()
         merged.merge_vertices()
-        avisos = [] if self._z_up else ["el eje más largo del STL no es Z: el motor lo gira, pero los puntos "
-                                         "elegidos en el visor no se pueden llevar a la figura"]
+        avisos = [] if self._z_up else [tr("web.aviso_eje")]
         if len(mesh.faces) > HEAVY_STL_TRIANGLES:
-            avisos.append(f"el STL tiene {len(mesh.faces)} triángulos (más de {HEAVY_STL_TRIANGLES}): en el navegador "
-                          "generar puede tardar decenas de minutos; conviene decimarlo a ~10 000 antes de cargarlo")
+            avisos.append(_aviso_pesado(len(mesh.faces)))
         return {"triangulos": int(len(mesh.faces)),
                 "alto_mm": float(mesh.bounds[1][2] - mesh.bounds[0][2]),
                 "estanca": bool(merged.is_watertight),
@@ -143,10 +146,10 @@ class EngineSession:
         import trimesh
 
         if self._stl_path is None:
-            raise RuntimeError("primero hay que cargar un STL")
+            raise RuntimeError(tr("web.primero_stl"))
         target = int(target)
         if target < 100:
-            raise ValueError("el objetivo de triángulos es demasiado chico")
+            raise ValueError(tr("web.decimar_chico"))
         mesh = trimesh.load(self._stl_path, file_type="stl", process=False)
         mesh.merge_vertices()
         n0 = len(mesh.faces)
@@ -170,14 +173,13 @@ class EngineSession:
                 trimesh.Trimesh(mesh.vertices, mesh.faces, process=False).export(fh, file_type="stl")
             info = self.load_stl(open(self._stl_path, "rb").read())
             return {**info, "stl": None, "reducido": False, "triangulos_antes": n0,
-                    "avisos": info["avisos"] + ["la decimación cambiaba el alto de la figura: se dejó el STL original"]}
+                    "avisos": info["avisos"] + [tr("web.decimar_altura")]}
         # fast_simplification puede detenerse lejos del objetivo (esfera UV de 1,48 M tri pedida a 10 000 → 47 482, también
         # en nativo y con más pasadas): se dice tal cual en vez de repetir el aviso genérico de «conviene decimarlo».
         corto = info["triangulos"] > 1.5 * target
-        avisos = [x for x in info["avisos"] if "decimarlo" not in x] if corto else info["avisos"]
+        avisos = [x for x in info["avisos"] if x != _aviso_pesado(info["triangulos"])] if corto else info["avisos"]
         if corto:
-            avisos.append(f"la reducción se detuvo en {info['triangulos']} triángulos (se pedían ~{target}): la biblioteca no "
-                          "pudo colapsar más esta malla; si generar tarda demasiado, reducila con otra herramienta (MeshLab, Blender)")
+            avisos.append(tr("web.decimar_corta", n=info["triangulos"], target=target))
         return {**info, "avisos": avisos, "stl": data, "reducido": True, "reduccion_corta": corto, "triangulos_antes": n0}
 
     def figure_frame(self, crown_z: float | None = None, ref_height: float = 100.0) -> dict:
@@ -242,7 +244,7 @@ class EngineSession:
         from .planes import Plane
 
         if kind not in ("arm", "leg"):
-            raise ValueError("el tipo de miembro debe ser «arm» o «leg»")
+            raise ValueError(tr("web.miembro_tipo"))
         plane = Plane.from_points(p0, p1, p2, name)        # ValueError si son colineales
         check_limb_plane(plane)
         outward = kind == "arm" or plane_is_lateral(plane)
@@ -285,10 +287,10 @@ class EngineSession:
         for raw, data in files.items():
             nombre = os.path.basename(str(raw).replace("\\", "/"))
             if not nombre or nombre in (".", ".."):
-                raise ValueError(f"nombre de archivo no válido: {raw!r}")
+                raise ValueError(tr("web.nombre_invalido", raw=repr(raw)))
             data = bytes(data)
             if len(data) > MAX_STL_BYTES:
-                raise ValueError(f"«{nombre}» pesa {len(data) / 1048576:.0f} MB (el máximo es {MAX_STL_BYTES // 1048576} MB)")
+                raise ValueError(tr("web.archivo_pesa", nombre=nombre, mb=f"{len(data) / 1048576:.0f}", max=MAX_STL_BYTES // 1048576))
             total += len(data)
             if total > 2 * MAX_STL_BYTES:
                 raise ValueError("los archivos adjuntos suman demasiado para el navegador")
@@ -306,11 +308,11 @@ class EngineSession:
         for raw, data in files.items():
             rel = "/".join(t for t in str(raw).replace("\\", "/").split("/") if t not in ("", "."))
             if not rel or ".." in rel.split("/"):
-                raise ValueError(f"ruta de catálogo no válida: {raw!r}")
+                raise ValueError(tr("web.ruta_invalida", raw=repr(raw)))
             data = bytes(data)
             total += len(data)
             if total > MAX_CATALOG_BYTES:
-                raise ValueError(f"el catálogo pesa más de {MAX_CATALOG_BYTES // 1048576} MB: elegí la carpeta de una sola línea (con linea.json, piezas/ y recetas/ o figuras/)")
+                raise ValueError(tr("web.catalogo_pesa", max=MAX_CATALOG_BYTES // 1048576))
             dest = os.path.join(self._cat, *rel.split("/"))
             os.makedirs(os.path.dirname(dest), exist_ok=True)
             with open(dest, "wb") as f:
@@ -337,7 +339,7 @@ class EngineSession:
         """Un archivo del catálogo (ruta de `catalog_changed`); queda anotado como entregado."""
         rel = "/".join(t for t in str(rel).replace("\\", "/").split("/") if t not in ("", "."))
         if not rel or ".." in rel.split("/"):
-            raise ValueError(f"ruta de catálogo no válida: {rel!r}")
+            raise ValueError(tr("web.ruta_invalida", raw=repr(rel)))
         with open(os.path.join(self._cat, *rel.split("/")), "rb") as f:
             data = f.read()
         self._cat_seen[rel] = self._cat_stat(rel)
@@ -390,7 +392,7 @@ class EngineSession:
         from .catalog import Catalog, CatalogError
 
         if self._catalog_root() is not None:
-            raise ValueError("ya hay un catálogo abierto: cerralo (o recargá la página) antes de crear otro")
+            raise ValueError(tr("web.catalogo_abierto"))
         nombre = str(nombre or "").strip()
         try:
             Catalog.create(os.path.join(self._cat, nombre or "linea"), nombre, float(altura_mm))
@@ -407,20 +409,20 @@ class EngineSession:
             raise RuntimeError("primero hay que cargar un STL (load_stl)")
         root = self._catalog_root()
         if root is None:
-            raise ValueError("primero abrí un catálogo (carpeta o GitHub) o creá uno nuevo")
+            raise ValueError(tr("web.catalogo_primero"))
         progress = _progress(progress_cb)
         data = json.loads(project) if isinstance(project, (str, bytes)) else project
         data, avisos = self._attach_paths(data)
         proj = Project.from_dict(data)
         sess = Session(proj)
-        progress("Cargando la figura…")
+        progress(tr("web.cargando_figura"))
         sess.load(self._stl_path, crown_z=proj.crown_z)
         for limb in [l.name for l in proj.limbs if len(l.polygon) == 0]:     # miembros sin silueta: la propone `autosil`, como al generar
-            progress(f"Proponiendo la silueta de «{limb}»…")
+            progress(tr("web.proponiendo_silueta", limb=limb))
             try:
                 sess.propose_silhouette(limb)
             except ValueError as exc:
-                raise ValueError(f"no se pudo proponer la silueta de «{limb}»: {exc}") from exc
+                raise ValueError(tr("web.silueta_no", limb=limb, detail=exc)) from exc
         sess.open_catalog(root)
         sess.stl_path = str(name or "figura") + ".stl"       # el prefijo de los ids y el origen de las piezas salen del nombre (no de figura.stl)
         return sess, avisos
@@ -435,7 +437,7 @@ class EngineSession:
         """«Catalogar esta figura» (CAT-3): saca las piezas crudas con puertos de la figura cortada y las guarda en el catálogo copiado, con el
         mismo código del escritorio (`Session.catalog_add` → `extract_all` + `Catalog.add_piece`). Devuelve {piezas, avisos, catalogo}."""
         sess, avisos = self._catalog_session(project, name, progress_cb)
-        _progress(progress_cb)("Sacando las piezas…")
+        _progress(progress_cb)(tr("web.sacando_piezas"))
         res = sess.catalog_add(sess.catalog_prefix(), places=list(places) if places else None, new_version=bool(new_version))
         piezas = [{"ref": m.ref, "id": m.id, "version": m.version, "tipo": m.tipo} for m in res["piezas"]]
         return {"piezas": piezas, "avisos": avisos + list(res["avisos"]), "catalogo": self.catalog_info()}
@@ -444,7 +446,7 @@ class EngineSession:
         """El catálogo copiado (con lo catalogado) como ZIP, para bajarlo y llevarlo a su carpeta: el navegador no puede escribir en ella."""
         root = self._catalog_root()
         if root is None:
-            raise RuntimeError("no hay catálogo")
+            raise RuntimeError(tr("web.sin_catalogo"))
         base = os.path.basename(root.rstrip(os.sep)) or "catalogo"
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
@@ -466,7 +468,7 @@ class EngineSession:
 
         root = self._catalog_root()
         if root is None:
-            raise RuntimeError("primero hay que copiar un catálogo (add_catalog) con su linea.json")
+            raise RuntimeError(tr("web.catalogo_copiar"))
         text = receta if isinstance(receta, str) else json.dumps(receta)
         path = os.path.join(self._dir, "receta.json")
         with open(path, "w", encoding="utf-8") as f:
@@ -486,7 +488,7 @@ class EngineSession:
         have = set(os.listdir(self._adj)) if os.path.isdir(self._adj) else set()
         bloqueos, avisos = _unsupported(data)
         return {"archivos": [{"campo": campo, "archivo": nombre, "adjunto": nombre in have, "opcional": opcional}
-                             for campo, nombre, opcional in _referenced_files(data)], "bloqueos": bloqueos, "avisos": avisos}
+                             for campo, nombre, opcional, _, _m in _referenced_files(data)], "bloqueos": bloqueos, "avisos": avisos}
 
     def _attach_paths(self, data: dict) -> tuple[dict, list]:
         """(copia del proyecto lista para la web, avisos): rutas de archivos externos apuntando a los adjuntos y sin el color.
@@ -497,15 +499,15 @@ class EngineSession:
         have = set(os.listdir(self._adj)) if os.path.isdir(self._adj) else set()
         out = json.loads(json.dumps(data))
         faltan = []
-        for campo, nombre, opcional in _referenced_files(data):
+        for campo, nombre, opcional, ruta_campo, medidas in _referenced_files(data):
             if nombre in have:
-                if not campo.endswith("(medidas)"):
-                    holder, key = _field_holder(out, _FIELD_OF[campo])
+                if not medidas:
+                    holder, key = _field_holder(out, ruta_campo)
                     holder[key] = os.path.join(self._adj, nombre)
             elif not opcional:
                 faltan.append(f"«{nombre}» ({campo})")
         if faltan:
-            raise ValueError("el proyecto usa archivos que hay que adjuntar en la página: " + ", ".join(faltan))
+            raise ValueError(tr("web.faltan_archivos", lista=", ".join(faltan)))
         out.pop("color", None)
         if isinstance(out.get("head"), dict):
             out["head"].pop("replacement_color_path", None)
@@ -541,14 +543,14 @@ class EngineSession:
             return
         from .gui.session import Session
 
-        progress("Proponiendo siluetas…")
+        progress(tr("web.proponiendo_siluetas"))
         sess = Session(proj)
         sess.load(self._stl_path, crown_z=proj.crown_z)
         for name in pending:
             try:
                 sess.propose_silhouette(name)
             except ValueError as exc:
-                raise ValueError(f"no se pudo proponer la silueta de «{name}»: {exc}") from exc
+                raise ValueError(tr("web.silueta_no", limb=name, detail=exc)) from exc
 
     def limb_editor(self, project: str | dict, name: str, propose: bool = True) -> dict:
         """Datos para el editor de polígonos 2D de la página (M3) del miembro ``name`` del proyecto.
@@ -572,7 +574,7 @@ class EngineSession:
         sess.load(self._stl_path, crown_z=proj.crown_z)
         spec = sess.limb(name)
         if spec is None:
-            raise ValueError(f"el proyecto no tiene un miembro «{name}»")
+            raise ValueError(tr("web.sin_miembro", name=name))
         plane = spec.plane
         out: dict = {"nombre": name, "tipo": spec.kind,
                      "origin": plane.origin.tolist(), "u": plane.u.tolist(), "v": plane.v.tolist(), "normal": plane.normal.tolist(),
@@ -609,7 +611,7 @@ class EngineSession:
         else:
             spec = sess.limb(plane)
             if spec is None:
-                raise ValueError(f"el proyecto no tiene un miembro «{plane}»")
+                raise ValueError(tr("web.sin_miembro", name=plane))
             pl = spec.plane
         return {"plano": plane, "name": pl.name, "origin": pl.origin.tolist(), "u": pl.u.tolist(), "v": pl.v.tolist(),
                 "normal": pl.normal.tolist(),
@@ -637,7 +639,7 @@ class EngineSession:
         return self._zip_dir(out, progress_cb, info)
 
     def _zip_dir(self, out: str, progress_cb, info: dict) -> dict:
-        _progress(progress_cb)("Comprimiendo el ZIP…")
+        _progress(progress_cb)(tr("web.comprimiendo"))
         buf = io.BytesIO()
         names: list[str] = []
         with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:

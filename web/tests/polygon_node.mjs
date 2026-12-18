@@ -1,3 +1,4 @@
+import "./_es.mjs";
 // Lógica pura del editor de polígonos 2D (web/polygon-editor.js): vista, agarrar/insertar/mover/quitar vértices, imán,
 // validación (cruces, área) y paso (u, v) → 3D.
 import assert from "node:assert/strict";

@@ -1,3 +1,4 @@
+import "./_es.mjs";
 // Lógica pura de perfiles de línea (web/profiles.js): guardar, aplicar, exportar/importar y robustez ante almacenamiento roto.
 import assert from "node:assert/strict";
 import { cleanName, extractProfile, applyProfile, loadProfiles, storeProfiles, exportProfiles, importProfiles, STORAGE_KEY } from "../profiles.js";

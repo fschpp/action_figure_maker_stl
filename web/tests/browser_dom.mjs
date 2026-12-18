@@ -1327,6 +1327,38 @@ try {
     await pg2.close();
   });
 
+  await step("idioma de lo que arma el código: avisos y errores salen en el idioma elegido, lo que sigue en su texto inicial se traduce al cambiar y el motor recibe el idioma", async () => {
+    const pg = await pageWith(STUB_WORKER);          // es-AR
+    await pg.waitForFunction(() => document.documentElement.lang === "es");
+    await pg.evaluate(() => { window.__msgs = []; const P = Worker.prototype.postMessage; Worker.prototype.postMessage = function (m, t) { window.__msgs.push(`${m.type}:${m.lang ?? ""}`); return P.call(this, m, t); }; });
+    assert.match(await pg.locator("#projinfo").innerText(), /^Sin proyecto: /);
+    await pg.selectOption("#lang", "en");
+    await pg.waitForFunction(() => document.querySelector("#projinfo").innerText.startsWith("No project: "));
+    assert.equal(await pg.locator("#half").innerText(), "Dim one half: no");
+    assert.equal(await pg.locator("#log-toggle").innerText(), "Log ▴");
+    assert.equal(await pg.getAttribute("#undo", "title"), "Undo (Ctrl+Z)");
+    assert.equal(await pg.getAttribute('.paso[data-step="miembros"]', "title"), "pending");
+    assert.equal(await pg.locator("#buildhint").innerText(), "(the STL is missing)");
+    // un error de la página en inglés (y el nombre del archivo en el aviso)
+    await pg.locator("#proj").setInputFiles({ name: "malo.proyecto", mimeType: "application/json", buffer: Buffer.from("{no es json") });
+    await pg.waitForFunction(() => document.querySelector("#projinfo").innerText.includes("is not a valid project"));
+    assert.match(await pg.locator("#log").innerText(), /The project is not valid JSON\./);
+    // cargar un STL inicia el motor con el idioma elegido, y cambiar de idioma después se lo avisa
+    await pg.locator("#stl").setInputFiles({ name: "caja.stl", mimeType: "model/stl", buffer: boxStl() });
+    await pg.waitForFunction(() => document.querySelector("#stlinfo").innerText.includes("triangles"));
+    assert.match(await pg.locator("#stlinfo").innerText(), /^12 triangles, 100\.0 mm tall, watertight$/);
+    await pg.waitForSelector("#fit");
+    assert.equal(await pg.locator("#fit").innerText(), "Fit", "el cubo de vista se rotula en el idioma elegido");
+    assert.equal(await pg.getAttribute('[data-cara="front"]', "title"), "View: Front");
+    await pg.selectOption("#lang", "pt");
+    await pg.waitForFunction(() => document.documentElement.lang === "pt");
+    const msgs = await pg.evaluate(() => window.__msgs);
+    assert.ok(msgs.includes("init:en"), `init lleva el idioma: ${msgs}`);
+    assert.ok(msgs.includes("set_lang:en") && msgs.includes("set_lang:pt"), `set_lang en cada cambio: ${msgs}`);
+    assert.deepEqual(pg.errs, []);
+    await pg.close();
+  });
+
   await step("«Corregir tolerancias automáticamente»: casilla de «Generar», se deshace, llega al proyecto (y al guardado) y el informe dice qué se corrigió", async () => {
     const pg = await pageWith(STUB_WORKER);
     assert.equal(await pg.isDisabled("#opt-autotol"), true, "sin proyecto no se puede marcar");

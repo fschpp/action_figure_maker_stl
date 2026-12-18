@@ -1,15 +1,18 @@
 // Puente JS ↔ motor Python (afm.webapi.EngineSession). Lo usan el Worker y la prueba en Node.
 // No toca el DOM ni `self`: recibe `loadPyodide` y las URLs por parámetro.
 
-export async function createEngine({ loadPyodide, indexURL, pyodidePackages, pypiPackages, wheelUrls, progress = () => {}, prepare = null }) {
-  progress("Pyodide", 5);
+import { t } from "./i18n.js";
+
+// `lang`: idioma de los textos del motor (progreso, avisos, errores); se puede cambiar después con `setLanguage`.
+export async function createEngine({ loadPyodide, indexURL, pyodidePackages, pypiPackages, wheelUrls, progress = () => {}, prepare = null, lang = "es" }) {
+  progress(t("js.etapa_pyodide"), 5);
   const py = await loadPyodide({ indexURL });
-  progress("Paquetes", 25);
+  progress(t("js.etapa_paquetes"), 25);
   await py.loadPackage(pyodidePackages);
-  progress("Paquetes de PyPI", 55);
+  progress(t("js.etapa_pypi"), 55);
   const micropip = py.pyimport("micropip");
   if (pypiPackages.length) await micropip.install(pypiPackages);
-  progress("Motor", 80);
+  progress(t("js.etapa_motor"), 80);
   if (prepare) await prepare(py);   // gancho (pruebas en Node): copiar wheels locales al FS virtual
   // Desde JS los kwargs de Python se pasan con callKwargs (un objeto como 2.º argumento NO se convierte).
   for (const url of wheelUrls) await micropip.install.callKwargs(url, { deps: false });
@@ -48,19 +51,27 @@ def _build(proj, cb, name, every=40.0, **opts):
         if time.perf_counter() - last[0] >= every:
             b = json.loads(_bench())
             last[0] = time.perf_counter()
-            cb(f"Calibración a mitad: numpy {b['numpy_ms']} ms, Python {b['python_ms']} ms")
+            from afm.i18n import tr
+            cb(tr("web.calibracion_mitad", np=b['numpy_ms'], py=b['python_ms']))
     return _pack(_s.build(proj, progress_cb=pcb, name=name, **opts))
+def _set_language(code):
+    from afm.i18n import set_language
+    return set_language(code)
 def _pack_pose(r):
     return to_js({"angulo": r["angulo"], "colisiones": json.dumps(r["colisiones"]),
                   "piezas": {k: {"v": to_js(v["v"]), "i": to_js(v["i"])} for k, v in r["piezas"].items()}},
                  dict_converter=__import__("js").Object.fromEntries)
 `);
-  progress("Listo", 100);
+  progress(t("js.etapa_listo"), 100);
 
   const g = py.globals;
+  const setLanguage = (code) => { g.set("_arg", String(code ?? "es")); return py.runPython("_set_language(_arg)"); };
+  setLanguage(lang);
   const withProgress = (cb) => { g.set("_pcb", cb ?? (() => {})); };
   return {
     py,
+    // Idioma de los textos que arma el motor (avisos, errores, etapas): «es», «en» o «pt».
+    setLanguage,
     // Calibración: cuánto tarda hoy una cuenta fija (numpy y un bucle de Python) y cuánta memoria WASM tiene el motor. Va al log de la
     // página: así un tiempo largo se puede leer (¿iba lenta la máquina? la calibración también) sin adivinar.
     bench() {

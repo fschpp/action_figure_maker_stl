@@ -47,6 +47,62 @@ const sobran = Object.keys(D.es).filter((k) => !used.has(k) && !/^(app|js)\./.te
 assert.deepEqual(sobran, [], "claves de es.json que el HTML no usa (las del código llevan el prefijo js. o app.)");
 ok(used.size > 100, "el HTML usa más de 100 textos");
 
+// 2b. el código: cada t("clave") / tn("clave") de web/*.js existe, sus variables coinciden con las del texto y no sobra ninguna clave js.*
+import { readdirSync } from "node:fs";
+const jsFiles = readdirSync(here).filter((f) => f.endsWith(".js"));
+const sources = Object.fromEntries(jsFiles.map((f) => [f, readFileSync(new URL(f, here), "utf8")]));
+const refKeys = new Set();            // todas las claves nombradas como literal en el código (también las que se pasan a t() después)
+const varsOf = (s) => [...new Set([...s.matchAll(/%\{(\w+)\}/g)].map((m) => m[1]))].sort();
+// Parte «a, b, c: 1, ...d» en los nombres de nivel 0 de un objeto literal.
+function propNames(src) {
+  const out = []; let depth = 0, cur = "", q = null;
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (q) { cur += c; if (c === "\\") { cur += src[++i]; } else if (c === q) q = null; continue; }
+    if (c === '"' || c === "'" || c === "`") { q = c; cur += c; continue; }
+    if ("({[".includes(c)) depth++; if (")}]".includes(c)) depth--;
+    if (c === "," && depth === 0) { out.push(cur); cur = ""; } else cur += c;
+  }
+  if (cur.trim()) out.push(cur);
+  return out.map((p) => p.trim()).filter((p) => p && !p.startsWith("...")).map((p) => p.match(/^(\w+)/)[1]);
+}
+function matchEnd(src, open) {        // índice del «)» que cierra el «(» de `open`, saltando cadenas y plantillas con ${…}
+  let depth = 0, q = null;
+  for (let i = open; i < src.length; i++) {
+    const c = src[i];
+    if (q) { if (c === "\\") i++; else if (c === q) q = null; else if (q === "`" && c === "$" && src[i + 1] === "{") { i = matchEnd(src, i + 1) ; } continue; }
+    if (c === '"' || c === "'" || c === "`") { q = c; continue; }
+    if (c === "(" || c === "{") depth++;
+    if (c === ")" || c === "}") { depth--; if (depth === 0) return i; }
+  }
+  throw new Error("paréntesis sin cerrar");
+}
+let calls = 0;
+for (const [f, src] of Object.entries(sources)) {
+  for (const m of src.matchAll(/["'`]((?:js|app)\.[\w.]+)["'`]/g)) refKeys.add(m[1]);
+  for (const m of src.matchAll(/(?<![\w.$])(t|tn|tr)\(\s*"([\w.]+)"/g)) {
+    const [, fn, key] = m, open = m.index + m[0].indexOf("(");
+    if (key.startsWith("web.")) continue;          // engine.js trae código Python con tr("web.…"): sus textos están en src/afm/locales
+    const inner = src.slice(open + 1, matchEnd(src, open));
+    const rest = inner.slice(inner.indexOf(",") + 1);
+    const keys = fn === "tn" ? [`${key}.uno`, `${key}.otros`] : [key];
+    for (const k of keys) ok(k in D.es, `${f}: ${fn}("${key}"): falta ${k} en es.json`);
+    if (inner.indexOf(",") < 0) { for (const k of keys) assert.deepEqual(varsOf(D.es[k]), [], `${f}: t("${key}") sin variables pero el texto las pide`); calls++; continue; }
+    const objStart = rest.indexOf("{"), hasObj = objStart >= 0 && /^\s*(\w+\s*,\s*)?\{/.test(rest);
+    const given = hasObj ? propNames(rest.slice(rest.indexOf("{") + 1, rest.lastIndexOf("}"))) : [];
+    for (const k of keys) {
+      const need = varsOf(D.es[k]).filter((v) => !(fn === "tn" && v === "n"));
+      if (hasObj && !/\.\.\./.test(rest)) assert.deepEqual([...new Set(given)].sort(), need, `${f}: ${fn}("${key}"): las variables pasadas no son las del texto`);
+    }
+    calls++;
+  }
+}
+ok(calls > 200, `se revisaron más de 200 llamadas a t() (hubo ${calls})`);
+for (const k of Object.keys(D.es).filter((x) => x.startsWith("js."))) {
+  const base = k.replace(/\.(uno|otros)$/, "");
+  ok(refKeys.has(k) || refKeys.has(base), `${k}: ninguna fuente de web/*.js la usa`);
+}
+
 // 3. t(): idioma pedido → español → la clave; variables
 const dicts = { es: { a: "uno %{x}", solo_es: "solo es", p: "100%%" }, en: { a: "one %{x}" } };
 assert.equal(interpolate("hola %{n} y %{m}", { n: 3 }), "hola 3 y %{m}", "una variable que falta se deja como está");

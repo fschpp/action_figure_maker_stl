@@ -1,3 +1,4 @@
+import "./_es.mjs";
 import assert from "node:assert/strict";
 import { compareBuilds, formatBuild, shortId, fetchRemote, refreshFiles, initVersionUI } from "../version.js";
 

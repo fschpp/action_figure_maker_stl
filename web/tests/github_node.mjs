@@ -1,3 +1,4 @@
+import "./_es.mjs";
 // Lógica de «Bajar el catálogo de GitHub» (web/github.js) con un `fetch` falso: direcciones, lista de archivos, límites y errores.
 import assert from "node:assert/strict";
 import { downloadCatalog, listCatalog, parseRepo, rawUrl } from "../github.js";

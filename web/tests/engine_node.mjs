@@ -1,3 +1,4 @@
+import "./_es.mjs";
 // Prueba del puente web/engine.js bajo Pyodide en Node: node web/tests/engine_node.mjs <carpeta-pyodide> <figura.stl>
 // Verifica: instalación del motor con callKwargs, paso de bytes JS→Python (load_stl), el puente de planos (frame, new_limb,
 // new_head, new_waist), la conversión del ZIP Python→JS (_pack) y la vista previa de la pose (previewPose).
@@ -40,6 +41,15 @@ check(MICROPIP_PACKAGES.every((spec) => { const [name, v] = spec.split("=="); re
 // Calibración del motor (la página la pone en el log de «Generar»): milisegundos de una cuenta fija y memoria WASM.
 const bn = eng.bench();
 check(bn.numpy_ms > 0 && bn.python_ms > 0 && bn.heap_mb > 16, `bench: numpy ${bn.numpy_ms} ms, Python ${bn.python_ms} ms, memoria WASM ${bn.heap_mb} MB`);
+
+// Idioma del motor (HDR-7): el mismo error sale en el idioma pedido, el aviso de STL pesado no depende de una palabra y vuelve al español.
+const msgIn = (code, bytes) => { eng.setLanguage(code); try { eng.loadStl(bytes); } catch (e) { return String(e.message || e); } return ""; };
+const basura = new Uint8Array([1, 2, 3]);
+const last = (m) => m.trim().split("\n").pop();            // la última línea del traceback de Python: «ValueError: el texto»
+const m_es = last(msgIn("es", basura)), m_en = last(msgIn("en", basura)), m_pt = last(msgIn("pt", basura));
+check(/no se pudo leer el STL|no contiene una malla/.test(m_es) && /could not be read|does not contain a triangle mesh/.test(m_en) && /não foi possível ler o STL|não contém uma malha/.test(m_pt),
+  `setLanguage: el error de load_stl sale en es / en / pt (${JSON.stringify([m_es, m_en, m_pt]).slice(0, 220)})`);
+check(eng.setLanguage("xx") === "es", "setLanguage: un idioma desconocido deja el español");
 
 // Reparar una malla abierta SIN pymeshfix (Pyodide no lo tiene): debe cerrarse en Python, no caer en la voxelización. La cabeza de
 // Sucre (4 bordes abiertos y aristas de 3 caras) salía deformada, al 0 % contra el cuello, y esta prueba habría saltado.
