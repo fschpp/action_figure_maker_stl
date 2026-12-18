@@ -1,3 +1,24 @@
+## Current Focus — Paridad web ↔ escritorio, entrega H1b parte 2: idioma de los mensajes del código y del motor (2026-12-18, rama `web_z`, sobre origin/main bbe3163)
+**Objetivo inmediato.** Cerrar HDR-7: que los avisos, errores, títulos y rótulos que arma el código de la página, y los que dice el motor al generar, salgan en el idioma elegido (es/en/pt), también si se cambia con la página abierta.
+
+### Todo List
+- [x] Done: origin/main = bbe3163 (H1b parte 1 ya mergeada)
+- [x] Done: ~250 textos de `app.js`, `version.js`, `armar.js`, `catalogar.js`, `github.js`, `profiles.js`, `refs.js`, `sesion.js`, `viewcube.js`, `planes.js`, `polygon-editor.js` pasados a `t()`/`tn()` (claves `js.*` en los tres JSON; plurales `.uno`/`.otros`)
+- [x] Done: al cambiar el idioma se rehace lo que el código escribió y sigue en su texto inicial (`sync()`, párrafo «Sin proyecto», «Registro», «Atenuar una mitad», cubo de vista, versión)
+- [x] Done: el worker recibe el idioma (`init` y `set_lang`) y lo pasa al motor (`EngineSession`: `afm.i18n.set_language`); etapas de carga traducidas; mensajes del motor en el grupo `web` de `src/afm/locales/{es,en,pt}.json` (42 textos de `webapi.py` y `cli.py`)
+- [x] Done: nada del código depende de una palabra en español: `_referenced_files` devuelve la ruta del campo y la marca de medidas, y el aviso de STL pesado se quita comparando el texto entero (`_aviso_pesado`)
+- [x] Done: pruebas: `i18n_node` 1504 ✓ (ahora revisa cada `t("clave")` del código: que exista, que pase las variables del texto y que no sobre ninguna `js.*`), nodos con `_es.mjs`, 3 pytest nuevos (+2 parametrizados) en `tests/test_webapi.py`, paso de navegador nuevo «idioma de lo que arma el código», `engine_node` con Pyodide real 54 ✓ (2 nuevos: el error de `load_stl` sale en es/en/pt), `browser_dom` completo 56 pasos ✓, pytest de lo que toca `webapi.py`/`cli.py`/locales (webapi, catálogo web, parámetros, i18n, progreso, sin soportes, plano, accesorios, compat, color, cli) 151 ✓ y 2 ✗ que también fallan en un checkout limpio (`test_color_cli::test_export_without_colorize_is_byte_identical` y `test_export_with_colorize_leaves_stl_untouched`)
+- [x] Done: plan v1.5 (HDR-7 ✔; 36 ✔ / 29 ◐ / 84 ✘) y guía de la web al día
+- [ ] Todo: que el dueño revise las traducciones al inglés y al portugués (las escribí yo) y pruebe el selector con una generación completa en su Firefox
+- [ ] Todo: pasos de ensamblado que siguen en español a propósito (ver abajo); siguiente según el plan: H2b, H3
+
+### Latest Blockers/Discoveries
+- `progress.py` (barra del escritorio) reconoce por su texto «Validando la figura», «Exportando las piezas» y «Guardando el proyecto»: traducirlos en `cli.py` la rompía en en/pt, así que se dejaron en español; igual los `say()` de `pipeline.py`, `customize.py`, `meshio.py`… Para traducirlos hay que darle antes un identificador a cada paso.
+- Variables locales llamadas `t` tapaban el traductor (`fillTrimSelects`, `hace`): la suite de navegador lo detectó; el resto de los casos se auditó a mano.
+- Carrera: si el worker moría o se ofrecía recuperar la sesión antes de bajar los textos, el aviso salía como clave; `whenReady()` en `web/i18n.js` y `failWorker`/`offerRecovery` esperan.
+- El texto de los avisos de «Deshacer» guarda la etiqueta en el idioma en que se creó; los mensajes viejos del registro no se retraducen al cambiar de idioma.
+- Stop hook pide push; no se hace (el dueño recibe parches `git am`).
+
 ## Current Focus — Paridad web ↔ escritorio, entrega H1b parte 1: idioma es/en/pt (2026-12-16, rama `web_y`, sobre origin/main 2c491c2)
 **Objetivo inmediato.** HDR-7 (el idioma sí importa, decidido el 2026-12-14): infraestructura, selector, los textos fijos de la página y los 49 parámetros en español, inglés y portugués. Los mensajes que arma el código quedan para la parte 2.
 
