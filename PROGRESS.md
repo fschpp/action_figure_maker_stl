@@ -1,3 +1,24 @@
+## Current Focus — Paridad web ↔ escritorio, entrega H3b: «Empezar desde el contorno» y tipo de articulación por lugar (2026-12-19, rama `web_ac`, sobre origin/main 2f13bef)
+**Objetivo inmediato.** MIE-4 y PAR-3: que el editor de siluetas pueda arrancar del contorno de la figura, y que la pestaña «Parámetros» elija el tipo de articulación de cada lugar (`Params.joints`) con sus medidas, como el panel del escritorio.
+
+### Todo List
+- [x] Done: origin/main = 2f13bef (H3a ya mergeada)
+- [x] Done: MIE-4: `outlineBase`/`simplifyRing` (puros, `polygon-editor.js`), botón `#sil-outline`; sin tocar el motor (usa la silueta de fondo que ya recibe el editor). Commit 9822133
+- [x] Done: PAR-3 motor: `EngineSession.joint_profile(params)` (+ `engine.js` `jointProfile`, `worker.js` `joint_profile`): lugares en el orden del escritorio, tipos que sirven en cada uno (piezas sueltas solo si `allow_loose_pieces`), campos con rango/paso/decimales y textos en el idioma del motor
+- [x] Done: PAR-3 página: `params.js` (`jointsOf`, `withJoints`, `jointEntryOfType`, `jointValue`, `coerceJoint`, `jointEntryWithParam`, `setJointEdit`), `edits.joints` (historial, proyecto guardado, perfiles de línea, riel «Parámetros»), sección plegable `#pm-joints` con `#pj-<lugar>` y `#pj-<lugar>-<campo>`
+- [x] Done: 10 claves nuevas en es/en/pt (3 de MIE-4 y 7 de PAR-3)
+- [x] Done: pruebas: `polygon_node` (contorno), `params_node` 13 ✓, `i18n_node` 1720 ✓, todos los `*_node` ✓, `tests/test_webapi.py` + `test_i18n.py` 49 ✓, paso de navegador nuevo por cada función, `engine_node` (comprobación nueva de `joint_profile`)
+- [x] Done: plan v1.8 (MIE-4 ✔, PAR-3 ✔; totales 39 ✔ / 35 ◐ / 75 ✘) y guía de la web
+- [ ] Todo: que el dueño pruebe en su Firefox: «Empezar desde el contorno» y la sección «Tipo de articulación por lugar» (generar con un tipo cambiado y ver que el motor lo respeta en la figura real)
+- [ ] Todo: H3c: PLA-8 rodilla y codo (3 puntos, plano en el `LimbSpec`), MIE-7 1.ª/2.ª/3.ª silueta por miembro; flechas ↑/↓ del piso (con VIS-5); PAR-4 vista previa de la articulación
+
+### Latest Blockers/Discoveries
+- El `.proyecto` de la web guarda el perfil en `params.joints` igual que el escritorio; la prueba de Python comprueba que los campos, rangos y valores por defecto salen de `joint_types.fields.fields_of` (la misma fuente del panel GTK), pero **no se midió todavía un «Generar» real con un tipo cambiado en la web**: probarlo con una figura.
+- Los valores por defecto de los campos dependen de los parámetros comunes (pasadores, holgura): la página vuelve a pedirlos al motor cuando cambian (con la sección abierta). Abrir la sección carga el motor (Pyodide) si todavía no estaba.
+- El arnés de `browser_dom` abre solo los `<details>` antes de hacer clic: un clic en el `<summary>` de uno cerrado lo deja cerrado; el paso nuevo los abre con `.open = true`.
+- El contorno de «Empezar desde el contorno» sale de `silueta` (simplificada a 0,05 mm en el motor), no de la de 0,1 mm del escritorio; luego se simplifica a 0,6 mm: el resultado es equivalente, no idéntico vértice por vértice.
+- Stop hook pide push; no se hace (el dueño recibe parches `git am`).
+
 ## Current Focus — Paridad web ↔ escritorio, entrega H3a: planos paralelos al piso, miembros desde la simetría y «Corte a» (2026-12-19, rama `web_ab`, sobre origin/main 8da21f0)
 **Objetivo inmediato.** PLA-7, PLA-4 y PLA-12 en lo esencial: cuello y cintura horizontales a una altura en mm o con 1 clic, brazo y pierna que toman el plano de simetría, y el campo «Corte a» para ajustar a cuántos mm se cortan.
 

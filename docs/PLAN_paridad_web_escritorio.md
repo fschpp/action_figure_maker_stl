@@ -3,7 +3,7 @@
 Repo: https://github.com/fschpp/action_figure_maker_stl
 Pedido del dueño (2026-12-13): «fijarse qué otra función de la GUI no existe en la web, hacer una lista de cada función que falta y escribirla en un plan, tiene que ser lo más similar posible».
 
-**Versión:** 1.7 — 2026-12-19 (entrega H3a: planos paralelos al piso, miembros desde la simetría y «Corte a»), sobre `main` `8da21f0`; v1.6 2026-12-18 (entrega H2b: barra contextual del visor y lista de planos) sobre `a3f225a`; v1.5 2026-12-17 (entrega H1b parte 2: idioma de los mensajes del código y del motor) sobre `bbe3163`; v1.4 2026-12-16 (H1b parte 1: textos fijos y parámetros) sobre `2c491c2`; v1.3 2026-12-15 (entrega H2) sobre `b4fbe34`; v1.2 2026-12-15 (entrega H1) sobre `a47a2f8`; v1.1 2026-12-14 (decisiones del dueño y entrega H0) sobre `a2e7ebf`; v1.0 2026-12-13 sobre `aeda4df` (G1–G5 mergeados + guía `tutorial_web.md`).
+**Versión:** 1.8 — 2026-12-19 (entrega H3b: «Empezar desde el contorno» y tipo de articulación por lugar), sobre `main` `2f13bef`; v1.7 2026-12-19 (entrega H3a: planos paralelos al piso, miembros desde la simetría y «Corte a») sobre `8da21f0`; v1.6 2026-12-18 (entrega H2b: barra contextual del visor y lista de planos) sobre `a3f225a`; v1.5 2026-12-17 (entrega H1b parte 2: idioma de los mensajes del código y del motor) sobre `bbe3163`; v1.4 2026-12-16 (H1b parte 1: textos fijos y parámetros) sobre `2c491c2`; v1.3 2026-12-15 (entrega H2) sobre `b4fbe34`; v1.2 2026-12-15 (entrega H1) sobre `a47a2f8`; v1.1 2026-12-14 (decisiones del dueño y entrega H0) sobre `a2e7ebf`; v1.0 2026-12-13 sobre `aeda4df` (G1–G5 mergeados + guía `tutorial_web.md`).
 **Marcas:** **[V]** comprobado en el código o medido en esta revisión · **[I]** inferido, a validar · **[P]** pendiente de decidir o medir.
 **Estado:** ✔ la web ya lo tiene · ◐ lo tiene a medias · ✘ no existe en la web.
 **Prioridad:** **P0** sin esto la salida de la web difiere de la del escritorio o el flujo no se puede completar · **P1** flujo diario del dueño (héroes de la línea Próceres, color Bambu, Firefox) · **P2** comodidad y parecido · **P3** avanzado o poco usado.
@@ -20,8 +20,8 @@ El escritorio tiene **~35 000 líneas de GUI** (`src/afm/gui/`, 61 módulos) y e
 | Cabecera y ventana (HDR) | 9 | 6 | 2 | 1 | cambios sin guardar, idioma, arrastrar y soltar |
 | Figura (FIG) | 9 | 4 | 2 | 3 | altura de la figura, espejo en vivo, voladizos |
 | Planos (PLA) | 26 | 7 | 6 | 13 | simetría automática, rodilla y codo, «Corte a», cabeza/mano/pie estándar |
-| Miembros (MIE) | 13 | 2 | 6 | 5 | pasador sobre la cara de corte, 2.ª silueta, silueta automática |
-| Parámetros (PAR) | 6 | 2 | 2 | 2 | tipo de articulación por lugar, vista previa de la articulación |
+| Miembros (MIE) | 13 | 3 | 6 | 4 | pasador sobre la cara de corte, 2.ª silueta, silueta automática |
+| Parámetros (PAR) | 6 | 3 | 2 | 1 | vista previa de la articulación |
 | Recortes (REC) | 4 | 3 | 0 | 1 | recorte de torso asimétrico |
 | Generar (GEN) | 9 | 3 | 3 | 3 | corregir tolerancias, altura del corte, clic del brazo, Bambu de una figura |
 | Catálogo (CAT) | 30 | 3 | 1 | 26 | catalogar, guía de cortes, administrar, héroe nuevo |
@@ -29,7 +29,7 @@ El escritorio tiene **~35 000 líneas de GUI** (`src/afm/gui/`, 61 módulos) y e
 | Accesorios (ACC) | 12 | 0 | 1 | 11 | agarre, armas, cabalgadura, montura |
 | Visor y ayudas (VIS) | 14 | 4 | 9 | 1 | teclado (Intro, flechas, `M`, `H`), Estado clickeable |
 | Compartir y extensiones (EXT) | 7 | 2 | 0 | 5 | explorar en línea ya existe aparte; instalar, publicar, plugins |
-| **Total** | **149** | **37** | **35** | **77** | |
+| **Total** | **149** | **39** | **35** | **75** | |
 
 **Lo que cambia la estimación [V].** De los 61 módulos de `src/afm/gui/`, **42 se importan sin GTK** (probado con `sys.modules["gi"] = None`): `controller`, `session`, `figure_builder`, `catalog_manager`, `catalog_import`, `retouch_session`, `retouch_editor`, `palette_editor`, `roles_wizard`, `hero_wizard`, `weapon_session`, `ride_pick`, `mount_pick`, `import_zip`, `publish`, `installed_packages`, `step_state`, `picking`, `param_meta`, `render`… Solo las ventanas (`*_window.py`, `window.py`, `widgets.py`, `progress_panel`, `param_diagram_view`…) necesitan GTK. Y **`Controller()` se instancia sin GTK** (470 miembros públicos, modo `Mode.VIEW`). O sea: casi toda la *lógica* de lo que falta ya está escrita y probada (`tests/test_gui_*.py`); lo que falta es la *vista* en HTML y el puente al worker. Esa es la base de «lo más parecido posible»: mismo código, no una segunda implementación que se desvíe.
 
@@ -120,7 +120,7 @@ Todas estas son «3 clics en el visor → plano». El clic y el snap a vértice 
 | MIE-1 | Editor de silueta 2D (polígono) | ✔ (`#sil-*`) | — | — |
 | MIE-2 | **Proponer silueta automática** (`btn_propose`, `autosil.propose_arm/leg`) | ◐ el botón existe (`#sil-propose`) | — | Verificar que usa los mismos márgenes; si no, igualar. |
 | MIE-3 | **Subir el borde superior** (`btn_raise`) | ✘ | P2 · S | Un botón que llama `Controller.raise_top`. |
-| MIE-4 | **Empezar desde el contorno** (`btn_outline`: la silueta nace del contorno de la figura sobre el plano) | ✘ | P1 · S | Motor: `slice_outline(plane)` → polígono (ya existe el corte para la guía naranja). |
+| MIE-4 | **Empezar desde el contorno** (`btn_outline`: la silueta nace del contorno de la figura sobre el plano) | ✔ (H3b: botón «Empezar desde el contorno» del editor de siluetas) | ~~P1 · S~~ | Sin tocar el motor: el editor ya recibe la figura proyectada (`silueta`); `outlineBase` toma el contorno exterior más grande (área > 1 mm²), lo simplifica con Douglas-Peucker a 0,6 mm —como `Controller.use_outline_as_base`— y no deja que la simplificación cruce el contorno. |
 | MIE-5 | **Vaciar y redibujar** (`btn_clear_poly`) | ✔ (`#sil-clear`) | — | — |
 | MIE-6 | **Cerrar / terminar** el polígono (`btn_close_poly`, `btn_end_poly`, Intro) | ◐ guardar sí; Intro no | P2 · S | Teclas (VIS-5). |
 | MIE-7 | **1.ª, 2.ª y 3.ª silueta** por miembro (colores por silueta) | ◐ `#sil-limb` elige miembro; solo una silueta | **P1 · M** | El `LimbSpec` admite varias; el editor debe numerar y colorear (`SILHOUETTE_COLORS`). |
@@ -137,7 +137,7 @@ Todas estas son «3 clics en el visor → plano». El clic y el snap a vértice 
 |---|---|---|---|---|
 | PAR-1 | Lista de ~45 parámetros por grupos, búsqueda, ↺ | ✔ (G4) | — | — |
 | PAR-2 | **Ayuda al pasar el puntero con diagrama acotado** (`param_diagram.py`, 682 líneas, `param_diagram_view`) | ◐ texto de ayuda sí; el diagrama no | P2 · M | `param_diagram.py` no necesita GTK: dibuja con Cairo/primitivas; renderizar a SVG en el motor o en `param_fields.json` (estático, un SVG por parámetro). |
-| PAR-3 | **Tipo de articulación por lugar** (`Params.joints`: bisagra, rótula, giro…) | ✘ (anotado en G4) | **P1 · M** | Un desplegable por lugar (`joint_profile.py`, sin GTK); entra al `.proyecto` y a la huella. |
+| PAR-3 | **Tipo de articulación por lugar** (`Params.joints`: bisagra, rótula, giro…) | ✔ (H3b: sección plegable en «Parámetros») | ~~P1 · M~~ | Motor: `EngineSession.joint_profile(params)` (lugares, tipos y campos del panel de escritorio, con rangos y textos en el idioma; los tipos que piden piezas sueltas solo si la línea las permite). Página: un desplegable por lugar («El de siempre» + tipos) y las medidas del tipo con ↺; cambiar de tipo descarta las medidas, un valor igual al de fábrica borra la pisada; entra al historial, al `.proyecto` y a los perfiles de línea. Un tipo del proyecto que la línea no ofrece se ve como «(no disponible)» y se conserva. |
 | PAR-4 | **Vista previa de la articulación** (`joint_profile_panel`) | ✘ | P2 · M | Motor: `joint_profile` → malla pequeña; visor chico propio. |
 | PAR-5 | **Perfil de línea** (cargar un perfil de parámetros) | ✔ (`#perfiles`) | — | — |
 | PAR-6 | **Probetas** con «Usar esta celda» y destino perfil / catálogo / valor por defecto | ◐ genera y baja; no aplica la celda | P1 · M | «Usar esta celda» escribe en `edits.params` (G4 ya tiene el camino); los destinos «catálogo» y «defecto» dependen de CAT-1. |
@@ -273,7 +273,7 @@ Se puede mezclar: A para lo que ya es un modo (PLA, MIE, FIG), B para catálogo 
 
 **H2 · No perder trabajo y teclas (P1, hecho 2026-12-15; VIS-4 y PLA-22 salieron en H2b, 2026-12-18).** HDR-5 cambios sin guardar, HDR-9 autoguardado, VIS-5 teclas, VIS-2 «Siguiente pendiente», VIS-9 ✔. **H2b (2026-12-18)**: VIS-4 barra contextual sobre el visor (`web/modebar.js`: modo, avance, Quitar punto, Cancelar, Más ▾) y PLA-22 lista de planos elegidos con ojo y tachito, VIS-8/VIS-10 a medias (ver sus filas). El visor avisa cada cambio de la selección (`onPickChange`) y la barra solo dibuja ese estado; la lista sale de `edits`, así que deshacer y rehacer la mantienen al día. Detalle: lo «perdible» es lo elegido en la página (planos, siluetas, recortes, parámetros, altura, casilla de tolerancias); lo que ya traía el proyecto abierto no. El autoguardado guarda también el STL (aparte, solo cuando cambia) para poder recuperar los puntos del visor, que son coordenadas de ese STL.
 
-**H3 · Planos que faltan (P1).** **H3a (2026-12-19): PLA-4, PLA-7 y PLA-12 hechos en lo esencial (ver sus filas).** Quedan para H3b: PLA-8 (rodilla y codo), PAR-3 tipo de articulación por lugar, MIE-4 y MIE-7 (silueta desde el contorno, 2.ª silueta). 6–9 días.
+**H3 · Planos que faltan (P1).** **H3a (2026-12-19): PLA-4, PLA-7 y PLA-12 hechos en lo esencial (ver sus filas).** **H3b (2026-12-19): MIE-4 y PAR-3 hechos (ver sus filas).** Quedan para H3c: PLA-8 (rodilla y codo) y MIE-7 (1.ª, 2.ª y 3.ª silueta por miembro). 6–9 días.
 
 **H4 · Pasadores (P1, la entrega más grande).** MIE-9 (cara de corte 2D con imán, calor y flechas) + PLA-11/15 (cabeza y cintura) + MIE-10. 8–12 días.
 
