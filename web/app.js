@@ -1173,7 +1173,7 @@ $("#sil-open").addEventListener("click", () => {
     const d = await call("limb_editor", { project, name, propose: true });
     const { createPolygonEditor } = await import("./polygon-editor.js");
     silEditor ??= createPolygonEditor($("#sil-canvas"), { onChange: (poly) => { const bad = poly.length >= 3 ? silEditor.validate() : null; silInfo(bad ?? t("js.vertices", { n: poly.length })); } });
-    silCur = { name, plane: { origin: d.origin, u: d.u, v: d.v }, key: frameKey(JSON.parse(projText)), proposal: d.propuesta };
+    silCur = { name, plane: { origin: d.origin, u: d.u, v: d.v }, key: frameKey(JSON.parse(projText)), proposal: d.propuesta, bg: d.silueta };
     const edited = edits.polys.has(name);
     silEditor.load({ silueta: d.silueta, polygon: d.polygon.length ? d.polygon : (d.propuesta ?? []) });
     $("#sil-editor").hidden = false;
@@ -1184,6 +1184,13 @@ $("#sil-propose").addEventListener("click", () => {
   if (!silCur) return;
   if (silCur.proposal) { silEditor.setPolygon(silCur.proposal); silInfo(t("js.sil_restaurada")); }
   else silInfo(t("js.sil_sin_propuesta"));
+});
+$("#sil-outline").addEventListener("click", async () => {
+  if (!silCur) return;
+  const { outlineBase } = await import("./polygon-editor.js");
+  const ring = outlineBase(silCur.bg);
+  if (!ring) { silInfo(t("js.sil_sin_contorno")); return; }
+  silEditor.setPolygon(ring); silInfo(t("js.sil_contorno"));
 });
 $("#sil-clear").addEventListener("click", () => silEditor?.clear());
 $("#sil-undo").addEventListener("click", () => silEditor?.undo());

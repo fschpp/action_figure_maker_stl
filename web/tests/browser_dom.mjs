@@ -551,6 +551,20 @@ try {
     assert.deepEqual(await page.locator("#sil-limb option").allInnerTexts(), ["brazo (corregida)", "pierna"]);
   });
 
+  await step("«Empezar desde el contorno» (MIE-4): el polígono arranca del contorno de la figura proyectada y se puede descartar", async () => {
+    await page.click("#sil-open");
+    await page.locator("#sil-editor").waitFor({ state: "visible" });
+    await page.waitForFunction(() => document.querySelector("#sil-info").textContent.includes("corregida por vos"));
+    await page.click("#sil-outline");
+    await page.waitForFunction(() => document.querySelector("#sil-info").textContent.includes("Contorno de la figura usado como base"));
+    assert.ok(await shot("#sil-canvas") > 500, "el editor está vacío");
+    await page.click("#sil-undo");                                   // deshacer vuelve a la silueta corregida (4 vértices)
+    await page.waitForFunction(() => document.querySelector("#sil-info").textContent.includes("4 vértices"));
+    await page.click("#sil-discard");
+    await page.locator("#sil-editor").waitFor({ state: "hidden" });
+    assert.deepEqual(await page.locator("#sil-limb option").allInnerTexts(), ["brazo (corregida)", "pierna"], "descartar no toca la silueta guardada");
+  });
+
   await step("«Atenuar una mitad» recorre no → lado + → lado − → no", async () => {
     const t = [];
     for (let i = 0; i < 3; i++) { await page.click("#half"); t.push(await text("#half")); }

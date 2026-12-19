@@ -457,5 +457,8 @@
  "planos.paralelos_al_piso": "Neck and waist parallel to the floor",
  "planos.cuello_a": "Neck at",
  "planos.cintura_a": "Waist at",
- "planos.un_clic": "1 click"
+ "planos.un_clic": "1 click",
+ "pagina.empezar_desde_el_contorno": "Start from the outline",
+ "js.sil_sin_contorno": "There is no figure outline on this plane.",
+ "js.sil_contorno": "Figure outline used as the base; trim it by moving or deleting vertices."
 }

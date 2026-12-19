@@ -93,6 +93,49 @@ export function validatePolygon(poly) {
   return null;
 }
 
+// Douglas-Peucker sobre una cadena abierta: devuelve los índices que se conservan.
+function dpKeep(pts, tol) {
+  const keep = new Set([0, pts.length - 1]), stack = [[0, pts.length - 1]];
+  while (stack.length) {
+    const [a, b] = stack.pop();
+    let far = -1, dmax = tol;
+    const [ax, ay] = pts[a], dx = pts[b][0] - ax, dy = pts[b][1] - ay, len = Math.hypot(dx, dy);
+    for (let i = a + 1; i < b; i++) {
+      const d = len > 1e-12 ? Math.abs(dx * (ay - pts[i][1]) - (ax - pts[i][0]) * dy) / len : Math.hypot(pts[i][0] - ax, pts[i][1] - ay);
+      if (d > dmax) { dmax = d; far = i; }
+    }
+    if (far >= 0) { keep.add(far); stack.push([a, far], [far, b]); }
+  }
+  return keep;
+}
+// Simplifica un anillo (sin repetir el primer punto al final) con Douglas-Peucker; parte del anillo en el vértice más lejano al primero.
+export function simplifyRing(ring, tol) {
+  if (ring.length <= 3 || !(tol > 0)) return ring.map((p) => [p[0], p[1]]);
+  let j = 0, best = -1;
+  ring.forEach((p, i) => { const d = Math.hypot(p[0] - ring[0][0], p[1] - ring[0][1]); if (d > best) { best = d; j = i; } });
+  const first = ring.slice(0, j + 1), second = [...ring.slice(j), ring[0]];
+  const k1 = dpKeep(first, tol), k2 = dpKeep(second, tol);
+  const out = [...first.filter((_, i) => k1.has(i)), ...second.filter((_, i) => k2.has(i)).slice(1, -1)];
+  return out.map((p) => [p[0], p[1]]);
+}
+
+// «Empezar desde el contorno» (como `Controller.use_outline_as_base` del escritorio): el contorno exterior más grande de la figura
+// proyectada (área > 1 mm²), simplificado con tolerancia 0,6 mm y sin el punto de cierre. null si no hay contorno.
+export function outlineBase(bg, tol = 0.6, minArea = 1) {
+  let best = null, bestA = minArea;
+  for (const g of bg ?? []) {
+    const ring = (g.exterior ?? []).map((p) => [p[0], p[1]]);
+    if (ring.length > 1 && ring[0][0] === ring.at(-1)[0] && ring[0][1] === ring.at(-1)[1]) ring.pop();
+    if (ring.length < 3 || selfIntersects(ring)) continue;
+    const a = Math.abs(area(ring));
+    if (a > bestA) { best = ring; bestA = a; }
+  }
+  if (!best) return null;
+  // la simplificación no debe cruzar el contorno: si pasa, se baja la tolerancia hasta que sirva
+  for (let tl = tol; tl >= 0.05; tl /= 2) { const r = simplifyRing(best, tl); if (r.length >= 3 && !selfIntersects(r) && Math.abs(area(r)) >= 1) return r; }
+  return best;
+}
+
 // (u, v) → 3D sobre el plano del miembro (`origin`, `u`, `v` como los devuelve `limb_editor`).
 export const uvToWorld = (plane, uv) => uv.map(([a, b]) => [0, 1, 2].map((k) => plane.origin[k] + a * plane.u[k] + b * plane.v[k]));
 

@@ -457,5 +457,8 @@
  "planos.paralelos_al_piso": "Pescoço e cintura paralelos ao piso",
  "planos.cuello_a": "Pescoço a",
  "planos.cintura_a": "Cintura a",
- "planos.un_clic": "1 clique"
+ "planos.un_clic": "1 clique",
+ "pagina.empezar_desde_el_contorno": "Começar pelo contorno",
+ "js.sil_sin_contorno": "Não há contorno da figura neste plano.",
+ "js.sil_contorno": "Contorno da figura usado como base; ajuste-o movendo ou apagando vértices."
 }

@@ -3,7 +3,7 @@ import "./_es.mjs";
 // validación (cruces, área) y paso (u, v) → 3D.
 import assert from "node:assert/strict";
 import { bounds, fitView, toScreen, toModel, zoomAt, hitVertex, nearestEdge, snapToBackground, insertVertex, moveVertex, deleteVertex,
-  area, selfIntersects, validatePolygon, uvToWorld } from "../polygon-editor.js";
+  area, selfIntersects, validatePolygon, uvToWorld, simplifyRing, outlineBase } from "../polygon-editor.js";
 
 const close = (a, b, e = 1e-9) => assert.ok(Math.abs(a - b) < e, `${a} ≉ ${b}`);
 const sq = [[0, 0], [20, 0], [20, 30], [0, 30]];
@@ -73,3 +73,31 @@ assert.deepEqual(uvToWorld(plane, [[0, 0], [3, 5]]), [[1, 4, 2], [4, 4, 7]]);
 assert.deepEqual(uvToWorld({ origin: [12, 0, 0], u: [0, 1, 0], v: [0, 0, 1] }, [[2, 3]]), [[12, 2, 3]]);
 
 console.log("polygon_node: OK");
+
+// «Empezar desde el contorno» (MIE-4): el exterior más grande, simplificado y sin punto de cierre
+{
+  // rectángulo de 40 × 100 con vértices intermedios casi colineales en los lados: la tolerancia 0,6 los quita
+  const dense = [];
+  for (let i = 0; i <= 10; i++) dense.push([i * 4, (i % 2) * 0.1]);              // lado inferior ondulado (±0,1 mm)
+  for (let i = 1; i <= 10; i++) dense.push([40 + (i % 2) * 0.1, i * 10]);          // lado derecho
+  for (let i = 1; i <= 10; i++) dense.push([40 - i * 4, 100 - (i % 2) * 0.1]);     // lado superior
+  for (let i = 1; i < 10; i++) dense.push([(i % 2) * 0.1, 100 - i * 10]);          // lado izquierdo
+  const r = simplifyRing(dense, 0.6);
+  assert.ok(r.length >= 4 && r.length <= 6, `se esperaban ~4 vértices y hay ${r.length}`);
+  close(Math.abs(area(r)), 4000, 12);
+  assert.equal(simplifyRing(sq, 0.6).length, 4, "un rectángulo no se toca");
+  assert.equal(simplifyRing([[0, 0], [1, 0], [0, 1]], 5).length, 3, "un triángulo no baja de 3");
+  const bgs = [{ exterior: [[0, 0], [1, 0], [1, 0.5], [0, 0.5]], holes: [] },                 // área 0,5: se ignora
+    { exterior: [[...sq[0]], [...sq[1]], [...sq[2]], [...sq[3]], [...sq[0]]], holes: [] },       // con punto de cierre
+    { exterior: [[0, 0], [5, 0], [5, 5], [0, 5]], holes: [] }];
+  const o = outlineBase(bgs);
+  assert.equal(o.length, 4); close(Math.abs(area(o)), 600, 1e-9);                              // 20 × 30: el más grande, sin repetir el primero
+  assert.deepEqual(o[0], [0, 0]); assert.notDeepEqual(o.at(-1), o[0]);
+  assert.equal(outlineBase([]), null); assert.equal(outlineBase(undefined), null);
+  assert.equal(outlineBase([bgs[0]]), null, "área ≤ 1 mm²: no hay contorno");
+  assert.equal(validatePolygon(o), null);
+  // dos mitades unidas por un cuello fino: simplificar no debe dar un polígono con cruces
+  const dumbbell = [[0, 0], [10, 0], [10, 4.7], [20, 4.7], [20, 0], [30, 0], [30, 10], [20, 10], [20, 5.3], [10, 5.3], [10, 10], [0, 10]];
+  assert.equal(selfIntersects(outlineBase([{ exterior: dumbbell, holes: [] }], 3)), false);
+}
+console.log("polygon: contorno ✓");
