@@ -1,3 +1,25 @@
+## Current Focus — Paridad web ↔ escritorio, entrega H3a: planos paralelos al piso, miembros desde la simetría y «Corte a» (2026-12-19, rama `web_ab`, sobre origin/main 8da21f0)
+**Objetivo inmediato.** PLA-7, PLA-4 y PLA-12 en lo esencial: cuello y cintura horizontales a una altura en mm o con 1 clic, brazo y pierna que toman el plano de simetría, y el campo «Corte a» para ajustar a cuántos mm se cortan.
+
+### Todo List
+- [x] Done: origin/main = 8da21f0 (H2b ya mergeada)
+- [x] Done: motor: `EngineSession.new_limb_on_symmetry(name, kind, offset)` (mismo miembro que `Session.add_limb_on_symmetry`: plano x = 0 con normal +X, losa «outward», corte 12 mm brazo / 7 mm pierna, rango 0,5–200 mm); worker `new_limb_sym`, `engine.newLimbOnSymmetry`
+- [x] Done: `web/planes.js` (puro): `floorPlanePoints`, `floorRange`, `floorDefault`, `floorHeightOf`, `symLimbPlane`, `planeOnSymmetry`, `cutOffsetOf`
+- [x] Done: `app.js`: botones «Plano del brazo / de la pierna desde la simetría»; `edits.cuts` (historial, autoguardado, huella, deshacer); «Corte a» para los miembros de la página y los del proyecto que están sobre la simetría (pisa `cut_offset` y suelta `pin_center`); «Cuello / Cintura a [mm]» con *Aplicar* y *1 clic* (modos `floor_head`/`floor_waist` en la barra del visor); el plano de un miembro desde la simetría se dibuja corrido en el visor; las alturas por defecto son el 82 % y el 50 % de la figura
+- [x] Done: `whenReady().then(...)` rehace lo que el código escribió si los textos llegan después del primer dibujo (la suite lo mostró con el equipo ocupado: «(js.falta_stl)»)
+- [x] Done: 21 claves nuevas en es/en/pt
+- [x] Done: pruebas: `planes_node` (pisos con cualquier frente y marco, rango, miembros desde la simetría, `plane_on_symmetry`), `modebar_node` 8 ✓, `i18n_node` 1677 ✓, `tests/test_webapi.py` + `test_i18n.py` 45 ✓ (nuevo: igual al de `Session.add_limb_on_symmetry`), `engine_node` con Pyodide real 57 ✓ sin ✗ (2 nuevos + el editor de siluetas abre una pierna desde la simetría con propuesta de 16 vértices), `browser_dom` 59 pasos ✓ (1 nuevo)
+- [x] Done: plan v1.7 (PLA-4 ✔, PLA-7 ◐, PLA-12 ◐; totales 37 ✔ / 35 ◐ / 77 ✘) y guía de la web
+- [ ] Todo: que el dueño pruebe en su Firefox: pierna «desde la simetría» + «Corte a», y cuello/cintura a una altura
+- [ ] Todo: H3b: PLA-8 rodilla y codo, PAR-3 tipo de articulación por lugar, MIE-4 silueta desde el contorno, MIE-7 2.ª silueta; flechas ↑/↓ del piso (con VIS-5)
+
+### Latest Blockers/Discoveries
+- Los planos de brazo/pierna de la web se llevan al marco de la figura (`toFigure`), pero el escritorio guarda los de los miembros en el marco de trabajo (la malla ya alineada a la simetría). Coinciden cuando la simetría es x = 0 (automática o casi), pero con una simetría marcada a mano e inclinada podrían no coincidir: **por verificar con una figura real** (los miembros «desde la simetría» no tienen el problema: su plano es x = 0 del marco de trabajo).
+- Mientras corrió la suite de navegador, correr a la vez las pruebas de Node dejó la página sin textos al recargar: era un problema real de carrera (textos tardíos), ahora cubierto con `whenReady`.
+- El campo «Corte a» solo ofrece los miembros cuyo plano es el de simetría (`planeOnSymmetry`: de costado y a ≤ 0,5 mm del origen), como `limb_offset` del escritorio.
+- Un plano de miembro «desde la simetría» solo se dibuja si la simetría se eligió en la página (el visor trabaja en el marco del STL, y la del proyecto está en el de la figura); se escala con el `k` del último `frame` pedido.
+- Stop hook pide push; no se hace (el dueño recibe parches `git am`).
+
 ## Current Focus — Paridad web ↔ escritorio, entrega H2b: barra contextual del visor y lista de planos (2026-12-18, rama `web_aa`, sobre origin/main a3f225a)
 **Objetivo inmediato.** VIS-4 y PLA-22 (lo que quedó de H2): que el visor diga qué se está marcando y deje abandonarlo, y que los planos elegidos se puedan ver, ocultar y quitar desde el paso «Planos».
 
