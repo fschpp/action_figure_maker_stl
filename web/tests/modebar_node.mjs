@@ -38,4 +38,10 @@ test("en inglés y portugués cambia todo", () => {
   useDicts(dicts, "en"); assert.deepEqual(describeMode({ mode: "leg", n: 3, count: 1 }).title, "Leg plane"); assert.equal(describeMode({ mode: "leg", n: 3, count: 1 }).progress, "Point 2 of 3");
   useDicts(dicts, "pt"); assert.equal(describeMode({ mode: "leg", n: 3, count: 1 }).progress, "Ponto 2 de 3");
 });
+test("los modos de cuello y cintura paralelos al piso existen en los tres idiomas", () => {
+  for (const [code, head, waist] of [["es", "Cuello paralelo al piso", "Cintura paralela al piso"], ["en", "Neck parallel to the floor", "Waist parallel to the floor"], ["pt", "Pescoço paralelo ao piso", "Cintura paralela ao piso"]]) {
+    useDicts(dicts, code);
+    assert.equal(describeMode({ mode: "floor_head", n: 1, count: 0 }).title, head); assert.equal(describeMode({ mode: "floor_waist", n: 1, count: 0 }).title, waist);
+  }
+});
 console.log(`modebar_node: ${n} comprobaciones`);

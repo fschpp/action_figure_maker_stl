@@ -124,7 +124,22 @@
           <button id="pick-leg" data-i18n="planos.plano_de_la_pierna">Plano de la pierna (3 clics)</button>
           <button id="pick-head" data-i18n="planos.plano_del_cuello_3">Plano del cuello (3 clics)</button>
           <button id="pick-waist" data-i18n="planos.plano_de_la_cintura">Plano de la cintura (3 clics)</button>
+          <button id="pick-arm-sym" data-i18n="planos.brazo_desde_la_simetria" title="El plano del brazo se toma del de simetría y se corta a una distancia (se cambia en «Corte a»)" data-i18n-title="planos.el_plano_se_toma_de">Plano del brazo desde la simetría</button>
+          <button id="pick-leg-sym" data-i18n="planos.pierna_desde_la_simetria" title="El plano de la pierna se toma del de simetría y se corta a una distancia (se cambia en «Corte a»)" data-i18n-title="planos.el_plano_se_toma_de_2">Plano de la pierna desde la simetría</button>
           <button id="half">Atenuar una mitad: no</button>
+        </div>
+        <div id="cut-box" class="barra" hidden>
+          <label><span data-i18n="planos.corte_a">Corte a</span> <select id="cut-limb"></select> <input id="cut-mm" type="text" inputmode="decimal" size="5" aria-label="mm"> <span data-i18n="planos.mm_del_plano_de_simetria">mm del plano de simetría</span></label>
+          <button id="cut-set" type="button" data-i18n="planos.aplicar">Aplicar</button>
+        </div>
+        <h3 data-i18n="planos.paralelos_al_piso">Cuello y cintura paralelos al piso</h3>
+        <div class="barra">
+          <label><span data-i18n="planos.cuello_a">Cuello a</span> <input id="fl-head" type="text" inputmode="decimal" size="5" aria-label="mm"> mm</label>
+          <button id="fl-head-set" type="button" data-i18n="planos.aplicar">Aplicar</button><button id="fl-head-pick" type="button" data-i18n="planos.un_clic">1 clic</button>
+        </div>
+        <div class="barra">
+          <label><span data-i18n="planos.cintura_a">Cintura a</span> <input id="fl-waist" type="text" inputmode="decimal" size="5" aria-label="mm"> mm</label>
+          <button id="fl-waist-set" type="button" data-i18n="planos.aplicar">Aplicar</button><button id="fl-waist-pick" type="button" data-i18n="planos.un_clic">1 clic</button>
         </div>
         <h3 data-i18n="planos.planos_elegidos">Planos elegidos</h3>
         <p id="pl-empty" class="hint" data-i18n="planos.todavia_no_elegiste_ningun">Todavía no elegiste ningún plano.</p>

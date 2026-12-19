@@ -44,3 +44,40 @@ export function autoSymmetryPoints(frame, refHeight, front = "+Y") {
   const fig = front === "-Y" ? flipFront(q) : q;
   return fig.map((p) => p.map((x, i) => (x - frame.offset[i]) / frame.k));
 }
+
+// --- Planos paralelos al piso (PLA-7, `FLOOR_CUT` del escritorio) y miembros «desde la simetría» (PLA-4, PLA-12) ---
+// Altura inicial del corte como fracción de la altura de la figura (`Session.FLOOR_CUT_DEFAULT_FRAC`).
+export const FLOOR_DEFAULT_FRAC = { head: 0.82, waist: 0.5 };
+// Desplazamiento inicial del corte de un miembro tomado de la simetría (`DEFAULT_LEG_CUT_X` / `DEFAULT_ARM_CUT_X`) y su rango (`Session.set_limb_offset`).
+export const DEFAULT_CUT_MM = { leg: 7, arm: 12 };
+export const CUT_RANGE_MM = [0.5, 200];
+
+// Alturas válidas del plano (mm sobre el piso): de 0,5 mm del piso a 0,5 mm de la coronilla (`Session.floor_cut_range`).
+// `frame` = {k, offset} del motor; `zMaxRaw` = cota más alta del STL crudo.
+export const floorRange = (frame, zMaxRaw) => [0.5, frame.k * zMaxRaw + frame.offset[2] - 0.5];
+export const floorDefault = (place, refHeight, range) => Math.min(Math.max(FLOOR_DEFAULT_FRAC[place] * refHeight, range[0]), range[1]);
+// Altura (mm sobre el piso) de un punto del STL crudo: la escala y el piso del marco de la figura; girar el frente no toca Z.
+export const floorHeightOf = (frame, zRaw) => frame.k * zRaw + frame.offset[2];
+
+// Tres puntos del STL CRUDO (los que guarda `edits`) que, llevados con `toFigure`, definen el plano horizontal z = `heightMm` con normal +Z
+// (como `floor_plane` del escritorio).
+export function floorPlanePoints(frame, heightMm, front = "+Y") {
+  const side = 10, q = [[0, 0, heightMm], [side, 0, heightMm], [0, side, heightMm]];   // (q1-q0) × (q2-q0) = +Z
+  const fig = front === "-Y" ? flipFront(q) : q;
+  return fig.map((p) => p.map((x, i) => (x - frame.offset[i]) / frame.k));
+}
+
+// El plano de un miembro «desde la simetría» en el visor (marco del STL crudo): el de simetría corrido `offsetMm` hacia el lado de trabajo
+// (+normal), con `k` mm de la figura por unidad del archivo. Sin escala conocida se dibuja sobre el propio plano de simetría.
+export function symLimbPlane(symPlane, offsetMm, k = null) {
+  const d = k ? offsetMm / k : 0;
+  return { name: symPlane.name, origin: symPlane.origin.map((x, i) => x + symPlane.normal[i] * d), normal: [...symPlane.normal] };
+}
+
+// ¿El plano de un miembro del proyecto es el de simetría (x = 0 del marco de trabajo, de costado)? `plane_on_symmetry` de `limbs.py`.
+export function planeOnSymmetry(plane, tol = 0.5, minDot = 0.85) {
+  const n = plane.normal, len = Math.hypot(n[0], n[1], n[2]);
+  return len > 0 && Math.abs(n[0]) / len >= minDot && Math.abs(plane.origin[0]) <= tol;
+}
+// Desplazamiento del corte que usa el motor para un miembro de la simetría (`effective_cut_offset`): el del proyecto, y si falta, el de su tipo.
+export const cutOffsetOf = (limb) => limb.cut_offset ?? DEFAULT_CUT_MM[limb.kind] ?? 0;

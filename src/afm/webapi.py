@@ -253,6 +253,27 @@ class EngineSession:
                         extrude="outward" if outward else "symmetric")
         return spec.to_dict()
 
+    @staticmethod
+    def new_limb_on_symmetry(name: str, kind: str, offset: float | None = None, auto: bool = True) -> dict:
+        """Miembro cuyo plano se TOMA del de simetría (en el marco de trabajo, x = 0 con normal +X) y se corta `offset` mm hacia
+        afuera (`LimbSpec.cut_offset`): «Agregar plano de brazo / pierna desde la simetría» del escritorio, sin elegir 3 puntos.
+        Por defecto 7 mm en la pierna y 12 mm en el brazo. Mismos valores que `Session.add_limb_on_symmetry`. Devuelve `LimbSpec.to_dict()`."""
+        import numpy as np
+
+        from .gui.session import ARM_SLAB_MM
+        from .limbs import DEFAULT_ARM_CUT_X, DEFAULT_LEG_CUT_X, LimbSpec
+        from .planes import Plane
+
+        if kind not in ("arm", "leg"):
+            raise ValueError(tr("web.miembro_tipo"))
+        off = float(DEFAULT_LEG_CUT_X if kind == "leg" else DEFAULT_ARM_CUT_X) if offset is None else float(offset)
+        if not np.isfinite(off) or not (0.5 <= off <= 200.0):
+            raise ValueError(tr("session.el_desplazamiento_del_corte_tiene_que"))
+        plane = Plane.from_normal((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), name)
+        spec = LimbSpec(name, kind, plane, np.zeros((0, 3)), ARM_SLAB_MM, auto=auto, extrude="outward")
+        spec.cut_offset = off
+        return spec.to_dict()
+
     # ------------------------------------------------------------------ cuello y cintura
     @staticmethod
     def new_head(p0, p1, p2, name: str = "cabeza cuerpo") -> dict:

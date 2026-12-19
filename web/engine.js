@@ -153,6 +153,11 @@ def _pack_pose(r):
       g.set("_arg", JSON.stringify({ name, kind, p0: points[0], p1: points[1], p2: points[2] }));
       return JSON.parse(py.runPython("json.dumps(_s.new_limb(**json.loads(_arg)))"));
     },
+    // Miembro cuyo plano es el de simetría, cortado `offset` mm hacia afuera (afm.webapi.new_limb_on_symmetry); offset = null: el de su tipo.
+    newLimbOnSymmetry(name, kind, offset = null) {
+      g.set("_arg", JSON.stringify({ name, kind, offset }));
+      return JSON.parse(py.runPython("json.dumps(_s.new_limb_on_symmetry(**json.loads(_arg)))"));
+    },
     // Datos del editor de polígonos 2D de un miembro (afm.webapi.limb_editor): plano, fondo, polígono actual y propuesta.
     limbEditor(projectText, name, propose = true) {
       g.set("_proj", projectText); g.set("_arg", JSON.stringify({ name, propose }));

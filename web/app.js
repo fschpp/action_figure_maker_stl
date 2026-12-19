@@ -1,4 +1,4 @@
-import { planeFromPoints, mergeProject, toFigure, autoSymmetryPoints } from "./planes.js";
+import { planeFromPoints, mergeProject, toFigure, autoSymmetryPoints, floorPlanePoints, floorRange, floorDefault, floorHeightOf, symLimbPlane, planeOnSymmetry, cutOffsetOf, DEFAULT_CUT_MM, CUT_RANGE_MM } from "./planes.js";
 import { referencedFiles, refsProblem, baseName } from "./refs.js";
 import { initVersionUI } from "./version.js";
 import { downloadCatalog, listCatalog, parseRepo } from "./github.js";
@@ -20,7 +20,7 @@ let ready = null;          // promesa de init (se inicia con el primer uso)
 const MAX_STL_BYTES = 75 * 1024 * 1024;   // = webapi.MAX_STL_BYTES
 let stlBytes = null, projText = null;
 let savedSnap = null;       // lo elegido (`snapEdits`) la última vez que se abrió, se empezó o se guardó el proyecto: null = todavía no hay nada que perder
-const edits = { symPts: null, crown_z: null, front: null, limbs: new Map(), headPts: null, waistPts: null, polys: new Map(), trims: [], params: new Map(), refHeight: null, autoTol: null };   // lo elegido en el visor (puntos crudos) y los parámetros cambiados (clave → valor)
+const edits = { symPts: null, crown_z: null, front: null, limbs: new Map(), cuts: new Map(), headPts: null, waistPts: null, polys: new Map(), trims: [], params: new Map(), refHeight: null, autoTol: null };   // lo elegido en el visor (puntos crudos) y los parámetros cambiados (clave → valor)
 const refFiles = new Map();   // archivos que cita el proyecto (cabeza, mano, pie): nombre → { bytes, sent }; `sent` = ya está en el motor
 const catFiles = new Map();   // carpeta del catálogo: ruta relativa → { bytes, sent } (como `refFiles`: `sent` = ya está en el motor)
 let catBusy = false;       // bajando un catálogo de GitHub
@@ -73,7 +73,7 @@ const send = (type, extra = {}, transfer = []) => new Promise((resolve, reject) 
 });
 // Tras «Cancelar» el worker nuevo arranca vacío: antes de la primera acción que necesita el STL se vuelve a cargar el que tiene
 // la página (`stlBytes`, que ya incluye una reducción si se hizo). Los adjuntos se reenvían al generar (`sendRefs`).
-const NEEDS_STL = new Set(["build", "catalog_add", "catalog_add_options", "decimate_stl", "preview_pose", "frame", "new_limb", "new_head", "new_waist", "limb_editor", "trim_editor"]);
+const NEEDS_STL = new Set(["build", "catalog_add", "catalog_add_options", "decimate_stl", "preview_pose", "frame", "new_limb", "new_limb_sym", "new_head", "new_waist", "limb_editor", "trim_editor"]);
 let stlStale = false;
 const call = async (type, extra = {}, transfer = []) => {
   if (stlStale && stlBytes && NEEDS_STL.has(type)) {
@@ -205,7 +205,7 @@ function exportOpts() {
 }
 function fingerprint() {
   const e = edits;
-  return JSON.stringify([projText, stlBytes?.length ?? null, e.symPts, e.crown_z, e.front, [...e.limbs], e.headPts, e.waistPts, [...e.polys], e.trims, [...e.params], e.refHeight, e.autoTol, exportOpts(), [...refFiles.keys()]]);
+  return JSON.stringify([projText, stlBytes?.length ?? null, e.symPts, e.crown_z, e.front, [...e.limbs], [...e.cuts], e.headPts, e.waistPts, [...e.polys], e.trims, [...e.params], e.refHeight, e.autoTol, exportOpts(), [...refFiles.keys()]]);
 }
 const isStale = () => builtKey !== null && !running && fingerprint() !== builtKey;
 function stepStates() {
@@ -376,10 +376,10 @@ fetch(new URL("param_fields.json", import.meta.url)).then((r) => { if (!r.ok) th
 // --- Deshacer / rehacer (G3): historial de lo elegido en el visor (planos, coronilla, frente, siluetas, recortes) ---
 const HISTORY_MAX = 100;
 const hist = { stack: [], i: -1 };
-function snapEdits() { return JSON.stringify({ symPts: edits.symPts, crown_z: edits.crown_z, front: edits.front, limbs: [...edits.limbs], headPts: edits.headPts,
+function snapEdits() { return JSON.stringify({ symPts: edits.symPts, crown_z: edits.crown_z, front: edits.front, limbs: [...edits.limbs], cuts: [...edits.cuts], headPts: edits.headPts,
   waistPts: edits.waistPts, polys: [...edits.polys], trims: edits.trims, params: [...edits.params], refHeight: edits.refHeight, autoTol: edits.autoTol }); }
-const EDIT_KEYS = ["symPts", "crown_z", "front", "limbs", "headPts", "waistPts", "polys", "trims", "params", "refHeight", "autoTol"];
-const editLabel = (k) => ({ symPts: t("js.edit_symPts"), crown_z: t("js.edit_crown_z"), front: t("js.edit_front"), limbs: t("js.edit_limbs"), headPts: t("js.edit_headPts"),
+const EDIT_KEYS = ["symPts", "crown_z", "front", "limbs", "cuts", "headPts", "waistPts", "polys", "trims", "params", "refHeight", "autoTol"];
+const editLabel = (k) => ({ symPts: t("js.edit_symPts"), crown_z: t("js.edit_crown_z"), front: t("js.edit_front"), limbs: t("js.edit_limbs"), cuts: t("js.edit_cuts"), headPts: t("js.edit_headPts"),
   waistPts: t("js.edit_waistPts"), polys: t("js.edit_polys"), trims: t("js.edit_trims"), params: t("js.edit_params"), refHeight: t("js.edit_refHeight"), autoTol: t("js.edit_autoTol") })[k];
 function describeEdit(prev, next) {
   const a = JSON.parse(prev), b = JSON.parse(next), same = (k) => JSON.stringify(a[k]) === JSON.stringify(b[k]);
@@ -406,19 +406,25 @@ function recordEdits() {
 }
 const editorOpen = () => !$("#sil-editor").hidden || !$("#rc-editor").hidden;      // los editores 2D tienen su propio deshacer
 // Dibuja en el visor los planos que hay en `edits` (y borra los de `oldNames`: miembros que ya no están).
+// Plano de un miembro «desde la simetría»: el de simetría corrido el «Corte a» (necesita los puntos de la simetría y la escala `k` del marco).
+function drawSymLimb(name) {
+  const l = edits.limbs.get(name);
+  if (!viewer || !l?.sym || !edits.symPts) return;
+  try { viewer.showPlane(symLimbPlane(planeFromPoints(...edits.symPts, name), edits.cuts.get(name) ?? DEFAULT_CUT_MM[l.kind], lastFrame?.k ?? null), 0xf5a83f, name); } catch { /* simetría colineal: no se dibuja */ }
+}
 function drawEditPlanes(oldNames = []) {
   if (!viewer) return;
   viewer.cancelPicking(); viewer.clearMarkers();
   for (const k of new Set(["sim", "headPts", "waistPts", ...oldNames, ...edits.limbs.keys()])) viewer.showPlane(null, 0, k);
   const draw = (pts, label, color, key) => { try { viewer.showPlane(planeFromPoints(...pts, label), color, key); } catch { /* puntos que ya no definen un plano: no se dibuja */ } };
   if (edits.symPts) draw(edits.symPts, "simetría", 0x3fa9f5, "sim");
-  for (const [name, { pts }] of edits.limbs) draw(pts, name, 0xf5a83f, name);
+  for (const [name, { pts, sym }] of edits.limbs) { if (sym) drawSymLimb(name); else draw(pts, name, 0xf5a83f, name); }
   if (edits.headPts) draw(edits.headPts, "cuello", 0x6fb7ff, "headPts");
   if (edits.waistPts) draw(edits.waistPts, "cintura", 0x7bd88f, "waistPts");
   renderPlaneList();
 }
 function applyEdits(d, oldNames) {
-  Object.assign(edits, { symPts: d.symPts, crown_z: d.crown_z, front: d.front, headPts: d.headPts, waistPts: d.waistPts, limbs: new Map(d.limbs), polys: new Map(d.polys), trims: d.trims, params: new Map(d.params ?? []), refHeight: d.refHeight ?? null, autoTol: d.autoTol ?? null });
+  Object.assign(edits, { symPts: d.symPts, crown_z: d.crown_z, front: d.front, headPts: d.headPts, waistPts: d.waistPts, limbs: new Map(d.limbs), cuts: new Map(d.cuts ?? []), polys: new Map(d.polys), trims: d.trims, params: new Map(d.params ?? []), refHeight: d.refHeight ?? null, autoTol: d.autoTol ?? null });
   drawEditPlanes(oldNames);
   const base = (() => { try { return JSON.parse(projText ?? "{}"); } catch { return {}; } })();
   $("#front").value = edits.front ?? base.front ?? "+Y";
@@ -427,7 +433,7 @@ function applyEdits(d, oldNames) {
 // Vuelve a empezar (STL nuevo, proyecto abierto o nuevo): borra lo elegido y el historial.
 function resetEdits() {
   const old = [...edits.limbs.keys()];
-  applyEdits({ symPts: null, crown_z: null, front: null, headPts: null, waistPts: null, limbs: [], polys: [], trims: [], params: [], refHeight: null, autoTol: null }, old);
+  applyEdits({ symPts: null, crown_z: null, front: null, headPts: null, waistPts: null, limbs: [], cuts: [], polys: [], trims: [], params: [], refHeight: null, autoTol: null }, old);
   resetHistory(); savedSnap = snapEdits(); renderShell();
 }
 function stepHistory(dir) {
@@ -482,6 +488,8 @@ window.addEventListener("afm-lang", () => {
   sync();      // lo que escribe el código y se rehace solo: pistas de «Generar», archivos citados, perfiles, parámetros, catálogo, riel, deshacer…
 });
 initI18n();
+// Si los textos llegan después del primer dibujo (conexión lenta o equipo ocupado), lo que el código ya escribió quedaba con la clave: se rehace al estar listos.
+whenReady().then(() => { $("#pm-list").replaceChildren(); paramSig = null; renderProjNote(); renderLogToggle(); renderHalf(); renderPlaneList(); sync(); });
 
 // --- Cambios sin guardar (HDR-5, VIS-9): título con el nombre del proyecto y «*», aviso al cerrar la pestaña y confirmación antes de descartar ---
 // Lo que se puede perder es lo elegido en la página (planos, siluetas, recortes, parámetros, altura): lo que ya estaba en el proyecto abierto no.
@@ -919,18 +927,20 @@ async function projectWithPicksCore() {
   // viaja crudo y se convierte con la altura nueva más abajo.
   const h0 = base.params?.ref_height ?? 100, rescaled = edits.refHeight != null && Math.abs(edits.refHeight - h0) > 1e-9;
   if (rescaled) base = JSON.parse(await call("scale_project", { project: projText, ref_height: edits.refHeight }));
-  const picked = edits.symPts || edits.limbs.size || edits.headPts || edits.waistPts || edits.polys.size || edits.trims.length;
+  const picked = edits.symPts || edits.limbs.size || edits.cuts.size || edits.headPts || edits.waistPts || edits.polys.size || edits.trims.length;
   if (!picked && edits.crown_z == null && !edits.front) return rescaled ? JSON.stringify(base, null, 2) : projText;
   if (stlInfo && stlInfo.z_arriba === false) throw new Error(t("js.stl_sin_z"));
   const crown = edits.crown_z ?? base.crown_z ?? null;
-  const fr = await call("frame", { crown_z: crown, ref_height: base.params?.ref_height ?? 100 });
+  const fr = lastFrame = await call("frame", { crown_z: crown, ref_height: base.params?.ref_height ?? 100 });
   const front = edits.front ?? base.front ?? "+Y", out = { crown_z: crown };
   if (edits.front) out.front = edits.front;
   if (edits.symPts) out.symmetry = planeFromPoints(...toFigure(edits.symPts, fr, front), "simetría");
   const limbs = (base.limbs ?? []).filter((l) => !edits.limbs.has(l.name));
-  for (const [name, { kind, pts }] of edits.limbs) limbs.push(await call("new_limb", { name, kind, points: toFigure(pts, fr, front) }));
+  for (const [name, { kind, pts, sym }] of edits.limbs) limbs.push(sym ? await call("new_limb_sym", { name, kind, offset: edits.cuts.get(name) ?? null }) : await call("new_limb", { name, kind, points: toFigure(pts, fr, front) }));
   const merged = JSON.parse(mergeProject(base, out));
   if (edits.limbs.size) merged.limbs = limbs;
+  // «Corte a (mm)» de los miembros que se cortan a una distancia del plano de simetría: se pisa el del proyecto y el pasador vuelve a la posición automática (la cara de contacto se movió).
+  for (const [name, mm] of edits.cuts) { const l = merged.limbs?.find((x) => x.name === name); if (l) { l.cut_offset = mm; l.pin_center = null; } }
   // Siluetas corregidas en el editor 2D (en el marco de la figura): solo valen mientras no cambien la coronilla, el frente,
   // la simetría ni la altura de referencia, que mueven ese marco; si cambiaron, se descartan con un aviso.
   for (const [name, { key, polygon }] of [...edits.polys]) {
@@ -953,7 +963,7 @@ async function projectWithPicksCore() {
 
 // --- Visor (M2): se carga solo al abrir un STL, para que un fallo de three.js no impida la demo ---
 let stlInfo = null;
-let viewer = null, modeBar = null;
+let viewer = null, modeBar = null, lastFrame = null, rawZMax = null;   // lastFrame = {k, offset} del último `frame` pedido al motor; rawZMax = cota más alta del STL crudo
 async function showInViewer(bytes) {
   try {
     if (!viewer) {
@@ -972,7 +982,7 @@ async function showInViewer(bytes) {
       viewer.onCamera(() => cube.update(viewer.cameraBasis()));
     }
     $("#siluetas").hidden = false; fillSilLimbs();
-    const info = viewer.loadStl(bytes);
+    const info = viewer.loadStl(bytes); rawZMax = info.max[2]; lastFrame = null;
     $("#pickinfo").textContent = t("js.visor_triangulos", { n: info.triangles });
   } catch (e) { log(t("js.visor_no_abre", { detail: e.message })); }
 }
@@ -990,7 +1000,7 @@ $("#sym-auto").addEventListener("click", () => {
   if (!viewer || !stlBytes || !projText) { $("#pickinfo").textContent = t("js.sim_cargar"); return; }
   run(async () => {
     const base = parsedProject() ?? {}, h = edits.refHeight ?? base.params?.ref_height ?? 100, front = edits.front ?? base.front ?? "+Y";
-    const fr = await call("frame", { crown_z: edits.crown_z ?? base.crown_z ?? null, ref_height: h });
+    const fr = lastFrame = await call("frame", { crown_z: edits.crown_z ?? base.crown_z ?? null, ref_height: h });
     edits.symPts = autoSymmetryPoints(fr, h, front);
     viewer.showPlane(planeFromPoints(...edits.symPts, "simetría"), 0x3fa9f5, "sim"); applyHalf(); renderPlaneList();
     $("#pickinfo").textContent = t("js.sim_auto");
@@ -1024,12 +1034,94 @@ for (const [id, key, label, hintKey, doneKey, color] of [
   });
 }
 
+// «Plano de brazo / pierna desde la simetría» (PLA-4): el plano se toma del de simetría y el corte queda a un desplazamiento (7 mm la pierna, 12 mm el brazo)
+// que se afina con «Corte a»; la silueta se dibuja después, como con 3 clics. El motor lo arma al generar (`new_limb_sym`).
+const hasSymmetry = () => !!(edits.symPts || parsedProject()?.symmetry);
+for (const [id, kind, name] of [["pick-arm-sym", "arm", "brazo"], ["pick-leg-sym", "leg", "pierna"]]) {
+  $("#" + id).addEventListener("click", () => {
+    if (!viewer) return;
+    if (!hasSymmetry()) { $("#pickinfo").textContent = t("js.primero_simetria"); return; }
+    viewer.cancelPicking(); viewer.clearMarkers();
+    edits.limbs.set(name, { kind, sym: true }); edits.cuts.delete(name); edits.polys.delete(name);
+    drawSymLimb(name); fillSilLimbs(); renderPlaneList();
+    $("#pickinfo").textContent = t("js.plano_desde_simetria", { name, mm: DEFAULT_CUT_MM[kind] });
+  });
+}
+// «Corte a (mm del plano de simetría)» (PLA-12): para los miembros cuyo plano es el de simetría, los de la página y los que ya trae el proyecto.
+function cutLimbs() {
+  const out = new Map();
+  for (const l of parsedProject()?.limbs ?? []) if (l.plane && planeOnSymmetry(l.plane) && !(edits.limbs.has(l.name) && !edits.limbs.get(l.name).sym)) out.set(l.name, cutOffsetOf(l));
+  for (const [name, l] of edits.limbs) { if (l.sym) out.set(name, DEFAULT_CUT_MM[l.kind]); else out.delete(name); }
+  for (const [name] of out) if (edits.cuts.has(name)) out.set(name, edits.cuts.get(name));
+  return out;
+}
+function renderCutBox() {
+  const sel = $("#cut-limb"), keep = sel.value, m = cutLimbs();
+  $("#cut-box").hidden = !m.size;
+  sel.replaceChildren(...[...m.keys()].map((n) => new Option(n, n)));
+  sel.value = m.has(keep) ? keep : ([...m.keys()][0] ?? "");
+  const num = $("#cut-mm");
+  if (document.activeElement !== num) num.value = m.has(sel.value) ? String(+m.get(sel.value).toFixed(2)) : "";
+}
+$("#cut-limb").addEventListener("change", () => { $("#cut-mm").value = ""; renderCutBox(); });
+$("#cut-set").addEventListener("click", () => {
+  const name = $("#cut-limb").value, mm = Number($("#cut-mm").value.replace(",", "."));
+  if (!name) return;
+  if (!Number.isFinite(mm) || mm < CUT_RANGE_MM[0] || mm > CUT_RANGE_MM[1]) { $("#pickinfo").textContent = t("js.corte_rango", { lo: CUT_RANGE_MM[0], hi: CUT_RANGE_MM[1] }); return; }
+  edits.cuts.set(name, mm);
+  const redraw = async () => { if (viewer && edits.limbs.get(name)?.sym) { if (!lastFrame && stlBytes) { try { await getFrame(); } catch { /* sin escala: se dibuja sobre el plano de simetría */ } } drawSymLimb(name); } };
+  redraw().finally(() => { renderCutBox(); renderShell(); });
+  $("#pickinfo").textContent = t("js.corte_a", { name, mm: +mm.toFixed(2) });
+});
+async function getFrame() {
+  const base = parsedProject() ?? {};
+  return (lastFrame = await call("frame", { crown_z: edits.crown_z ?? base.crown_z ?? null, ref_height: edits.refHeight ?? base.params?.ref_height ?? 100 }));
+}
+
+// Cuello y cintura paralelos al piso (PLA-7): una altura en mm o un clic sobre la figura; el plano horizontal sale del marco que calcula el motor.
+const FLOOR = { head: { key: "headPts", id: "fl-head", label: "cuello", color: 0x6fb7ff, mode: "floor_head" }, waist: { key: "waistPts", id: "fl-waist", label: "cintura", color: 0x7bd88f, mode: "floor_waist" } };
+const floorHeight = () => edits.refHeight ?? baseHeight();
+async function setFloorPlane(place, mm) {
+  const f = FLOOR[place], fr = await getFrame(), range = floorRange(fr, rawZMax), name = t(place === "head" ? "js.lista_cuello" : "js.lista_cintura");
+  if (!(mm >= range[0] && mm <= range[1])) { $("#pickinfo").textContent = t("js.suelo_rango", { lo: range[0].toFixed(1), hi: range[1].toFixed(1) }); return false; }
+  const pts = floorPlanePoints(fr, mm, edits.front ?? parsedProject()?.front ?? "+Y");
+  edits[f.key] = pts; viewer.showPlane(planeFromPoints(...pts, f.label), f.color, f.key); renderPlaneList();
+  $("#pickinfo").textContent = t("js.suelo_definido", { name, mm: +mm.toFixed(2) });
+  return true;
+}
+function floorReady() {
+  if (viewer && stlBytes && projText) return true;
+  $("#pickinfo").textContent = t("js.sim_cargar"); return false;
+}
+for (const place of Object.keys(FLOOR)) {
+  const f = FLOOR[place];
+  $("#" + f.id + "-set").addEventListener("click", () => {
+    if (!floorReady()) return;
+    run(async () => {
+      const raw = $("#" + f.id).value.trim().replace(",", ".");
+      const range = floorRange(await getFrame(), rawZMax);
+      await setFloorPlane(place, raw === "" ? floorDefault(place, floorHeight(), range) : Number(raw));
+    });
+  });
+  $("#" + f.id + "-pick").addEventListener("click", () => {
+    if (!floorReady()) return;
+    run(async () => {
+      const fr = await getFrame();
+      viewer.startPicking(1, ([p]) => { run(() => setFloorPlane(place, floorHeightOf(fr, p[2]))); }, f.mode);
+    });
+  });
+}
+function renderFloorInputs() {
+  if (!viewer || rawZMax == null) return;
+  for (const place of Object.keys(FLOOR)) $("#" + FLOOR[place].id).placeholder = String(+(floorDefault(place, floorHeight(), [0.5, 1e9])).toFixed(1));
+}
+
 // --- Lista de planos elegidos (PLA-22, VIS-10): un ojo para verlo u ocultarlo, un tachito para quitarlo y «Mostrar todos los planos» ---
 // Solo aparecen los planos que se eligieron en esta página (`edits`); los que ya traía el proyecto están en el marco de la figura y el visor no los dibuja.
 function planeEntries() {
   const list = [];
   if (edits.symPts) list.push({ key: "sim", label: t("js.lista_simetria"), color: "#3fa9f5", remove() { edits.symPts = null; applyHalf(); } });
-  for (const name of edits.limbs.keys()) list.push({ key: name, label: name, color: "#f5a83f", remove() { edits.limbs.delete(name); edits.polys.delete(name); fillSilLimbs(); } });
+  for (const name of edits.limbs.keys()) list.push({ key: name, label: name, color: "#f5a83f", remove() { edits.limbs.delete(name); edits.cuts.delete(name); edits.polys.delete(name); fillSilLimbs(); } });
   if (edits.headPts) list.push({ key: "headPts", label: t("js.lista_cuello"), color: "#6fb7ff", remove() { edits.headPts = null; } });
   if (edits.waistPts) list.push({ key: "waistPts", label: t("js.lista_cintura"), color: "#7bd88f", remove() { edits.waistPts = null; } });
   return list;
@@ -1053,6 +1145,7 @@ function renderPlaneList() {
     return li;
   }));
   $("#pl-all").checked = items.every((e) => viewer.isPlaneVisible(e.key));
+  renderCutBox(); renderFloorInputs();
 }
 $("#pl-all").addEventListener("change", (e) => { if (!viewer) return; for (const it of planeEntries()) viewer.setPlaneVisible(it.key, e.target.checked); renderPlaneList(); });
 
@@ -1066,7 +1159,7 @@ function limbNames() {
   return [...names];
 }
 function fillSilLimbs() {
-  fillTrimSelects();
+  fillTrimSelects(); renderCutBox();
   const sel = $("#sil-limb"), keep = sel.value, names = limbNames();
   sel.replaceChildren(...names.map((n) => new Option(n + (edits.polys.has(n) ? t("js.corregida") : ""), n)));
   sel.value = names.includes(keep) ? keep : (names[0] ?? "");

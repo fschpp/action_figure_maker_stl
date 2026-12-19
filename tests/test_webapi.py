@@ -157,6 +157,33 @@ def test_figure_frame_refuses_a_file_that_is_not_z_up(tmp_path):
         s.figure_frame()
 
 
+def test_new_limb_on_symmetry_matches_the_desktop_session():
+    """«Desde la simetría» (PLA-4): mismo miembro que `Session.add_limb_on_symmetry`, con el corte de su tipo o el pedido (PLA-12)."""
+    import numpy as np
+
+    from afm.gui.session import Session
+    from afm.limbs import LimbSpec, cut_plane
+    from afm.project import Project
+    from afm.planes import Plane
+
+    sess = Session(Project(symmetry=Plane.from_normal((0, 0, 0), (1, 0, 0), "simetría")))
+    for kind, name, default in (("arm", "brazo", 12.0), ("leg", "pierna", 7.0)):
+        web = EngineSession.new_limb_on_symmetry(name, kind)
+        desk = sess.add_limb_on_symmetry(name, kind).to_dict()
+        assert web == desk, (web, desk)
+        spec = LimbSpec.from_dict(web)
+        assert spec.cut_offset == default and spec.extrude == "outward"
+        assert np.allclose(spec.plane.origin, 0) and np.allclose(spec.plane.normal, (1, 0, 0))
+        assert np.allclose(cut_plane(spec).origin, (default, 0, 0)), "el plano de corte queda a `offset` mm del de simetría"
+    assert EngineSession.new_limb_on_symmetry("brazo", "arm", 9.5)["cut_offset"] == 9.5
+    assert EngineSession.new_limb_on_symmetry("brazo", "arm", None)["cut_offset"] == 12.0
+    for bad in (0.2, 250, float("nan")):
+        with pytest.raises(ValueError):
+            EngineSession.new_limb_on_symmetry("brazo", "arm", bad)
+    with pytest.raises(ValueError):
+        EngineSession.new_limb_on_symmetry("x", "head")
+
+
 def test_new_limb_defaults_and_collinear_points():
     import pytest
 

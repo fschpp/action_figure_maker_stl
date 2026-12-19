@@ -59,6 +59,7 @@ self.onmessage = (ev) => {
   if (type === "scale_project") { const p = JSON.parse(ev.data.project); const antes = p.params.ref_height; p.params.ref_height = ev.data.ref_height; p.escalado = { de: antes, a: ev.data.ref_height }; return post(JSON.stringify(p)); }
   if (type === "frame") return post({ k: 1, offset: [0, 0, 0], ref_height: 100 });
   if (type === "new_limb") return post({ name: ev.data.name, kind: ev.data.kind, stub: true, points: ev.data.points });
+  if (type === "new_limb_sym") return post({ name: ev.data.name, kind: ev.data.kind, stub: true, sym: true, offset: ev.data.offset });
   if (type === "new_head" || type === "new_waist") return post({ plane: { name: type, origin: ev.data.points[0], normal: [0, 0, 1] } });
   if (type === "limb_editor") return post({ nombre: ev.data.name, tipo: "arm", origin: [0, 0, 0], u: [1, 0, 0], v: [0, 0, 1], normal: [0, -1, 0],
     silueta: [{ exterior: [[-5, -5], [30, -5], [30, 70], [-5, 70]], holes: [] }], polygon: [], propuesta: [[0, 0], [20, 0], [20, 60], [0, 60]], aviso: null });
@@ -962,6 +963,72 @@ try {
     await pg.waitForFunction(() => document.querySelector("#opt-flat").disabled);     // la página lo actualiza con el aviso de «desactualizada», no en el mismo instante
     assert.deepEqual(await st(), [[false, false], [true, true], [true, true]]);
     assert.deepEqual(await enviado(), { orient: false, flat: false, fill_hip: false });
+    assert.deepEqual(pg.errs, []);
+    await pg.close();
+  });
+
+  await step("planos paralelos al piso (PLA-7) y miembros desde la simetría con «Corte a» (PLA-4, PLA-12)", async () => {
+    const pg = await pageWith(STUB_WORKER);
+    const info = () => pg.locator("#pickinfo").innerText();
+    const names = () => pg.locator("#pl-list li label span:last-child").allInnerTexts();
+    const clickCanvas = async (fx, fy) => { const b = await pg.locator("#canvas").boundingBox(); await pg.mouse.click(b.x + b.width * fx, b.y + b.height * fy); };
+    await pg.locator("#stl").setInputFiles({ name: "caja.stl", mimeType: "model/stl", buffer: boxStl() });                    // caja de 100 mm de alto: el motor de mentira usa k = 1
+    await pg.waitForFunction(() => !document.querySelector("#build").disabled && document.querySelector("#pickinfo").textContent.includes("triángulos"));
+    // altura escrita: cuello a 40 mm
+    await pg.fill("#fl-head", "40"); await pg.click("#fl-head-set");
+    await pg.waitForFunction(() => document.querySelector("#pickinfo").textContent === "Cuello: plano paralelo al piso a 40 mm.");
+    assert.deepEqual(await names(), ["Cuello"]);
+    // fuera de rango: de 0,5 mm del piso a 0,5 mm de la coronilla
+    await pg.fill("#fl-head", "150"); await pg.click("#fl-head-set");
+    await pg.waitForFunction(() => document.querySelector("#pickinfo").textContent === "La altura tiene que estar entre 0.5 y 99.5 mm sobre el piso.");
+    assert.deepEqual(await names(), ["Cuello"], "un valor fuera de rango no cambia nada");
+    // sin escribir nada: la altura por defecto (cintura al 50 % de la altura de la figura)
+    await pg.fill("#fl-waist", ""); await pg.click("#fl-waist-set");
+    await pg.waitForFunction(() => document.querySelector("#pickinfo").textContent === "Cintura: plano paralelo al piso a 50 mm.");
+    assert.deepEqual(await names(), ["Cuello", "Cintura"]);
+    // un clic sobre la figura: la barra del visor lo dice y la altura sale del punto
+    await pg.click("#fl-head-pick");
+    await pg.waitForFunction(() => !document.querySelector("#modebar").hidden);
+    assert.equal(await pg.locator("#modebar .mb-title").innerText(), "Cuello paralelo al piso");
+    await clickCanvas(0.5, 0.5);
+    await pg.waitForFunction(() => /^Cuello: plano paralelo al piso a [\d.]+ mm\.$/.test(document.querySelector("#pickinfo").textContent) && document.querySelector("#modebar").hidden);
+    assert.notEqual(await info(), "Cuello: plano paralelo al piso a 40 mm.", "el clic movió el plano");
+    // brazo y pierna desde la simetría: antes hay que definir la simetría
+    await pg.click("#pick-arm-sym");
+    assert.equal(await info(), "Primero definí el plano de simetría.");
+    assert.equal(await pg.locator("#cut-box").isHidden(), true);
+    await pg.click("#sym-auto"); await pg.waitForFunction(() => document.querySelector("#pickinfo").textContent.startsWith("Plano de simetría automático"));
+    await pg.click("#pick-arm-sym"); await pg.click("#pick-leg-sym");
+    assert.match(await info(), /Plano del pierna tomado de la simetría; se corta a 7 mm/);
+    assert.ok((await names()).includes("brazo") && (await names()).includes("pierna"));
+    assert.equal(await pg.locator("#cut-box").isVisible(), true);
+    assert.deepEqual(await pg.locator("#cut-limb option").allInnerTexts(), ["brazo", "pierna"]);
+    assert.equal(await pg.inputValue("#cut-mm"), "12", "el brazo parte de 12 mm");
+    await pg.selectOption("#cut-limb", "pierna");
+    assert.equal(await pg.inputValue("#cut-mm"), "7", "la pierna parte de 7 mm");
+    // «Corte a»: el brazo a 9 mm; fuera de 0,5–200 no se acepta
+    await pg.selectOption("#cut-limb", "brazo");
+    await pg.fill("#cut-mm", "500"); await pg.click("#cut-set");
+    assert.equal(await info(), "El corte tiene que estar entre 0.5 y 200 mm del plano de simetría.");
+    await pg.fill("#cut-mm", "9,5"); await pg.click("#cut-set");
+    assert.equal(await info(), "«brazo» se corta a 9.5 mm del plano de simetría.");
+    // llega al motor: el brazo con su desplazamiento y sin pasador fijo; la pierna con el de su tipo (sin pisar); cuello y cintura horizontales
+    await pg.click("#build");
+    await pg.waitForFunction(() => !document.querySelector("#result").hidden && !document.querySelector("#build").disabled);
+    const proj = JSON.parse(JSON.parse(await pg.evaluate(() => document.querySelector("#report").textContent.replace(/^[^\n]*\n/, ""))).proyecto);
+    const arm = proj.limbs.find((l) => l.name === "brazo"), leg = proj.limbs.find((l) => l.name === "pierna");
+    assert.ok(arm.sym && arm.cut_offset === 9.5 && arm.pin_center === null, JSON.stringify(arm));
+    assert.ok(leg.sym && leg.cut_offset === undefined, "la pierna no cambió el corte: el motor usa el suyo (7 mm)");
+    assert.equal(proj.waist.plane.origin[2], 50); assert.deepEqual(proj.waist.plane.normal, [0, 0, 1]);
+    // quitar un miembro de la lista: sale también de «Corte a»; y todo se deshace
+    const fila = (await names()).indexOf("brazo") + 1;
+    await pg.click(`#pl-list li:nth-child(${fila}) .pl-del`);
+    assert.deepEqual(await pg.locator("#cut-limb option").allInnerTexts(), ["pierna"]);
+    await pg.evaluate(() => document.activeElement?.blur());
+    await pg.keyboard.press("Control+z");
+    await pg.waitForFunction(() => document.querySelectorAll("#cut-limb option").length === 2);
+    await pg.selectOption("#cut-limb", "brazo");
+    assert.equal(await pg.inputValue("#cut-mm"), "9.5", "deshacer devuelve el corte del brazo");
     assert.deepEqual(pg.errs, []);
     await pg.close();
   });

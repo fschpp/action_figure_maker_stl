@@ -87,6 +87,9 @@ const waist = eng.newWaist([[0, 0, 50], [10, 0, 50], [0, 10, 50]]);
 check(head.name === "cabeza" && head.plane.normal[2] > 0.9 && waist.name === "cintura" && waist.plane.normal[2] === 1, "new_head / new_waist: planos válidos con la normal hacia arriba");
 const rejects = (f, re) => { try { f(); return false; } catch (e) { return re.test(String(e.message || e)); } };
 check(rejects(() => eng.newLimb("x", "leg", [[0, 0, 0], [1, 1, 1], [2, 2, 2]]), /colineales/), "new_limb: 3 puntos alineados → error legible en JS (colineales)");
+const symArm = eng.newLimbOnSymmetry("brazo", "arm", null), symLeg = eng.newLimbOnSymmetry("pierna", "leg", 9);
+check(symArm.cut_offset === 12 && symLeg.cut_offset === 9 && symArm.plane.normal[0] === 1 && symArm.extrude === "outward", "new_limb_on_symmetry: brazo 12 mm por defecto, pierna a 9 mm, plano x = 0 con normal +X");
+check(rejects(() => eng.newLimbOnSymmetry("x", "leg", 999), /entre 0,5 y 200/), "new_limb_on_symmetry: corte fuera de 0,5–200 mm → error legible en JS");
 check(rejects(() => eng.newWaist([[0, 0, 0], [1, 0, 0], [0, 0, 1]]), /casi vertical/) && rejects(() => eng.newHead([[0, 0, 0], [1, 0, 0], [0, 0, 1]]), /casi vertical/), "new_head / new_waist: plano vertical → error legible en JS");
 
 // decimateStl (botón «Reducir el STL…» de la página): STL pesado → bytes nuevos como Uint8Array, mismo alto, menos triángulos.
@@ -304,5 +307,10 @@ json.dumps({"mano_std": float(_hand.volume()), "cuerpo": float(_hb.body.volume()
   const ea = eng.limbEditor(noPoly("arm"), "brazo", true);
   check(ea.propuesta === null && /a mano/.test(ea.aviso ?? "") && ea.silueta.length > 0, "limb_editor (brazo del muñeco): sin propuesta y con el aviso «dibujala a mano»");
   check(rejects(() => eng.limbEditor(noPoly("leg"), "alas", false), /no tiene un miembro/), "limb_editor: miembro inexistente → error legible en JS");
+  // Miembro «desde la simetría» (PLA-4): el plano es x = 0 con normal +X y el editor de siluetas lo abre como a cualquier otro
+  const symProj = (() => { const q = JSON.parse(noPoly("leg")); q.limbs = q.limbs.map((l) => (l.kind === "leg" ? eng.newLimbOnSymmetry(l.name, "leg", 7) : l)); return JSON.stringify(q); })();
+  const esym = eng.limbEditor(symProj, "pierna", true);
+  check(Math.abs(esym.normal[0] - 1) < 1e-9 && Math.abs(esym.origin[0]) < 1e-9 && esym.silueta.length > 0 && esym.polygon.length === 0,
+    `limb_editor (pierna desde la simetría, corte a 7 mm): plano x = 0 con normal +X, fondo de ${esym.silueta.length} polígono(s), propuesta ${esym.propuesta ? esym.propuesta.length + " vértices" : "ninguna (" + esym.aviso + ")"}`);
 } catch (e) { check(/manifold3d/.test(String(e)), `demo: falla esperada sin manifold3d → ${String(e.message || e).split("\n").filter(Boolean).pop()}`); }
 process.exit(fails ? 1 : 0);

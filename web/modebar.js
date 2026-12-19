@@ -11,6 +11,8 @@ export const MODES = {
   leg: { title: "js.modo_leg", help: "js.ayuda_leg" },
   head: { title: "js.modo_head", help: "js.ayuda_head" },
   waist: { title: "js.modo_waist", help: "js.ayuda_waist" },
+  floor_head: { title: "js.modo_floor_head", help: "js.ayuda_floor" },
+  floor_waist: { title: "js.modo_floor_waist", help: "js.ayuda_floor" },
 };
 
 // Lo que muestra la barra para un estado de selección {mode, n, count} (o null: no hay barra). Puro: se prueba con Node.
