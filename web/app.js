@@ -415,6 +415,7 @@ function drawEditPlanes(oldNames = []) {
   for (const [name, { pts }] of edits.limbs) draw(pts, name, 0xf5a83f, name);
   if (edits.headPts) draw(edits.headPts, "cuello", 0x6fb7ff, "headPts");
   if (edits.waistPts) draw(edits.waistPts, "cintura", 0x7bd88f, "waistPts");
+  renderPlaneList();
 }
 function applyEdits(d, oldNames) {
   Object.assign(edits, { symPts: d.symPts, crown_z: d.crown_z, front: d.front, headPts: d.headPts, waistPts: d.waistPts, limbs: new Map(d.limbs), polys: new Map(d.polys), trims: d.trims, params: new Map(d.params ?? []), refHeight: d.refHeight ?? null, autoTol: d.autoTol ?? null });
@@ -449,21 +450,24 @@ document.addEventListener("keydown", (ev) => {
   ev.preventDefault();
   stepHistory(k === "y" || ev.shiftKey ? +1 : -1);
 });
+// «Quitar punto» y «Cancelar»: los usan las teclas y los botones de la barra contextual (VIS-4).
+function undoPickPoint() {
+  const r = viewer?.undoPick(); if (!r) return;
+  $("#pickinfo").textContent = r.quedan ? t("js.punto_quitado_quedan", { quedan: r.quedan, de: r.de }) : tn("js.punto_quitado_marca", r.de);
+}
+function cancelPickMode() {
+  if (!viewer?.isPicking()) return;
+  viewer.cancelPicking(); viewer.clearMarkers();
+  $("#pickinfo").textContent = t("js.seleccion_cancelada");
+}
 // Teclas del visor (VIS-5): Retroceso/Supr quita el último punto marcado, Esc cancela la selección; Alt+→ va al siguiente paso pendiente.
 document.addEventListener("keydown", (ev) => {
   if (ev.ctrlKey || ev.metaKey) return;
   if (ev.target.closest?.("input:not([type=checkbox]):not([type=range]):not([type=color]), textarea, select, [contenteditable]")) return;
   if (ev.altKey && ev.key === "ArrowRight") { ev.preventDefault(); goNextPending(); return; }
   if (ev.altKey || !viewer?.isPicking()) return;
-  if (ev.key === "Backspace" || ev.key === "Delete") {
-    ev.preventDefault();
-    const r = viewer.undoPick();
-    $("#pickinfo").textContent = r.quedan ? t("js.punto_quitado_quedan", { quedan: r.quedan, de: r.de }) : tn("js.punto_quitado_marca", r.de);
-  } else if (ev.key === "Escape") {
-    ev.preventDefault();
-    viewer.cancelPicking(); viewer.clearMarkers();
-    $("#pickinfo").textContent = t("js.seleccion_cancelada");
-  }
+  if (ev.key === "Backspace" || ev.key === "Delete") { ev.preventDefault(); undoPickPoint(); }
+  else if (ev.key === "Escape") { ev.preventDefault(); cancelPickMode(); }
 });
 setInterval(recordEdits, 250);
 resetHistory();
@@ -474,7 +478,7 @@ window.addEventListener("afm-lang", () => {
   $("#lang").value = getLang();
   $("#pm-list").replaceChildren(); paramSig = null;       // etiquetas, ayudas y grupos de los parámetros
   send("set_lang", { lang: getLang() }).catch(() => {});       // el motor habla el mismo idioma (un worker nuevo lo recibe en `init`)
-  renderProjNote(); renderLogToggle(); renderHalf();
+  renderProjNote(); renderLogToggle(); renderHalf(); renderPlaneList();
   sync();      // lo que escribe el código y se rehace solo: pistas de «Generar», archivos citados, perfiles, parámetros, catálogo, riel, deshacer…
 });
 initI18n();
@@ -949,13 +953,19 @@ async function projectWithPicksCore() {
 
 // --- Visor (M2): se carga solo al abrir un STL, para que un fallo de three.js no impida la demo ---
 let stlInfo = null;
-let viewer = null;
+let viewer = null, modeBar = null;
 async function showInViewer(bytes) {
   try {
     if (!viewer) {
       const { createViewer } = await import("./viewer.js");
       $("#vista").hidden = false;
-      viewer = createViewer($("#canvas"), { onPick: (p, i, n) => { $("#pickinfo").textContent = t("js.punto_n", { i, n, xyz: p.map((x) => x.toFixed(2)).join(", ") }); } });
+      viewer = createViewer($("#canvas"), {
+        onPick: (p, i, n) => { $("#pickinfo").textContent = t("js.punto_n", { i, n, xyz: p.map((x) => x.toFixed(2)).join(", ") }); },
+        onPickChange: (st) => modeBar?.render(st),
+      });
+      // Barra contextual sobre el visor (VIS-4): qué se está marcando, «Quitar punto», «Cancelar» y la ayuda del modo.
+      const { createModeBar } = await import("./modebar.js");
+      modeBar = createModeBar($(".viewer-wrap"), { onUndo: undoPickPoint, onCancel: cancelPickMode });
       // Cubo de vista y «Encuadrar» sobre el visor, como el escritorio.
       const { createViewCube } = await import("./viewcube.js");
       const cube = createViewCube($(".viewer-wrap"), { onView: (v) => viewer.setView(v), onFit: () => viewer.fit() });
@@ -971,9 +981,9 @@ $("#pick-sym").addEventListener("click", () => {
   if (!viewer) return;
   $("#pickinfo").textContent = t("js.sim_3clics");
   viewer.startPicking(3, (pts) => {
-    try { viewer.showPlane(planeFromPoints(...pts, "simetría"), 0x3fa9f5, "sim"); edits.symPts = pts; applyHalf(); $("#pickinfo").textContent = t("js.sim_definido"); }
+    try { viewer.showPlane(planeFromPoints(...pts, "simetría"), 0x3fa9f5, "sim"); edits.symPts = pts; applyHalf(); renderPlaneList(); $("#pickinfo").textContent = t("js.sim_definido"); }
     catch (e) { $("#pickinfo").textContent = e.message; }
-  });
+  }, "sym");
 });
 // «Simetría automática (x = 0)» (PLA-1): el plano x = 0 del marco de la figura, que el motor ya deja centrada; sin 3 clics a mano.
 $("#sym-auto").addEventListener("click", () => {
@@ -982,23 +992,23 @@ $("#sym-auto").addEventListener("click", () => {
     const base = parsedProject() ?? {}, h = edits.refHeight ?? base.params?.ref_height ?? 100, front = edits.front ?? base.front ?? "+Y";
     const fr = await call("frame", { crown_z: edits.crown_z ?? base.crown_z ?? null, ref_height: h });
     edits.symPts = autoSymmetryPoints(fr, h, front);
-    viewer.showPlane(planeFromPoints(...edits.symPts, "simetría"), 0x3fa9f5, "sim"); applyHalf();
+    viewer.showPlane(planeFromPoints(...edits.symPts, "simetría"), 0x3fa9f5, "sim"); applyHalf(); renderPlaneList();
     $("#pickinfo").textContent = t("js.sim_auto");
   });
 });
 $("#pick-crown").addEventListener("click", () => {
   if (!viewer) return;
   $("#pickinfo").textContent = t("js.coronilla_clic");
-  viewer.startPicking(1, ([p]) => { edits.crown_z = p[2]; $("#pickinfo").textContent = t("js.coronilla_z", { z: p[2].toFixed(2) }); });
+  viewer.startPicking(1, ([p]) => { edits.crown_z = p[2]; $("#pickinfo").textContent = t("js.coronilla_z", { z: p[2].toFixed(2) }); }, "crown");
 });
 for (const [id, kind, name] of [["pick-arm", "arm", "brazo"], ["pick-leg", "leg", "pierna"]]) {
   $("#" + id).addEventListener("click", () => {
     if (!viewer) return;
     $("#pickinfo").textContent = kind === "arm" ? t("js.brazo_3clics") : t("js.pierna_3clics");
     viewer.startPicking(3, (pts) => {
-      try { viewer.showPlane(planeFromPoints(...pts, name), 0xf5a83f, name); edits.limbs.set(name, { kind, pts }); edits.polys.delete(name); fillSilLimbs(); $("#pickinfo").textContent = t("js.plano_miembro_definido", { name }); }
+      try { viewer.showPlane(planeFromPoints(...pts, name), 0xf5a83f, name); edits.limbs.set(name, { kind, pts }); edits.polys.delete(name); fillSilLimbs(); renderPlaneList(); $("#pickinfo").textContent = t("js.plano_miembro_definido", { name }); }
       catch (e) { $("#pickinfo").textContent = e.message; }
-    });
+    }, kind);
   });
 }
 for (const [id, key, label, hintKey, doneKey, color] of [
@@ -1008,11 +1018,43 @@ for (const [id, key, label, hintKey, doneKey, color] of [
     if (!viewer) return;
     $("#pickinfo").textContent = t(hintKey);
     viewer.startPicking(3, (pts) => {
-      try { viewer.showPlane(planeFromPoints(...pts, label), color, key); edits[key] = pts; $("#pickinfo").textContent = t(doneKey); }
+      try { viewer.showPlane(planeFromPoints(...pts, label), color, key); edits[key] = pts; renderPlaneList(); $("#pickinfo").textContent = t(doneKey); }
       catch (e) { $("#pickinfo").textContent = e.message; }
-    });
+    }, key === "headPts" ? "head" : "waist");
   });
 }
+
+// --- Lista de planos elegidos (PLA-22, VIS-10): un ojo para verlo u ocultarlo, un tachito para quitarlo y «Mostrar todos los planos» ---
+// Solo aparecen los planos que se eligieron en esta página (`edits`); los que ya traía el proyecto están en el marco de la figura y el visor no los dibuja.
+function planeEntries() {
+  const list = [];
+  if (edits.symPts) list.push({ key: "sim", label: t("js.lista_simetria"), color: "#3fa9f5", remove() { edits.symPts = null; applyHalf(); } });
+  for (const name of edits.limbs.keys()) list.push({ key: name, label: name, color: "#f5a83f", remove() { edits.limbs.delete(name); edits.polys.delete(name); fillSilLimbs(); } });
+  if (edits.headPts) list.push({ key: "headPts", label: t("js.lista_cuello"), color: "#6fb7ff", remove() { edits.headPts = null; } });
+  if (edits.waistPts) list.push({ key: "waistPts", label: t("js.lista_cintura"), color: "#7bd88f", remove() { edits.waistPts = null; } });
+  return list;
+}
+function renderPlaneList() {
+  const ul = $("#pl-list"), items = viewer ? planeEntries() : [];
+  $("#pl-empty").hidden = items.length > 0; $("#pl-all-wrap").hidden = !items.length;
+  ul.replaceChildren(...items.map((e) => {
+    const li = document.createElement("li"), lab = document.createElement("label"), eye = document.createElement("input"), sw = document.createElement("span"), name = document.createElement("span"), del = document.createElement("button");
+    eye.type = "checkbox"; eye.className = "pl-eye"; eye.checked = viewer.isPlaneVisible(e.key); eye.setAttribute("aria-label", t("js.plano_ver", { name: e.label }));
+    eye.addEventListener("change", () => { viewer.setPlaneVisible(e.key, eye.checked); renderPlaneList(); });
+    sw.className = "pl-sw"; sw.style.background = e.color; name.textContent = e.label;
+    lab.append(eye, sw, name);
+    del.type = "button"; del.className = "pl-del"; del.textContent = "🗑"; del.title = t("js.plano_quitar", { name: e.label }); del.setAttribute("aria-label", del.title);
+    del.addEventListener("click", () => {
+      if (running || editorOpen()) { $("#pickinfo").textContent = t("js.plano_no_quitar"); return; }
+      viewer.cancelPicking(); viewer.clearMarkers(); e.remove(); viewer.showPlane(null, 0, e.key); renderPlaneList(); renderShell();
+      $("#pickinfo").textContent = t("js.plano_quitado", { name: e.label });
+    });
+    li.append(lab, del);
+    return li;
+  }));
+  $("#pl-all").checked = items.every((e) => viewer.isPlaneVisible(e.key));
+}
+$("#pl-all").addEventListener("change", (e) => { if (!viewer) return; for (const it of planeEntries()) viewer.setPlaneVisible(it.key, e.target.checked); renderPlaneList(); });
 
 // --- Editor de siluetas 2D (M3): el polígono de cada miembro se ve y se corrige sobre la figura proyectada en su plano ---
 const frameKey = (base) => JSON.stringify([edits.crown_z ?? base.crown_z ?? null, edits.front ?? base.front ?? null, edits.symPts ?? base.symmetry ?? null, edits.refHeight ?? base.params?.ref_height ?? 100]);

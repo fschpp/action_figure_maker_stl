@@ -5,7 +5,7 @@ import { STLLoader } from "three/addons/loaders/STLLoader.js";
 
 const SNAP_PX = 14;   // radio de ajuste al vértice, en píxeles de pantalla
 
-export function createViewer(canvas, { onPick = () => {} } = {}) {
+export function createViewer(canvas, { onPick = () => {}, onPickChange = () => {} } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.localClippingEnabled = true;   // para atenuar una mitad (setHalf)
   renderer.setPixelRatio(window.devicePixelRatio);
@@ -19,7 +19,7 @@ export function createViewer(canvas, { onPick = () => {} } = {}) {
   const controls = new OrbitControls(cam, canvas);
   controls.enableDamping = false;
 
-  let mesh = null, group = null, fitted = false, ghost = null, markers = [], planes = new Map(), picking = null, bboxSize = 100;
+  let mesh = null, group = null, fitted = false, ghost = null, markers = [], planes = new Map(), picking = null, bboxSize = 100, hiddenPlanes = new Set();
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 
   function resize() {
@@ -129,12 +129,16 @@ export function createViewer(canvas, { onPick = () => {} } = {}) {
   }
 
   // Modo de selección: n clics → onDone(puntos). Un arrastre (órbita) no cuenta como clic.
-  function startPicking(n, onDone) { picking = { n, pts: [], onDone }; clearMarkers(); canvas.style.cursor = "crosshair"; }
-  function cancelPicking() { picking = null; canvas.style.cursor = ""; }
+  // `mode` es solo una etiqueta para quien dibuja la barra contextual (VIS-4); `onPickChange` avisa cada vez que cambia el estado de la selección.
+  function startPicking(n, onDone, mode = "") { picking = { n, pts: [], onDone, mode }; clearMarkers(); canvas.style.cursor = "crosshair"; onPickChange(pickState()); }
+  function cancelPicking() { const was = !!picking; picking = null; canvas.style.cursor = ""; if (was) onPickChange(null); }
+  // Qué se está marcando: {mode, n, count} o null si no hay selección en curso.
+  function pickState() { return picking ? { mode: picking.mode, n: picking.n, count: picking.pts.length } : null; }
   // Teclas Retroceso/Supr y Esc (VIS-5): quita el último punto marcado / cancela la selección. `undoPick` devuelve {quedan, de} o null si no se está marcando.
   function undoPick() {
     if (!picking) return null;
     if (picking.pts.length) { picking.pts.pop(); const m = markers.pop(); if (m) scene.remove(m); }
+    onPickChange(pickState());
     return { quedan: picking.pts.length, de: picking.n };
   }
   const isPicking = () => !!picking;
@@ -145,6 +149,7 @@ export function createViewer(canvas, { onPick = () => {} } = {}) {
     const p = pickAt(e); if (!p) return;
     picking.pts.push(p); addMarker(p); onPick(p, picking.pts.length, picking.n);
     if (picking.pts.length === picking.n) { const { pts, onDone } = picking; cancelPicking(); onDone(pts); }
+    else onPickChange(pickState());
   });
 
   // Plano translucente (cuadrado de lado ~ tamaño del modelo) a partir de {origin, normal}. Uno por `key`
@@ -157,8 +162,15 @@ export function createViewer(canvas, { onPick = () => {} } = {}) {
       new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false }));
     m.position.fromArray(pl.origin);
     m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...pl.normal));
+    m.visible = !hiddenPlanes.has(key);
     scene.add(m); planes.set(key, m);
   }
+  // Ojo de la lista de planos (PLA-22, VIS-10): solo cambia si se ve; el plano sigue existiendo y la clave se recuerda aunque se vuelva a dibujar.
+  function setPlaneVisible(key, visible) {
+    if (visible) hiddenPlanes.delete(key); else hiddenPlanes.add(key);
+    const m = planes.get(key); if (m) m.visible = visible;
+  }
+  const isPlaneVisible = (key) => !hiddenPlanes.has(key);
 
   // Trabajo en un lado: la mitad que `side` ("+" = hacia donde apunta la normal, "-" = la opuesta) queda opaca y la
   // otra se ve como fantasma translúcido. side = null o plano null → todo opaco. Solo cambia la vista (el motor espeja).
@@ -176,5 +188,5 @@ export function createViewer(canvas, { onPick = () => {} } = {}) {
     scene.add(ghost);
   }
 
-  return { loadStl, showPieces, setView, fit, cameraBasis, onCamera, startPicking, cancelPicking, undoPick, isPicking, showPlane, setHalf, clearMarkers, addMarker };
+  return { loadStl, showPieces, setView, fit, cameraBasis, onCamera, startPicking, cancelPicking, pickState, undoPick, isPicking, showPlane, setPlaneVisible, isPlaneVisible, setHalf, clearMarkers, addMarker };
 }

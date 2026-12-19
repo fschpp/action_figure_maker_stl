@@ -23,6 +23,7 @@ jobs:
       - run: node web/tests/armar_node.mjs
       - run: node web/tests/github_node.mjs
       - run: node web/tests/viewcube_node.mjs
+      - run: node web/tests/modebar_node.mjs
       - run: node web/tests/params_node.mjs
       - run: node web/tests/catalogar_node.mjs
       - run: node web/tests/sesion_node.mjs

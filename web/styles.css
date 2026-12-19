@@ -124,3 +124,17 @@ h3 { margin: .6rem 0 .2rem; font-size: 1rem; }
 .exp-opts > summary { cursor: pointer; font-weight: 600; padding: .25rem 0; }
 .exp-opts label { display: block; padding: .15rem 0; }
 .exp-opts label.sub { margin-left: 1.5rem; }
+
+/* Barra contextual sobre el visor (VIS-4) */
+.modebar { position: absolute; left: .5rem; right: 5.5rem; top: .5rem; z-index: 3; padding: .35rem .6rem; border-radius: 6px; background: color-mix(in srgb, Canvas 88%, transparent); border: 1px solid var(--acento); font-size: .88rem; box-shadow: 0 2px 8px #0006; }
+.modebar[hidden] { display: none; }
+.mb-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.mb-prog { opacity: .8; margin-right: auto; }
+.modebar button { padding: .1rem .55rem; font-size: .85rem; }
+.mb-help { margin: .4rem 0 0; line-height: 1.35; }
+/* Lista de planos (PLA-22) */
+.pl-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .2rem; width: 100%; }
+.pl-list li { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.pl-list label { display: inline-flex; align-items: center; gap: .4rem; }
+.pl-sw { width: .8em; height: .8em; border-radius: 2px; display: inline-block; opacity: .85; }
+.pl-del { padding: .05rem .4rem; }

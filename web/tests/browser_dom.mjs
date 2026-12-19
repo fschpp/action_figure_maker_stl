@@ -449,6 +449,71 @@ try {
     assert.notEqual(before, await (await page.locator("#canvas").screenshot()).toString("base64"));
   });
 
+  await step("barra contextual del visor (VIS-4): dice qué se marca y cuántos faltan; «Quitar punto», «Más» y «Cancelar» funcionan; al completar se va", async () => {
+    await page.evaluate(() => document.activeElement?.blur());
+    assert.equal(await page.locator("#modebar").isHidden(), true, "sin selección no hay barra");
+    await page.click("#pick-leg");
+    assert.equal(await page.locator("#modebar").isVisible(), true);
+    assert.equal(await text("#modebar .mb-title"), "Plano de la pierna");
+    assert.equal(await text("#modebar .mb-prog"), "Punto 1 de 3");
+    assert.equal(await page.locator("#modebar .mb-undo").isDisabled(), true, "sin puntos no hay nada que quitar");
+    await clickAt("#canvas", 0.42, 0.62); await page.waitForFunction(() => document.querySelector("#modebar .mb-prog").textContent === "Punto 2 de 3");
+    assert.equal(await page.locator("#modebar .mb-undo").isDisabled(), false);
+    await page.click("#modebar .mb-undo");
+    assert.equal(await text("#modebar .mb-prog"), "Punto 1 de 3");
+    assert.match(await text("#pickinfo"), /Punto quitado/);
+    assert.equal(await page.locator("#modebar .mb-help").isHidden(), true);
+    await page.click("#modebar .mb-more");
+    assert.match(await text("#modebar .mb-help"), /sección donde se corta la pierna/);
+    assert.equal(await page.getAttribute("#modebar .mb-more", "aria-expanded"), "true");
+    await page.click("#modebar .mb-cancel");
+    assert.equal(await page.locator("#modebar").isHidden(), true, "Cancelar cierra la barra");
+    assert.equal(await text("#pickinfo"), "Selección cancelada.");
+    await page.click("#pick-crown");                                   // un solo clic: no hay «Punto 1 de 1»
+    assert.equal(await text("#modebar .mb-title"), "Coronilla"); assert.equal(await text("#modebar .mb-prog"), "Un clic sobre la figura");
+    await page.keyboard.press("Escape");                                // las teclas también cierran la barra
+    assert.equal(await page.locator("#modebar").isHidden(), true);
+    await page.click("#pick-waist");
+    for (const fy of [0.3, 0.5, 0.7]) await clickAt("#canvas", 0.5, fy);
+    await page.waitForFunction(() => document.querySelector("#modebar").hidden);   // al completar (aunque el plano falle) la barra se va
+  });
+
+  await step("lista de planos (PLA-22/VIS-10): ojo, tachito y «Mostrar todos los planos»; quitar un plano se deshace", async () => {
+    const names = () => page.locator("#pl-list li label span:last-child").allInnerTexts();
+    assert.deepEqual(await names(), ["Simetría", "brazo", "pierna"]);
+    assert.equal(await page.locator("#pl-empty").isHidden(), true);
+    assert.equal(await page.isChecked("#pl-all"), true);
+    await page.click("#pick-crown"); await page.keyboard.press("Escape");      // quita los puntos que dejó el paso anterior (deshacer también los quita)
+    const visto = async () => (await page.locator("#canvas").screenshot()).toString("base64");
+    await page.mouse.move(2, 2);
+    const todos = await visto();
+    await page.uncheck('#pl-list li:nth-child(2) .pl-eye');                  // oculta el plano del brazo
+    await page.mouse.move(2, 2); await page.waitForTimeout(150);
+    assert.notEqual(await visto(), todos, "ocultar un plano cambia la imagen");
+    assert.equal(await page.isChecked("#pl-all"), false, "«Mostrar todos» se apaga si falta alguno");
+    assert.deepEqual(await names(), ["Simetría", "brazo", "pierna"], "ocultar no quita el plano de la lista");
+    await page.check("#pl-all");
+    assert.equal(await page.isChecked('#pl-list li:nth-child(2) .pl-eye'), true);
+    await page.mouse.move(2, 2); await page.waitForTimeout(150);
+    assert.equal(await visto(), todos, "mostrar todos devuelve la imagen");
+    await page.uncheck("#pl-all");
+    assert.deepEqual(await page.locator(".pl-eye").evaluateAll((l) => l.map((x) => x.checked)), [false, false, false]);
+    await page.check("#pl-all");
+    // quitar el plano del brazo: sale de la lista y de lo elegido; Ctrl+Z lo trae de vuelta
+    await page.click('#pl-list li:nth-child(2) .pl-del');
+    assert.deepEqual(await names(), ["Simetría", "pierna"]);
+    assert.match(await text("#pickinfo"), /Plano «brazo» quitado/);
+    await page.mouse.move(2, 2); await page.waitForTimeout(150);
+    assert.notEqual(await visto(), todos, "el plano quitado ya no se dibuja");
+    await page.evaluate(() => document.activeElement?.blur());
+    await page.keyboard.press("Control+z");
+    await page.waitForFunction(() => document.querySelectorAll("#pl-list li").length === 3);
+    assert.deepEqual(await names(), ["Simetría", "brazo", "pierna"]);
+    await page.mouse.move(2, 2); await page.waitForTimeout(150);
+    assert.equal(await visto(), todos, "tras deshacer el plano vuelve a dibujarse");
+    await page.selectOption("#sil-limb", "brazo");      // al quitar el brazo el selector de miembros pasó a «pierna»; deshacer no lo devuelve solo
+  });
+
   await step("editor de siluetas: abre con la propuesta del motor, agrega un vértice, rechaza un polígono cruzado y guarda", async () => {
     assert.equal(await page.locator("#siluetas").isVisible(), true);
     await page.selectOption("#front", "-Y");     // el frente mueve el marco de la figura: se fija ANTES de guardar la silueta
@@ -894,6 +959,7 @@ try {
     await pg.check("#opt-fill");
     assert.deepEqual(await enviado(), { orient: true, flat: true, fill_hip: true });
     await pg.uncheck("#opt-orient");                       // sin apoyar en la cama no hay «sin soportes»
+    await pg.waitForFunction(() => document.querySelector("#opt-flat").disabled);     // la página lo actualiza con el aviso de «desactualizada», no en el mismo instante
     assert.deepEqual(await st(), [[false, false], [true, true], [true, true]]);
     assert.deepEqual(await enviado(), { orient: false, flat: false, fill_hip: false });
     assert.deepEqual(pg.errs, []);
