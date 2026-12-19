@@ -307,6 +307,11 @@ json.dumps({"mano_std": float(_hand.volume()), "cuerpo": float(_hb.body.volume()
   const ea = eng.limbEditor(noPoly("arm"), "brazo", true);
   check(ea.propuesta === null && /a mano/.test(ea.aviso ?? "") && ea.silueta.length > 0, "limb_editor (brazo del muñeco): sin propuesta y con el aviso «dibujala a mano»");
   check(rejects(() => eng.limbEditor(noPoly("leg"), "alas", false), /no tiene un miembro/), "limb_editor: miembro inexistente → error legible en JS");
+  // Tipo de articulación por lugar (PAR-3): lugares, tipos y campos del panel de escritorio, también bajo Pyodide
+  const jp = eng.jointProfile(null), jl = eng.jointProfile({ allow_loose_pieces: true, joints: { hombro: { type: "ball" } } });
+  check(jp.slots.map((x) => x.slot).join() === "hombro,cadera,codo,rodilla,biceps,muslo,canilla,tobillo" && jp.slots[0].types.some((x) => x.id === "ball" && x.fields.some((f) => f.name === "ball_d" && f.default === 7))
+    && !jp.slots[2].types.some((x) => x.id === "pin_hinge") && jl.slots[2].types.some((x) => x.id === "pin_hinge") && jp.default_label,
+    `joint_profile: ${jp.slots.length} lugares, ${jp.slots.reduce((n, x) => n + x.types.length, 0)} tipos; «pin_hinge» solo con piezas sueltas`);
   // Miembro «desde la simetría» (PLA-4): el plano es x = 0 con normal +X y el editor de siluetas lo abre como a cualquier otro
   const symProj = (() => { const q = JSON.parse(noPoly("leg")); q.limbs = q.limbs.map((l) => (l.kind === "leg" ? eng.newLimbOnSymmetry(l.name, "leg", 7) : l)); return JSON.stringify(q); })();
   const esym = eng.limbEditor(symProj, "pierna", true);

@@ -57,6 +57,11 @@ self.onmessage = (ev) => {
   if (type === "decimate_stl") return post({ info: { triangulos: 10000, triangulos_antes: 20000, reducido: true, alto_mm: 100, estanca: true, avisos: [], z_arriba: true, pesado: false }, stl: new TextEncoder().encode("solid t\\nfacet normal 0 0 0\\nouter loop\\nvertex 0 0 0\\nvertex 10 0 0\\nvertex 0 0 10\\nendloop\\nendfacet\\nendsolid t\\n") });
   if (type === "make_test_coupons") return post({ zip: new Uint8Array([80, 75, 5, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]), archivos: ["probetas.stl", "probetas.txt"], informe: { texto: "tipo=" + ev.data.opts.tipo + " b=" + ev.data.opts.boquilla } });
   if (type === "scale_project") { const p = JSON.parse(ev.data.project); const antes = p.params.ref_height; p.params.ref_height = ev.data.ref_height; p.escalado = { de: antes, a: ev.data.ref_height }; return post(JSON.stringify(p)); }
+  if (type === "joint_profile") return post({ title: "Tipo de articulación por lugar", help: "Ayuda de prueba", default_label: "El de siempre", visto: ev.data.params, slots: [
+    { slot: "hombro", label: "Hombro", types: [
+      { id: "ball", label: "Rótula", fields: [{ name: "ball_d", label: "Ø de la bola", kind: "float", default: 7, lo: 4, hi: 12, step: 0.1, decimals: 1 }, { name: "half_angle", label: "Semiángulo", kind: "float", default: 20, lo: 5, hi: 45, step: 1, decimals: 0 }] },
+      { id: "detent", label: "Clic", fields: [{ name: "n_notches", label: "Muescas", kind: "int", default: 4, lo: 2, hi: 12, step: 1, decimals: 0 }] }] },
+    { slot: "codo", label: "Codo", types: [{ id: "hinge", label: "Bisagra", fields: [] }, { id: "double_hinge", label: "Doble pivote", fields: [] }] }] });
   if (type === "frame") return post({ k: 1, offset: [0, 0, 0], ref_height: 100 });
   if (type === "new_limb") return post({ name: ev.data.name, kind: ev.data.kind, stub: true, points: ev.data.points });
   if (type === "new_limb_sym") return post({ name: ev.data.name, kind: ev.data.kind, stub: true, sym: true, offset: ev.data.offset });
@@ -953,6 +958,86 @@ try {
     assert.match(await pg.locator("#pm-info").innerText(), /2 parámetros distintos/);
     assert.deepEqual(pg.errs, []);
     await pg.close();
+  });
+
+  await step("Parámetros: tipo de articulación por lugar (PAR-3): desplegable por lugar, medidas, historial, proyecto guardado y tipos que la línea no ofrece", async () => {
+    const pg = await pageWith(STUB_WORKER);
+    await pg.locator("#stl").setInputFiles({ name: "caja.stl", mimeType: "model/stl", buffer: boxStl() });
+    await pg.waitForFunction(() => !document.querySelector("#build").disabled && document.querySelector("#stlinfo").textContent);
+    const estado = () => pg.evaluate(() => document.querySelector('.paso[data-step="parametros"]').dataset.estado);
+    const lastProj = async () => JSON.parse(JSON.parse(await pg.evaluate(() => document.querySelector("#report").textContent.replace(/^[^\n]*\n/, ""))).proyecto).params;
+    await pg.click('.paso[data-step="parametros"]');
+    await pg.evaluate(() => { document.querySelector("#pm-joints").open = true; });      // (el click del arnés ya abre los <details>: un click en el resumen lo cerraría)
+    await pg.waitForSelector("#pj-hombro");
+    assert.deepEqual(await pg.locator("#pj-hombro option").allInnerTexts(), ["El de siempre", "Rótula", "Clic"]);
+    assert.equal(await pg.inputValue("#pj-hombro"), "");
+    assert.equal(await pg.locator("#pj-help").innerText(), "Ayuda de prueba");
+    assert.match(await pg.locator("#pj-resumen").innerText(), /Ningún lugar fija un tipo/);
+    assert.equal(await estado(), "pend");
+    // elegir un tipo muestra sus medidas con los valores de fábrica
+    await pg.selectOption("#pj-hombro", "ball");
+    await pg.waitForSelector("#pj-hombro-ball_d");
+    assert.equal(await pg.inputValue("#pj-hombro-ball_d"), "7.0"); assert.equal(await pg.inputValue("#pj-hombro-half_angle"), "20");
+    assert.match(await pg.locator("#pj-resumen").innerText(), /Fija: Hombro: Rótula\./);
+    assert.equal(await estado(), "ok");
+    assert.match(await pg.locator("#pm-joints summary").innerText(), /1 cambiado/);
+    // una medida: marca «modificado», habilita ↺; fuera de rango no se aplica hasta salir del campo
+    await pg.fill("#pj-hombro-ball_d", "9");
+    await pg.waitForFunction(() => document.querySelector('.pj-campo[data-field="ball_d"]').classList.contains("mod"));
+    await pg.fill("#pj-hombro-ball_d", "99");
+    assert.equal(await pg.getAttribute("#pj-hombro-ball_d", "aria-invalid"), "true");
+    await pg.locator("#pj-hombro-ball_d").blur();
+    assert.equal(await pg.inputValue("#pj-hombro-ball_d"), "12.0");
+    await pg.fill("#pj-hombro-ball_d", "9");
+    await pg.click("#build");
+    await pg.waitForFunction(() => !document.querySelector("#result").hidden);
+    assert.deepEqual((await lastProj()).joints, { hombro: { type: "ball", params: { ball_d: 9 } } });
+    // cambiar de tipo descarta las medidas del anterior y muestra las del nuevo
+    await pg.selectOption("#pj-hombro", "detent");
+    await pg.waitForSelector("#pj-hombro-n_notches");
+    assert.equal(await pg.locator("#pj-hombro-ball_d").count(), 0);
+    await pg.fill("#pj-hombro-n_notches", "6.4"); await pg.locator("#pj-hombro-n_notches").blur();
+    assert.equal(await pg.inputValue("#pj-hombro-n_notches"), "6");
+    const [dl] = await Promise.all([pg.waitForEvent("download"), pg.click("#save-proj")]);
+    assert.deepEqual(JSON.parse(fs.readFileSync(await dl.path(), "utf8")).params.joints, { hombro: { type: "detent", params: { n_notches: 6 } } });
+    // deshacer devuelve el tipo anterior con su medida; ↺ vuelve al valor de fábrica y borra la pisada
+    await pg.waitForFunction(() => !document.querySelector("#undo").disabled && /articulaciones por lugar/.test(document.querySelector("#undo").title));
+    for (let i = 0; i < 6 && await pg.inputValue("#pj-hombro") !== "ball"; i++) {        // cada pulsación deshace un paso del historial (cuántos hay depende de los 250 ms de agrupado)
+      await pg.waitForFunction(() => !document.querySelector("#undo").disabled); await pg.click("#undo"); await pg.waitForTimeout(350);
+    }
+    assert.equal(await pg.inputValue("#pj-hombro"), "ball");
+    assert.equal(await pg.inputValue("#pj-hombro-ball_d"), "9.0");
+    await pg.click('.pj-campo[data-field="ball_d"] .pm-rev');
+    assert.equal(await pg.inputValue("#pj-hombro-ball_d"), "7.0");
+    await pg.click("#build");
+    await pg.waitForFunction(() => { const r = document.querySelector("#report").textContent; return r.includes("joints") && !r.includes("ball_d"); });
+    assert.deepEqual((await lastProj()).joints, { hombro: { type: "ball" } });
+    await pg.selectOption("#pj-hombro", "");
+    assert.match(await pg.locator("#pj-resumen").innerText(), /Ningún lugar fija un tipo/);
+    assert.equal(await estado(), "pend");
+    assert.deepEqual(pg.errs, []);
+    await pg.close();
+
+    // un proyecto que ya fija tipos: son la base (no cuentan como cambios), uno que la línea no ofrece se ve y se conserva; «el de siempre» lo quita al guardar
+    const pg2 = await pageWith(STUB_WORKER);
+    await pg2.locator("#stl").setInputFiles({ name: "caja.stl", mimeType: "model/stl", buffer: boxStl() });
+    await pg2.waitForFunction(() => !document.querySelector("#build").disabled && document.querySelector("#stlinfo").textContent);
+    await pg2.locator("#proj").setInputFiles({ name: "linea.proyecto", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ version: 1, symmetry: null, crown_z: null, front: "+Y",
+      params: { ref_height: 100, joints: { hombro: { type: "zzz", params: { k: 1 } }, codo: { type: "hinge" } } }, limbs: [], trims: [] })) });
+    await pg2.waitForFunction(() => document.querySelector("#projinfo").innerText.length > 0);
+    await pg2.click('.paso[data-step="parametros"]');
+    await pg2.evaluate(() => { document.querySelector("#pm-joints").open = true; });
+    await pg2.waitForSelector("#pj-codo");
+    assert.equal(await pg2.inputValue("#pj-codo"), "hinge");
+    assert.equal(await pg2.inputValue("#pj-hombro"), "zzz");
+    assert.match(await pg2.locator("#pj-hombro option:checked").innerText(), /zzz \(no disponible\)/);
+    assert.equal(await pg2.locator("#pm-joints summary .pm-n").innerText(), "");
+    assert.match(await pg2.locator("#pj-resumen").innerText(), /Fija: Hombro: zzz · Codo: Bisagra\./);
+    await pg2.selectOption("#pj-codo", "");
+    const [dl2] = await Promise.all([pg2.waitForEvent("download"), pg2.click("#save-proj")]);
+    assert.deepEqual(JSON.parse(fs.readFileSync(await dl2.path(), "utf8")).params.joints, { hombro: { type: "zzz", params: { k: 1 } } });
+    assert.deepEqual(pg2.errs, []);
+    await pg2.close();
   });
 
   await step("opciones de exportación de «Generar»: apoyar en la cama (como el escritorio), sin soportes y rellenar muslos llegan al motor", async () => {

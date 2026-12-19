@@ -460,5 +460,12 @@
  "planos.un_clic": "1 click",
  "pagina.empezar_desde_el_contorno": "Start from the outline",
  "js.sil_sin_contorno": "There is no figure outline on this plane.",
- "js.sil_contorno": "Figure outline used as the base; trim it by moving or deleting vertices."
+ "js.sil_contorno": "Figure outline used as the base; trim it by moving or deleting vertices.",
+ "parametros.tipo_de_articulacion_por_lugar": "Joint type per location",
+ "js.edit_joints": "joint types per location",
+ "js.joints_cargando": "Loading the engine to list the joint types…",
+ "js.joints_error": "Could not load the list of joint types: %{detail}",
+ "js.joints_resumen": "Sets: %{lista}.",
+ "js.joints_ninguno": "No location sets a type: all use the default.",
+ "js.joints_no_disponible": "%{id} (not available)"
 }

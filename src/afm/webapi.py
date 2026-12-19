@@ -229,6 +229,40 @@ class EngineSession:
             proj.params.ref_height = mm
         return proj.to_dict()
 
+    # ------------------------------------------------------------------ tipo de articulación por lugar (PAR-3)
+    @staticmethod
+    def joint_profile(params: str | dict | None = None) -> dict:
+        """Lo que la página necesita para «Tipo de articulación por lugar» (`gui.joint_profile` del escritorio, sin GTK).
+
+        ``params`` es el bloque ``params`` del proyecto (objeto o texto; ``None``: los de fábrica): de él salen el permiso de piezas
+        sueltas (``allow_loose_pieces``) y los valores por defecto de cada campo, que dependen de los pasadores y la holgura de la línea.
+        Devuelve ``{"title", "help", "default_label", "slots": [{"slot", "label", "types": [{"id", "label", "fields": [{"name", "label", "kind",
+        "default", "lo", "hi", "step", "decimals"}]}]}]}`` con los lugares en el orden del escritorio, los tipos que sirven en cada uno
+        (los que piden piezas sueltas solo si la línea las permite) y los textos en el idioma del motor.
+        """
+        from . import joint_types as JT
+        from .gui import joint_profile as JP
+        from .joint_types.fields import fields_of
+        from .params import Params
+
+        raw = json.loads(params) if isinstance(params, (str, bytes)) else params
+        p = Params.from_dict(raw) if raw else Params()
+        loose = bool(getattr(p, "allow_loose_pieces", False))
+        have = {s for i in JT.ids() for s in JT.get(i).slots}
+        slots = []
+        for slot in (s for s in JP.PANEL_SLOTS if s in have):
+            types = []
+            for tid in JT.ids():
+                t = JT.get(tid)
+                if slot not in t.slots or (getattr(t, "needs_loose", False) and not loose):
+                    continue
+                fields = [{"name": f.name, "label": JP.field_label(f.name), "kind": f.kind, "default": f.default, "lo": f.lo, "hi": f.hi,
+                           "step": f.step, "decimals": f.decimals} for f in fields_of(tid, p, slot)]
+                types.append({"id": tid, "label": JP.type_label(tid), "fields": fields})
+            slots.append({"slot": slot, "label": JP.slot_label(slot), "types": types})
+        return {"title": tr("parametros.tipo_de_articulacion_por_lugar"), "help": tr("parametros.tipo_por_lugar_ayuda"),
+                "default_label": JP.default_label(), "slots": slots}
+
     # ------------------------------------------------------------------ miembros
     @staticmethod
     def new_limb(name: str, kind: str, p0, p1, p2, auto: bool = True) -> dict:

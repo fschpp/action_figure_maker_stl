@@ -642,3 +642,26 @@ def test_heavy_warning_is_removed_by_identity_not_by_a_word(language, monkeypatc
     assert r["reduccion_corta"] and any(corta in a for a in r["avisos"])
     assert webapi._aviso_pesado(r["triangulos"]) not in r["avisos"] and not any(a.startswith(webapi._aviso_pesado(0)[:20]) for a in r["avisos"])
     s.close()
+
+
+@pytest.mark.parametrize("lang, lugar, siempre", [("es", "Hombro", "El de siempre"), ("en", "Shoulder", "Default"), ("pt", "Ombro", "O de sempre")])
+def test_joint_profile_lists_the_slots_types_and_fields_of_the_desktop_panel(language, lang, lugar, siempre):
+    from afm.gui import joint_profile as JP
+    language(lang)
+    d = EngineSession.joint_profile(None)
+    assert [s["slot"] for s in d["slots"]] == ["hombro", "cadera", "codo", "rodilla", "biceps", "muslo", "canilla", "tobillo"]
+    assert d["default_label"] == siempre and d["slots"][0]["label"] == lugar and d["title"] and d["help"]
+    by = {s["slot"]: {t["id"]: t for t in s["types"]} for s in d["slots"]}
+    assert set(by["hombro"]) == {"ball", "ball_swivel", "detent", "mushroom"} and set(by["biceps"]) == {"swivel"}
+    assert "pin_hinge" not in by["codo"]                                  # pide piezas sueltas: solo si la línea las permite
+    assert "pin_hinge" in {t["id"] for s in EngineSession.joint_profile({"allow_loose_pieces": True})["slots"] if s["slot"] == "codo" for t in s["types"]}
+    f = {x["name"]: x for x in by["hombro"]["ball"]["fields"]}["ball_d"]     # lo mismo que el controlador de escritorio
+    assert (f["kind"], f["default"], f["lo"], f["hi"], f["label"]) == ("float", 7.0, 4.0, 12.0, JP.field_label("ball_d"))
+    json.dumps(d)                                                           # viaja como JSON al navegador
+
+
+def test_joint_profile_accepts_params_as_text_and_rejects_a_bad_profile():
+    d = EngineSession.joint_profile(json.dumps({"allow_loose_pieces": True}))
+    assert any(t["id"] == "pin_hinge" for s in d["slots"] for t in s["types"])
+    with pytest.raises(ValueError):
+        EngineSession.joint_profile({"joints": {"codo": {"params": {}}}})   # falta el «type»

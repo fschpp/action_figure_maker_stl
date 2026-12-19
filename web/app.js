@@ -7,7 +7,7 @@ import { initI18n, setLang, getLang, isReady, whenReady, t, tn } from "./i18n.js
 import { guardarSesion, leerSesion, borrarSesion, hace } from "./sesion.js";
 import { LUGARES, catalogProblem, defaultPlaces, figureName, needsNewVersion, placeLabel, summarize } from "./catalogar.js";
 import { wantedFile, describeCatalog, baseColors, colorChanges, bambuOptions, batches, MAX_CATALOG_BYTES, MAX_FILE_BYTES } from "./armar.js";
-import { clampValue, effective, formatValue, isModified, matches, modifiedKeys, sameValue, withParams } from "./params.js";
+import { clampValue, effective, formatValue, isModified, matches, modifiedKeys, sameValue, withParams, jointsOf, withJoints, jointEntryOfType, jointValue, coerceJoint, jointEntryWithParam, setJointEdit } from "./params.js";
 import { cleanName, extractProfile, applyProfile, loadProfiles, storeProfiles, exportProfiles, importProfiles } from "./profiles.js";
 const $ = (s) => document.querySelector(s);
 const log = (t) => { $("#log").textContent += t + "\n"; };
@@ -20,7 +20,7 @@ let ready = null;          // promesa de init (se inicia con el primer uso)
 const MAX_STL_BYTES = 75 * 1024 * 1024;   // = webapi.MAX_STL_BYTES
 let stlBytes = null, projText = null;
 let savedSnap = null;       // lo elegido (`snapEdits`) la última vez que se abrió, se empezó o se guardó el proyecto: null = todavía no hay nada que perder
-const edits = { symPts: null, crown_z: null, front: null, limbs: new Map(), cuts: new Map(), headPts: null, waistPts: null, polys: new Map(), trims: [], params: new Map(), refHeight: null, autoTol: null };   // lo elegido en el visor (puntos crudos) y los parámetros cambiados (clave → valor)
+const edits = { symPts: null, crown_z: null, front: null, limbs: new Map(), cuts: new Map(), headPts: null, waistPts: null, polys: new Map(), trims: [], params: new Map(), joints: new Map(), refHeight: null, autoTol: null };   // lo elegido en el visor (puntos crudos) y los parámetros cambiados (clave → valor)
 const refFiles = new Map();   // archivos que cita el proyecto (cabeza, mano, pie): nombre → { bytes, sent }; `sent` = ya está en el motor
 const catFiles = new Map();   // carpeta del catálogo: ruta relativa → { bytes, sent } (como `refFiles`: `sent` = ya está en el motor)
 let catBusy = false;       // bajando un catálogo de GitHub
@@ -105,7 +105,11 @@ function busy(on) { if (on) recordEdits(); running = on; if (!on) rebaseline(); 
 window.addEventListener("pageshow", applyBusy);
 // El proyecto cargado con los parámetros cambiados en el paso «Parámetros» ya aplicados (sin lo elegido en el visor).
 function projectWithParams() {
-  return edits.params.size && paramFields && projText ? JSON.stringify(withParams(JSON.parse(projText), edits.params, paramFields)) : projText;
+  const withP = edits.params.size && paramFields;
+  if (!projText || !(withP || edits.joints.size)) return projText;
+  let p = JSON.parse(projText);
+  if (withP) p = withParams(p, edits.params, paramFields);
+  return JSON.stringify(withJoints(p, edits.joints));
 }
 function parsedProject() { try { return projText ? JSON.parse(projText) : null; } catch { return null; } }
 // Lista lo que el proyecto cita por ruta y si ya está adjunto (se calcula en la página: no hace falta cargar el motor).
@@ -162,7 +166,7 @@ $("#pf-save").addEventListener("click", () => pfAction(() => {
 $("#pf-apply").addEventListener("click", () => pfAction(() => {
   const name = $("#pf-list").value;
   projText = applyProfile(projText, profiles[name]);
-  edits.params.clear(); rebaseline(); renderParams();      // el perfil reemplaza los parámetros: lo cambiado a mano antes ya no aplica
+  edits.params.clear(); edits.joints.clear(); rebaseline(); renderParams(); renderJoints();      // el perfil reemplaza los parámetros: lo cambiado a mano antes ya no aplica
   pfInfo(t("js.perfil_aplicado", { name, altura: profiles[name].ref_height ? t("js.perfil_altura_ref", { mm: profiles[name].ref_height }) : "" }));
 }));
 $("#pf-del").addEventListener("click", () => pfAction(() => {
@@ -214,7 +218,7 @@ function stepStates() {
   st.figura = loaded && projText ? "ok" : loaded || projText ? "aviso" : "pend";
   st.planos = !loaded ? "pend" : edits.symPts || p?.symmetry ? "ok" : "pend";
   st.miembros = !loaded ? "pend" : limbNames().length ? "ok" : "aviso";
-  st.parametros = paramFields && modifiedKeys(p?.params, edits.params, paramFields).length ? "ok" : "pend";
+  st.parametros = (paramFields && modifiedKeys(p?.params, edits.params, paramFields).length) || Object.keys(jointsOf(p?.params, edits.joints)).length ? "ok" : "pend";
   st.recortes = edits.trims.length || (p?.trims ?? []).length ? "ok" : "pend";
   const falta = !stlBytes || !projText || refsProblem(p, new Set(refFiles.keys()));
   st.generar = running ? "pend" : isStale() ? "viejo" : builtKey !== null ? "ok" : !falta ? "listo" : loaded && projText ? "aviso" : "pend";
@@ -373,14 +377,94 @@ fetch(new URL("param_fields.json", import.meta.url)).then((r) => { if (!r.ok) th
   paramFields = d.fields; paramGroups = d.groups; paramGroupsTr = d.groups_tr ?? {}; paramSig = null; renderParams(); renderShell();
 }).catch((e) => { pmInfo(t("js.params_no_lista", { detail: e.message })); });
 
+// --- Tipo de articulación por lugar (PAR-3): lugares, tipos y medidas los lista el motor (`joint_profile`, como el panel del escritorio);
+// lo elegido viaja en `params.joints` del proyecto (`edits.joints`: lugar → entrada, null = «el de siempre») ---
+let jointInfo = null, jointSig = null, jointLoading = false;
+const jointParams = () => { try { const p = JSON.parse(projectWithParams() ?? "null")?.params ?? null; if (p) delete p.joints; return p; } catch { return null; } };
+async function loadJoints() {
+  if (!$("#pm-joints").open || jointLoading) return;
+  const params = jointParams(), sig = JSON.stringify([getLang(), params]);      // los valores por defecto de los campos dependen de los pasadores y la holgura
+  if (jointInfo && sig === jointSig) return;
+  jointLoading = true;
+  if (!jointInfo) $("#pj-resumen").textContent = t("js.joints_cargando");
+  try { await init(); jointInfo = await call("joint_profile", { params }); jointSig = sig; }
+  catch (e) { jointInfo = null; $("#pj-resumen").textContent = t("js.joints_error", { detail: e.message }); jointLoading = false; return; }
+  jointLoading = false; renderJoints();
+}
+function jointMarks() {          // «modificado» y resumen, sin reconstruir el formulario (no se pierde el foco al escribir)
+  if (!jointInfo) return;
+  const joints = jointsOf(baseParams(), edits.joints);
+  for (const row of $("#pj-list").querySelectorAll(".pm-fila[data-field]")) {
+    const f = jointFields.get(row.dataset.slot + "." + row.dataset.field), entry = joints[row.dataset.slot];
+    const mod = !!entry && (f.kind === "bool" ? !!jointValue(entry, f) !== !!f.default : Math.abs(jointValue(entry, f) - f.default) > 1e-9);
+    row.classList.toggle("mod", mod); row.querySelector(".pm-rev").disabled = !mod;
+  }
+  const parts = jointInfo.slots.filter((sl) => joints[sl.slot]).map((sl) => `${sl.label}: ${sl.types.find((x) => x.id === joints[sl.slot].type)?.label ?? joints[sl.slot].type}`);
+  $("#pj-resumen").textContent = parts.length ? t("js.joints_resumen", { lista: parts.join(" · ") }) : t("js.joints_ninguno");
+  $("#pj-n").textContent = edits.joints.size ? tn("js.cambiados", edits.joints.size) : "";
+}
+const jointFields = new Map();
+function renderJoints() {
+  const list = $("#pj-list"); if (!list) return;
+  $("#pj-n").textContent = edits.joints.size ? tn("js.cambiados", edits.joints.size) : "";
+  if (!jointInfo) { list.replaceChildren(); $("#pj-help").textContent = ""; return; }
+  $("#pj-help").textContent = jointInfo.help;
+  jointFields.clear();
+  const cur = (slot) => jointsOf(baseParams(), edits.joints)[slot];
+  const change = (slot, entry) => { setJointEdit(edits.joints, baseParams(), slot, entry); renderShell(); };
+  const joints = jointsOf(baseParams(), edits.joints);
+  list.replaceChildren(...jointInfo.slots.map((sl) => {
+    const box = document.createElement("div"); box.className = "pj-lugar"; box.dataset.slot = sl.slot;
+    const row = document.createElement("div"); row.className = "pm-fila";
+    const lab = document.createElement("label"); lab.append(sl.label + " ");
+    const sel = document.createElement("select"); sel.id = "pj-" + sl.slot;
+    const entry = joints[sl.slot];
+    sel.append(new Option(jointInfo.default_label, ""), ...sl.types.map((x) => new Option(x.label, x.id)));
+    if (entry && !sl.types.some((x) => x.id === entry.type)) sel.append(new Option(t("js.joints_no_disponible", { id: entry.type }), entry.type));   // un tipo del proyecto que esta línea no ofrece: se ve, no se pierde
+    sel.value = entry?.type ?? "";
+    lab.append(sel); row.append(lab); box.append(row);
+    sel.addEventListener("change", () => { change(sl.slot, jointEntryOfType(cur(sl.slot), sel.value)); renderJoints(); });
+    const type = sl.types.find((x) => x.id === entry?.type);
+    for (const f of type?.fields ?? []) {
+      jointFields.set(sl.slot + "." + f.name, f);
+      const fr = document.createElement("div"); fr.className = "pm-fila pj-campo"; fr.dataset.slot = sl.slot; fr.dataset.field = f.name;
+      const fl = document.createElement("label"); fl.append(f.label + " ");
+      const inp = document.createElement("input"); inp.id = `pj-${sl.slot}-${f.name}`;
+      if (f.kind === "bool") { inp.type = "checkbox"; inp.checked = !!jointValue(entry, f); }
+      else { inp.type = "number"; inp.min = f.lo; inp.max = f.hi; inp.step = f.step; inp.inputMode = "decimal"; inp.value = Number(jointValue(entry, f)).toFixed(f.decimals); }
+      fl.append(inp);
+      const rev = document.createElement("button"); rev.type = "button"; rev.className = "icono pm-rev"; rev.textContent = "↺"; rev.disabled = true;
+      rev.title = t("js.volver_default", { valor: f.kind === "bool" ? (f.default ? "sí" : "no") : Number(f.default).toFixed(f.decimals) });
+      fr.append(fl, rev); box.append(fr);
+      inp.addEventListener("input", () => {
+        const raw = f.kind === "bool" ? inp.checked : Number(inp.value.replace(",", "."));
+        const ok = f.kind === "bool" || (inp.value.trim() !== "" && Number.isFinite(raw) && raw >= f.lo && raw <= f.hi);
+        inp.setAttribute("aria-invalid", ok ? "false" : "true");
+        if (!ok) return;              // fuera de rango o a medio escribir: no se cambia nada todavía
+        change(sl.slot, jointEntryWithParam(cur(sl.slot), f, coerceJoint(f, f.kind === "bool" ? raw : inp.value))); jointMarks();
+      });
+      inp.addEventListener("change", () => {      // al salir del campo: lo escrito se lleva al rango y al paso
+        if (f.kind !== "bool") { const v = coerceJoint(f, inp.value); if (v !== null) { change(sl.slot, jointEntryWithParam(cur(sl.slot), f, v)); inp.value = Number(v).toFixed(f.decimals); } inp.removeAttribute("aria-invalid"); }
+        jointMarks();
+      });
+      rev.addEventListener("click", () => { change(sl.slot, jointEntryWithParam(cur(sl.slot), f, f.default)); inp.removeAttribute("aria-invalid"); if (f.kind === "bool") inp.checked = !!f.default; else inp.value = Number(f.default).toFixed(f.decimals); jointMarks(); });
+    }
+    return box;
+  }));
+  jointMarks();
+}
+$("#pm-joints").addEventListener("toggle", () => { loadJoints(); });
+let jointTimer = null;      // al cambiar un parámetro común (pasador, holgura…) los valores por defecto de los campos pueden cambiar
+for (const ev of ["input", "click"]) $("#pm-list").addEventListener(ev, () => { clearTimeout(jointTimer); jointTimer = setTimeout(loadJoints, 400); });
+
 // --- Deshacer / rehacer (G3): historial de lo elegido en el visor (planos, coronilla, frente, siluetas, recortes) ---
 const HISTORY_MAX = 100;
 const hist = { stack: [], i: -1 };
 function snapEdits() { return JSON.stringify({ symPts: edits.symPts, crown_z: edits.crown_z, front: edits.front, limbs: [...edits.limbs], cuts: [...edits.cuts], headPts: edits.headPts,
-  waistPts: edits.waistPts, polys: [...edits.polys], trims: edits.trims, params: [...edits.params], refHeight: edits.refHeight, autoTol: edits.autoTol }); }
-const EDIT_KEYS = ["symPts", "crown_z", "front", "limbs", "cuts", "headPts", "waistPts", "polys", "trims", "params", "refHeight", "autoTol"];
+  waistPts: edits.waistPts, polys: [...edits.polys], trims: edits.trims, params: [...edits.params], joints: [...edits.joints], refHeight: edits.refHeight, autoTol: edits.autoTol }); }
+const EDIT_KEYS = ["symPts", "crown_z", "front", "limbs", "cuts", "headPts", "waistPts", "polys", "trims", "params", "joints", "refHeight", "autoTol"];
 const editLabel = (k) => ({ symPts: t("js.edit_symPts"), crown_z: t("js.edit_crown_z"), front: t("js.edit_front"), limbs: t("js.edit_limbs"), cuts: t("js.edit_cuts"), headPts: t("js.edit_headPts"),
-  waistPts: t("js.edit_waistPts"), polys: t("js.edit_polys"), trims: t("js.edit_trims"), params: t("js.edit_params"), refHeight: t("js.edit_refHeight"), autoTol: t("js.edit_autoTol") })[k];
+  waistPts: t("js.edit_waistPts"), polys: t("js.edit_polys"), trims: t("js.edit_trims"), params: t("js.edit_params"), joints: t("js.edit_joints"), refHeight: t("js.edit_refHeight"), autoTol: t("js.edit_autoTol") })[k];
 function describeEdit(prev, next) {
   const a = JSON.parse(prev), b = JSON.parse(next), same = (k) => JSON.stringify(a[k]) === JSON.stringify(b[k]);
   const k = EDIT_KEYS.find((x) => !same(x));
@@ -424,16 +508,16 @@ function drawEditPlanes(oldNames = []) {
   renderPlaneList();
 }
 function applyEdits(d, oldNames) {
-  Object.assign(edits, { symPts: d.symPts, crown_z: d.crown_z, front: d.front, headPts: d.headPts, waistPts: d.waistPts, limbs: new Map(d.limbs), cuts: new Map(d.cuts ?? []), polys: new Map(d.polys), trims: d.trims, params: new Map(d.params ?? []), refHeight: d.refHeight ?? null, autoTol: d.autoTol ?? null });
+  Object.assign(edits, { symPts: d.symPts, crown_z: d.crown_z, front: d.front, headPts: d.headPts, waistPts: d.waistPts, limbs: new Map(d.limbs), cuts: new Map(d.cuts ?? []), polys: new Map(d.polys), trims: d.trims, params: new Map(d.params ?? []), joints: new Map(d.joints ?? []), refHeight: d.refHeight ?? null, autoTol: d.autoTol ?? null });
   drawEditPlanes(oldNames);
   const base = (() => { try { return JSON.parse(projText ?? "{}"); } catch { return {}; } })();
   $("#front").value = edits.front ?? base.front ?? "+Y";
-  applyHalf(); fillSilLimbs(); renderTrims(); renderParams(); renderShell();
+  applyHalf(); fillSilLimbs(); renderTrims(); renderParams(); renderJoints(); renderShell();
 }
 // Vuelve a empezar (STL nuevo, proyecto abierto o nuevo): borra lo elegido y el historial.
 function resetEdits() {
   const old = [...edits.limbs.keys()];
-  applyEdits({ symPts: null, crown_z: null, front: null, headPts: null, waistPts: null, limbs: [], cuts: [], polys: [], trims: [], params: [], refHeight: null, autoTol: null }, old);
+  applyEdits({ symPts: null, crown_z: null, front: null, headPts: null, waistPts: null, limbs: [], cuts: [], polys: [], trims: [], params: [], joints: [], refHeight: null, autoTol: null }, old);
   resetHistory(); savedSnap = snapEdits(); renderShell();
 }
 function stepHistory(dir) {
@@ -483,13 +567,14 @@ $("#lang").addEventListener("change", (e) => setLang(e.target.value));
 window.addEventListener("afm-lang", () => {
   $("#lang").value = getLang();
   $("#pm-list").replaceChildren(); paramSig = null;       // etiquetas, ayudas y grupos de los parámetros
+  jointInfo = null; jointSig = null; renderJoints(); loadJoints();       // los textos de los tipos de articulación vienen del motor, en su idioma
   send("set_lang", { lang: getLang() }).catch(() => {});       // el motor habla el mismo idioma (un worker nuevo lo recibe en `init`)
   renderProjNote(); renderLogToggle(); renderHalf(); renderPlaneList();
   sync();      // lo que escribe el código y se rehace solo: pistas de «Generar», archivos citados, perfiles, parámetros, catálogo, riel, deshacer…
 });
 initI18n();
 // Si los textos llegan después del primer dibujo (conexión lenta o equipo ocupado), lo que el código ya escribió quedaba con la clave: se rehace al estar listos.
-whenReady().then(() => { $("#pm-list").replaceChildren(); paramSig = null; renderProjNote(); renderLogToggle(); renderHalf(); renderPlaneList(); sync(); });
+whenReady().then(() => { $("#pm-list").replaceChildren(); paramSig = null; renderJoints(); loadJoints(); renderProjNote(); renderLogToggle(); renderHalf(); renderPlaneList(); sync(); });
 
 // --- Cambios sin guardar (HDR-5, VIS-9): título con el nombre del proyecto y «*», aviso al cerrar la pestaña y confirmación antes de descartar ---
 // Lo que se puede perder es lo elegido en la página (planos, siluetas, recortes, parámetros, altura): lo que ya estaba en el proyecto abierto no.
@@ -913,6 +998,7 @@ $("#cn-zip").addEventListener("click", () => run(async () => {
 async function projectWithPicks() {
   let text = await projectWithPicksCore();
   if (edits.params.size && paramFields) text = JSON.stringify(withParams(JSON.parse(text), edits.params, paramFields), null, 2);
+  if (edits.joints.size) text = JSON.stringify(withJoints(JSON.parse(text), edits.joints), null, 2);
   if (edits.autoTol != null) {         // «Corregir tolerancias automáticamente»: viaja (y se guarda) en `params.auto_fix_tolerances`, como en el escritorio
     const d = JSON.parse(text);
     d.params = { ...(d.params ?? {}) };

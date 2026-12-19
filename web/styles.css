@@ -138,3 +138,8 @@ h3 { margin: .6rem 0 .2rem; font-size: 1rem; }
 .pl-list label { display: inline-flex; align-items: center; gap: .4rem; }
 .pl-sw { width: .8em; height: .8em; border-radius: 2px; display: inline-block; opacity: .85; }
 .pl-del { padding: .05rem .4rem; }
+/* Tipo de articulación por lugar (PAR-3) */
+.pj-lugar { border-top: 1px solid #8882; padding: .2rem 0; }
+.pj-lugar > .pm-fila { border-top: 0; }
+.pj-lugar select { max-width: 14rem; }
+.pj-campo { padding-left: 1.2rem; }

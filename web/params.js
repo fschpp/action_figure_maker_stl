@@ -65,3 +65,59 @@ export function matches(query, field) {
 
 /** Formato del valor para mostrarlo: tantos decimales como el campo. */
 export const formatValue = (field, v) => field.bool ? (v ? "sí" : "no") : Number(v).toFixed(field.dec);
+
+// ------------------------------------------------------------------------------------------------------------------
+// Tipo de articulación por lugar (PAR-3): `params.joints = { lugar: { type: id, params: { campo: valor } } }`. Lo que se cambia en la
+// página es `overrides` (Map lugar → entrada | null): null = «el de siempre» (se quita el lugar del perfil). Sin DOM.
+
+/** Perfil de articulaciones vigente: el del proyecto con los cambios `overrides` encima (objeto nuevo). */
+export function jointsOf(params, overrides) {
+  const out = structuredClone(isObj(params?.joints) ? params.joints : {});
+  for (const [slot, entry] of overrides ?? []) { if (entry == null) delete out[slot]; else out[slot] = structuredClone(entry); }
+  return out;
+}
+
+/** Proyecto (objeto) con el perfil de articulaciones cambiado; un perfil vacío quita la clave (las líneas viejas no cambian). */
+export function withJoints(project, overrides) {
+  const p = structuredClone(project);
+  if (!overrides || overrides.size === 0) return p;
+  p.params = isObj(p.params) ? p.params : {};
+  const j = jointsOf(p.params, overrides);
+  if (Object.keys(j).length) p.params.joints = j; else delete p.params.joints;
+  return p;
+}
+
+/** Entrada del lugar al elegir un tipo: `{type}` (las medidas del tipo anterior se descartan, como en el escritorio); "" o null → null. */
+export const jointEntryOfType = (entry, typeId) => (!typeId ? null : entry?.type === typeId ? structuredClone(entry) : { type: typeId });
+
+/** Valor que usará el motor para un campo del tipo: el pisado en la entrada o el de por defecto. */
+export const jointValue = (entry, field) => {
+  const v = entry?.params?.[field.name];
+  return typeof v === "boolean" ? v : typeof v === "number" && Number.isFinite(v) ? v : field.default;
+};
+
+/** Lleva lo escrito al rango del campo (null si no es un número) y al tipo del campo: bool → booleano, int → entero. */
+export function coerceJoint(field, raw) {
+  if (field.kind === "bool") return !!raw;
+  const v = typeof raw === "string" ? (raw.trim() ? Number(raw.trim().replace(",", ".")) : NaN) : raw;
+  if (!Number.isFinite(v)) return null;
+  const c = Math.min(field.hi, Math.max(field.lo, v));
+  return field.kind === "int" ? Math.round(c) : Number(c.toFixed(Math.max(field.decimals, 0) + 2));
+};
+
+/** Entrada con una medida cambiada. Un valor igual al de por defecto borra la pisada (como `set_joint_param`); sin medidas, la clave `params` desaparece. */
+export function jointEntryWithParam(entry, field, value) {
+  const e = structuredClone(entry);
+  const own = { ...(e.params ?? {}) };
+  const same = field.kind === "bool" ? !!value === !!field.default : Math.abs(Number(value) - field.default) < 1e-9;
+  if (same) delete own[field.name]; else own[field.name] = field.kind === "bool" ? !!value : field.kind === "int" ? Math.round(value) : Number(value);
+  if (Object.keys(own).length) e.params = own; else delete e.params;
+  return e;
+}
+
+/** Aplica el cambio de un lugar a `overrides`: si deja el lugar igual que en el proyecto, el cambio se borra. */
+export function setJointEdit(overrides, baseParams, slot, entry) {
+  const base = isObj(baseParams?.joints) ? baseParams.joints[slot] : undefined;
+  const same = JSON.stringify(entry ?? null) === JSON.stringify(base ?? null);
+  if (same) overrides.delete(slot); else overrides.set(slot, entry ?? null);
+}

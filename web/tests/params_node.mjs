@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { clampValue, effective, formatValue, getPath, isModified, matches, modifiedKeys, withParams } from "../params.js";
+import { clampValue, effective, formatValue, getPath, isModified, matches, modifiedKeys, withParams, jointsOf, withJoints, jointEntryOfType, jointValue, coerceJoint, jointEntryWithParam, setJointEdit } from "../params.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const doc = JSON.parse(fs.readFileSync(path.join(here, "..", "param_fields.json"), "utf8"));
@@ -75,5 +75,52 @@ t("formatValue", () => {
   assert.equal(formatValue(F("clearance"), 0.5), "0.50");
   assert.equal(formatValue(F("sit_angle"), 90), "90");
   assert.equal(formatValue(F("torso_mirror"), true), "sí");
+});
+const BALL = { name: "ball_d", kind: "float", default: 7, lo: 4, hi: 12, step: 0.1, decimals: 1 };
+const TILT = { name: "half_angle", kind: "float", default: 20, lo: 5, hi: 45, step: 1, decimals: 0 };
+const NOTCH = { name: "n_notches", kind: "int", default: 4, lo: 2, hi: 12, step: 1, decimals: 0 };
+const ON = { name: "on", kind: "bool", default: false, lo: 0, hi: 1, step: 1, decimals: 0 };
+t("PAR-3 jointsOf / withJoints: el perfil del proyecto con los cambios encima; null quita el lugar; vacío quita la clave", () => {
+  const proj = { params: { clearance: 0.3, joints: { hombro: { type: "ball", params: { ball_d: 8 } }, codo: { type: "hinge" } } }, limbs: [] };
+  assert.deepEqual(jointsOf(proj.params, new Map()), proj.params.joints);
+  const o = new Map([["hombro", null], ["tobillo", { type: "swivel" }]]);
+  assert.deepEqual(jointsOf(proj.params, o), { codo: { type: "hinge" }, tobillo: { type: "swivel" } });
+  const out = withJoints(proj, o);
+  assert.deepEqual(out.params.joints, { codo: { type: "hinge" }, tobillo: { type: "swivel" } });
+  assert.equal(out.params.clearance, 0.3);
+  assert.equal(proj.params.joints.hombro.type, "ball", "no toca el original");
+  assert.equal("joints" in withJoints({ params: { joints: { codo: { type: "hinge" } } } }, new Map([["codo", null]])).params, false);
+  assert.deepEqual(withJoints({ a: 1 }, new Map([["codo", { type: "hinge" }]])), { a: 1, params: { joints: { codo: { type: "hinge" } } } });
+  assert.deepEqual(withJoints(proj, new Map()), proj);
+});
+t("PAR-3 elegir tipo: cambiar de tipo descarta las medidas; el mismo tipo las conserva; «el de siempre» da null", () => {
+  const e = { type: "ball", params: { ball_d: 9 } };
+  assert.deepEqual(jointEntryOfType(e, "detent"), { type: "detent" });
+  assert.deepEqual(jointEntryOfType(e, "ball"), e);
+  assert.notEqual(jointEntryOfType(e, "ball"), e);
+  assert.equal(jointEntryOfType(e, ""), null); assert.equal(jointEntryOfType(undefined, null), null);
+  assert.deepEqual(jointEntryOfType(undefined, "ball"), { type: "ball" });
+});
+t("PAR-3 medidas: rango, tipo del campo y «igual al de fábrica» borra la pisada", () => {
+  assert.equal(coerceJoint(BALL, "99"), 12); assert.equal(coerceJoint(BALL, "1"), 4); assert.equal(coerceJoint(BALL, "7,5"), 7.5);
+  assert.equal(coerceJoint(BALL, ""), null); assert.equal(coerceJoint(BALL, "abc"), null);
+  assert.equal(coerceJoint(NOTCH, "5.6"), 6); assert.equal(coerceJoint(ON, 1), true);
+  let e = jointEntryWithParam({ type: "ball" }, BALL, 9);
+  assert.deepEqual(e, { type: "ball", params: { ball_d: 9 } });
+  e = jointEntryWithParam(e, TILT, 30); assert.deepEqual(e.params, { ball_d: 9, half_angle: 30 });
+  e = jointEntryWithParam(e, BALL, 7); assert.deepEqual(e, { type: "ball", params: { half_angle: 30 } });
+  e = jointEntryWithParam(e, TILT, 20); assert.deepEqual(e, { type: "ball" });
+  assert.deepEqual(jointEntryWithParam({ type: "detent" }, NOTCH, 6.4), { type: "detent", params: { n_notches: 6 } });
+  assert.deepEqual(jointEntryWithParam({ type: "x" }, ON, true), { type: "x", params: { on: true } });
+  assert.equal(jointValue({ type: "ball", params: { ball_d: 9 } }, BALL), 9); assert.equal(jointValue({ type: "ball" }, BALL), 7); assert.equal(jointValue(undefined, TILT), 20);
+  assert.equal(jointValue({ type: "x", params: { on: true } }, ON), true);
+});
+t("PAR-3 setJointEdit: volver a lo del proyecto borra el cambio", () => {
+  const base = { joints: { codo: { type: "hinge" } } }, o = new Map();
+  setJointEdit(o, base, "codo", { type: "double_hinge" }); assert.deepEqual([...o], [["codo", { type: "double_hinge" }]]);
+  setJointEdit(o, base, "codo", { type: "hinge" }); assert.equal(o.size, 0);
+  setJointEdit(o, base, "codo", null); assert.deepEqual([...o], [["codo", null]]);
+  setJointEdit(o, base, "hombro", null); assert.equal(o.has("hombro"), false, "quitar lo que no estaba no es un cambio");
+  setJointEdit(o, undefined, "hombro", { type: "ball" }); assert.equal(o.get("hombro").type, "ball");
 });
 console.log(`params_node: OK (${n} pruebas)`);

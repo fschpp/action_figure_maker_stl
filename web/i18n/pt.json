@@ -460,5 +460,12 @@
  "planos.un_clic": "1 clique",
  "pagina.empezar_desde_el_contorno": "Começar pelo contorno",
  "js.sil_sin_contorno": "Não há contorno da figura neste plano.",
- "js.sil_contorno": "Contorno da figura usado como base; ajuste-o movendo ou apagando vértices."
+ "js.sil_contorno": "Contorno da figura usado como base; ajuste-o movendo ou apagando vértices.",
+ "parametros.tipo_de_articulacion_por_lugar": "Tipo de articulação por lugar",
+ "js.edit_joints": "articulações por lugar",
+ "js.joints_cargando": "Carregando o motor para listar os tipos de articulação…",
+ "js.joints_error": "Não foi possível carregar a lista de tipos de articulação: %{detail}",
+ "js.joints_resumen": "Define: %{lista}.",
+ "js.joints_ninguno": "Nenhum lugar define um tipo: todos usam o padrão.",
+ "js.joints_no_disponible": "%{id} (indisponível)"
 }
