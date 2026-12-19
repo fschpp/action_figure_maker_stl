@@ -3,7 +3,7 @@
 Repo: https://github.com/fschpp/action_figure_maker_stl
 Pedido del dueño (2026-12-13): «fijarse qué otra función de la GUI no existe en la web, hacer una lista de cada función que falta y escribirla en un plan, tiene que ser lo más similar posible».
 
-**Versión:** 1.5 — 2026-12-17 (entrega H1b parte 2: idioma de los mensajes del código y del motor), sobre `main` `bbe3163`; v1.4 2026-12-16 (H1b parte 1: textos fijos y parámetros) sobre `2c491c2`; v1.3 2026-12-15 (entrega H2) sobre `b4fbe34`; v1.2 2026-12-15 (entrega H1) sobre `a47a2f8`; v1.1 2026-12-14 (decisiones del dueño y entrega H0) sobre `a2e7ebf`; v1.0 2026-12-13 sobre `aeda4df` (G1–G5 mergeados + guía `tutorial_web.md`).
+**Versión:** 1.6 — 2026-12-18 (entrega H2b: barra contextual del visor y lista de planos), sobre `main` `a3f225a`; v1.5 2026-12-17 (entrega H1b parte 2: idioma de los mensajes del código y del motor) sobre `bbe3163`; v1.4 2026-12-16 (H1b parte 1: textos fijos y parámetros) sobre `2c491c2`; v1.3 2026-12-15 (entrega H2) sobre `b4fbe34`; v1.2 2026-12-15 (entrega H1) sobre `a47a2f8`; v1.1 2026-12-14 (decisiones del dueño y entrega H0) sobre `a2e7ebf`; v1.0 2026-12-13 sobre `aeda4df` (G1–G5 mergeados + guía `tutorial_web.md`).
 **Marcas:** **[V]** comprobado en el código o medido en esta revisión · **[I]** inferido, a validar · **[P]** pendiente de decidir o medir.
 **Estado:** ✔ la web ya lo tiene · ◐ lo tiene a medias · ✘ no existe en la web.
 **Prioridad:** **P0** sin esto la salida de la web difiere de la del escritorio o el flujo no se puede completar · **P1** flujo diario del dueño (héroes de la línea Próceres, color Bambu, Firefox) · **P2** comodidad y parecido · **P3** avanzado o poco usado.
@@ -19,7 +19,7 @@ El escritorio tiene **~35 000 líneas de GUI** (`src/afm/gui/`, 61 módulos) y e
 |---|---|---|---|---|---|
 | Cabecera y ventana (HDR) | 9 | 6 | 2 | 1 | cambios sin guardar, idioma, arrastrar y soltar |
 | Figura (FIG) | 9 | 4 | 2 | 3 | altura de la figura, espejo en vivo, voladizos |
-| Planos (PLA) | 26 | 6 | 3 | 17 | simetría automática, rodilla y codo, «Corte a», cabeza/mano/pie estándar |
+| Planos (PLA) | 26 | 6 | 4 | 16 | simetría automática, rodilla y codo, «Corte a», cabeza/mano/pie estándar |
 | Miembros (MIE) | 13 | 2 | 6 | 5 | pasador sobre la cara de corte, 2.ª silueta, silueta automática |
 | Parámetros (PAR) | 6 | 2 | 2 | 2 | tipo de articulación por lugar, vista previa de la articulación |
 | Recortes (REC) | 4 | 3 | 0 | 1 | recorte de torso asimétrico |
@@ -27,9 +27,9 @@ El escritorio tiene **~35 000 líneas de GUI** (`src/afm/gui/`, 61 módulos) y e
 | Catálogo (CAT) | 30 | 3 | 1 | 26 | catalogar, guía de cortes, administrar, héroe nuevo |
 | Color y retoque (COL) | 10 | 1 | 3 | 6 | retocar color, paleta, roles desde FBX |
 | Accesorios (ACC) | 12 | 0 | 1 | 11 | agarre, armas, cabalgadura, montura |
-| Visor y ayudas (VIS) | 14 | 4 | 6 | 4 | lista de planos, barra contextual, teclado, Estado |
+| Visor y ayudas (VIS) | 14 | 4 | 9 | 1 | teclado (Intro, flechas, `M`, `H`), Estado clickeable |
 | Compartir y extensiones (EXT) | 7 | 2 | 0 | 5 | explorar en línea ya existe aparte; instalar, publicar, plugins |
-| **Total** | **149** | **36** | **29** | **84** | |
+| **Total** | **149** | **36** | **33** | **80** | |
 
 **Lo que cambia la estimación [V].** De los 61 módulos de `src/afm/gui/`, **42 se importan sin GTK** (probado con `sys.modules["gi"] = None`): `controller`, `session`, `figure_builder`, `catalog_manager`, `catalog_import`, `retouch_session`, `retouch_editor`, `palette_editor`, `roles_wizard`, `hero_wizard`, `weapon_session`, `ride_pick`, `mount_pick`, `import_zip`, `publish`, `installed_packages`, `step_state`, `picking`, `param_meta`, `render`… Solo las ventanas (`*_window.py`, `window.py`, `widgets.py`, `progress_panel`, `param_diagram_view`…) necesitan GTK. Y **`Controller()` se instancia sin GTK** (470 miembros públicos, modo `Mode.VIEW`). O sea: casi toda la *lógica* de lo que falta ya está escrita y probada (`tests/test_gui_*.py`); lo que falta es la *vista* en HTML y el puente al worker. Esa es la base de «lo más parecido posible»: mismo código, no una segunda implementación que se desvíe.
 
@@ -107,7 +107,7 @@ Todas estas son «3 clics en el visor → plano». El clic y el snap a vértice 
 | PLA-19 | **Plano de corte del mango** del arma (`WEAPON_CUT_PLANE`) | ✘ | P3 · M | Ver ACC-3. |
 | PLA-20 | **Ajustar cintura y muñeca al patrón** (`btn_cut_match`, `win._on_fit_waist_wrist`) | ✘ | P1 · M | Es el paso que deja la figura compatible con la línea; motor ya existe (`test_catalog_wrist_gui`, `test_catalog_ankle_gui`). Necesita un catálogo (CAT-1). |
 | PLA-21 | **Medir choque en pose sentada** | ✘ | P2 · M | Motor: ya lo hace el validador; falta pedirlo sin generar todo y pintar el resultado. |
-| PLA-22 | **Lista de planos** del panel (casilla de visibilidad, tachito para borrar, «mostrar todos los planos / pines / contornos») | ✘ (solo `#pm-list`, que es la lista de parámetros) | **P1 · M** | La web no tiene dónde ver ni borrar un plano ya elegido: se rehace. Lista a partir de `edits` (ya está) con 👁/🗑; los interruptores son capas de `viewer.js`. |
+| PLA-22 | **Lista de planos** del panel (casilla de visibilidad, tachito para borrar, «mostrar todos los planos / pines / contornos») | ◐ (H2b: en el paso «Planos», **Planos elegidos** con ojo, tachito y «Mostrar todos los planos»; quitar un plano se deshace con Ctrl+Z) | P1 · S | **Falta:** los planos que ya trae el proyecto abierto no aparecen (están en el marco de la figura y el visor dibuja en el del STL; hace falta la conversión inversa de `toFigure`); tampoco hay «Mostrar pines / contornos» hasta que existan esas capas (H4). |
 | PLA-23 | Ajustar guías de costado | ✘ | P3 · M | Ver PLA-9. |
 | PLA-24 | Hacer visibles los planos del proyecto abierto | ✔ | — | — |
 | PLA-25 | Frente a la «mira del cuello» y similares | ✘ | P3 · S | Mismo mecanismo que PLA-13. |
@@ -230,13 +230,13 @@ Todo esto vive en `weapon_session.py`, `weapon_sim.py`, `ride_pick.py`, `mount_p
 | VIS-1 | Cubo de vista y «Encuadrar» | ✔ (G2) | — | — |
 | VIS-2 | Riel de pasos con íconos y «Siguiente pendiente» | ✔ (H2: botón «Siguiente pendiente ›» y Alt+→, `web/steps.js`) | ~~P1 · S~~ | `step_state.next_pending` → ya hay las reglas en Python; exportarlas o repetirlas en JS con un test que compare. |
 | VIS-3 | **Estado clickeable** (la barra de estado salta al próximo paso pendiente) | ✘ | P2 · S | Clic en el mensaje = VIS-2. |
-| VIS-4 | **Barra contextual sobre el visor** (`mode_bar.py`: qué se está haciendo, Aceptar/Cancelar, «Más ▾» con ayudas del modo) | ✘ (`#pickinfo` es una línea de texto) | **P1 · M** | Barra flotante con el texto del modo, botones Aceptar/Cancelar y ayuda; los textos salen de `mode_bar.py`/`help_text.py`. Es lo que más cambia la sensación de uso. |
+| VIS-4 | **Barra contextual sobre el visor** (`mode_bar.py`: qué se está haciendo, Aceptar/Cancelar, «Más ▾» con ayudas del modo) | ◐ (H2b: barra flotante sobre el visor mientras se marcan puntos: título del modo, «Punto i de n», **Quitar punto**, **Cancelar** y **Más ▾** con la ayuda; se va sola al completar) | P1 · S | **Falta:** «Aceptar» no existe porque en la web los puntos se aceptan al marcar el último; los editores 2D de siluetas y recortes siguen con su propia barra, y modos que todavía no existen (pasador, corte, imán) traerán su barra con H3/H4. |
 | VIS-5 | **Teclas**: Retroceso/Supr (quita el último punto), Esc (cancela el modo), Intro (cierra el polígono), flechas (0,1/1 mm) para el pasador, el corte y la altura sin soportes, `M` imán, `H` calor | ◐ (H2: Retroceso/Supr quita el último punto, Esc cancela la selección, Alt+→ siguiente pendiente; faltan Intro, flechas de 0,1/1 mm, `M` y `H`, que dependen de las pantallas del pasador y el corte) | P1 · S | Un `keydown` que despache por el modo activo (como `window._on_key`). |
 | VIS-6 | **Snap a vértice** a 1,5 mm al elegir un punto | ◐ clic exacto sobre la malla | P2 · S | `picking.py` ya lo calcula; llevarlo al clic de `viewer.js`. |
 | VIS-7 | **Selección de puntos con deshacer punto a punto** | ◐ | P1 · S | Retroceso (VIS-5). |
-| VIS-8 | **Ayudas «Más ▾» por modo** (`help_text.py`) | ✘ | P2 · M | Exportar los textos como JSON. |
+| VIS-8 | **Ayudas «Más ▾» por modo** (`help_text.py`) | ◐ (H2b: ayuda propia de cada modo de marcar puntos, en es/en/pt; no son los textos de `help_text.py`) | P2 · S | Para igualarlas, exportar `help_text.py` como JSON cuando existan los demás modos. |
 | VIS-9 | **Título de la ventana con el nombre del proyecto y `*`** | ✔ (H2, junto con HDR-5) | ~~P1 · S~~ | Con HDR-5. |
-| VIS-10 | **Mostrar todos los planos / pines / contornos** (interruptores) | ✘ | P1 · S | Capas; ver PLA-22. |
+| VIS-10 | **Mostrar todos los planos / pines / contornos** (interruptores) | ◐ (H2b: «Mostrar todos los planos» y el ojo de cada plano) | P2 · S | Pines y contornos cuando existan esas capas. |
 | VIS-11 | **Vistas: Frente, Atrás, Izquierda, Derecha, Arriba, Abajo** | ✔ | — | — |
 | VIS-12 | **Cámara ortográfica / perspectiva** (`camera.py`) | ◐ | P3 · S | Comprobar que el visor tenga el mismo selector. |
 | VIS-13 | **Tamaño del visor y paneles redimensionables** | ◐ | P3 · S | — |
@@ -271,7 +271,7 @@ Se puede mezclar: A para lo que ya es un modo (PLA, MIE, FIG), B para catálogo 
 
 **H1b · Idioma (P1, decidido el 2026-12-14; hecho 2026-12-17).** HDR-7. **Parte 1 (2026-12-16):** `web/i18n.js` (`t()`, `applyI18n`, selector; idioma por `?lang=`, lo recordado o el del navegador), JSON por idioma con claves planas, español dentro del HTML, parámetros en los tres idiomas desde los catálogos del escritorio (`param_fields.json` v2). **Parte 2 (2026-12-17):** los ~250 textos que arma el código pasan a `t()`/`tn()` (claves `js.*`; plurales con `.uno`/`.otros`), el worker recibe el idioma (`init` y `set_lang`) y lo aplica al motor (`afm.i18n.set_language`), cuyos mensajes salen de un grupo nuevo `web` en `src/afm/locales/*.json`; el cambio en caliente rehace lo que ya está en pantalla (`sync()`). `i18n_node.mjs` ahora también revisa cada `t("clave")` del código: que exista, que pase las variables del texto y que no sobre ninguna. **Pendiente, a propósito:** los textos de los pasos de `pipeline.py` y afines, que `progress.py` compara por texto (habría que darles un identificador de paso antes de traducirlos). Regla para las pantallas nuevas: todo texto va con `data-i18n` en el HTML o `t("clave")` en el código, con la clave en los tres JSON (las del código llevan el prefijo `js.`); lo que dice el motor, en `locales/*.json` bajo `web.`.
 
-**H2 · No perder trabajo y teclas (P1, hecho 2026-12-15 salvo VIS-4 y PLA-22).** HDR-5 cambios sin guardar, HDR-9 autoguardado, VIS-5 teclas, VIS-2 «Siguiente pendiente», VIS-9 ✔. Quedan para una entrega propia, **H2b**: VIS-4 barra contextual y PLA-22 lista de planos (las dos tocan el visor y los textos de modo, mejor junto con H1b idioma). Detalle: lo «perdible» es lo elegido en la página (planos, siluetas, recortes, parámetros, altura, casilla de tolerancias); lo que ya traía el proyecto abierto no. El autoguardado guarda también el STL (aparte, solo cuando cambia) para poder recuperar los puntos del visor, que son coordenadas de ese STL.
+**H2 · No perder trabajo y teclas (P1, hecho 2026-12-15; VIS-4 y PLA-22 salieron en H2b, 2026-12-18).** HDR-5 cambios sin guardar, HDR-9 autoguardado, VIS-5 teclas, VIS-2 «Siguiente pendiente», VIS-9 ✔. **H2b (2026-12-18)**: VIS-4 barra contextual sobre el visor (`web/modebar.js`: modo, avance, Quitar punto, Cancelar, Más ▾) y PLA-22 lista de planos elegidos con ojo y tachito, VIS-8/VIS-10 a medias (ver sus filas). El visor avisa cada cambio de la selección (`onPickChange`) y la barra solo dibuja ese estado; la lista sale de `edits`, así que deshacer y rehacer la mantienen al día. Detalle: lo «perdible» es lo elegido en la página (planos, siluetas, recortes, parámetros, altura, casilla de tolerancias); lo que ya traía el proyecto abierto no. El autoguardado guarda también el STL (aparte, solo cuando cambia) para poder recuperar los puntos del visor, que son coordenadas de ese STL.
 
 **H3 · Planos que faltan (P1).** PLA-4, PLA-7, PLA-12 (corte a mm), PLA-8 (rodilla y codo), PAR-3 tipo de articulación por lugar, MIE-4 y MIE-7 (silueta desde el contorno, 2.ª silueta). 6–9 días.
 

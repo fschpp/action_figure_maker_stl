@@ -1,3 +1,25 @@
+## Current Focus — Paridad web ↔ escritorio, entrega H2b: barra contextual del visor y lista de planos (2026-12-18, rama `web_aa`, sobre origin/main a3f225a)
+**Objetivo inmediato.** VIS-4 y PLA-22 (lo que quedó de H2): que el visor diga qué se está marcando y deje abandonarlo, y que los planos elegidos se puedan ver, ocultar y quitar desde el paso «Planos».
+
+### Todo List
+- [x] Done: origin/main = a3f225a (H1b parte 2 ya mergeada)
+- [x] Done: `web/viewer.js`: `onPickChange`, `pickState()`, `startPicking(n, onDone, modo)`, `setPlaneVisible`/`isPlaneVisible` (la visibilidad se recuerda aunque el plano se vuelva a dibujar)
+- [x] Done: `web/modebar.js` (nuevo): `describeMode` (puro) y `createModeBar`: título del modo, «Punto i de n», Quitar punto, Cancelar y Más ▾ con la ayuda; se muestra sola mientras hay una selección en curso
+- [x] Done: `app.js`: los seis modos (simetría, coronilla, brazo, pierna, cuello, cintura) pasan su modo; `undoPickPoint`/`cancelPickMode` compartidos entre teclas y botones; **Planos elegidos** (`renderPlaneList`, ojo, tachito, «Mostrar todos los planos»), al día tras deshacer/rehacer y al cambiar de idioma
+- [x] Done: 31 claves nuevas en es/en/pt (`js.modo_*`, `js.ayuda_*`, `js.lista_*`, `js.plano_ver/quitar/quitado/no_quitar`, `planos.*`)
+- [x] Done: pruebas: `modebar_node` 7 ✓ (nuevo, agregado a `web-browser.yml`), `i18n_node` 1606 ✓, todos los `*_node` ✓, `browser_dom` 58 pasos ✓ (2 nuevos: barra contextual; lista de planos con ojo, tachito, «mostrar todos» y deshacer)
+- [x] Done: plan v1.6 (PLA-22 ◐, VIS-4 ◐, VIS-8 ◐, VIS-10 ◐; totales 36 ✔ / 33 ◐ / 80 ✘) y guía de la web
+- [ ] Todo: que el dueño pruebe la barra y la lista en su Firefox (la barra queda sobre el visor, a la izquierda del cubo de vista)
+- [ ] Todo: siguiente según el plan: H3 (planos que faltan)
+
+### Latest Blockers/Discoveries
+- Los planos que ya trae el proyecto abierto no aparecen en la lista: están en el marco de la figura y el visor dibuja en el del STL; hace falta la inversa de `toFigure`.
+- No hay botón «Aceptar»: en la web los puntos se aceptan al marcar el último.
+- Al quitar un plano de brazo/pierna el selector de miembros pasa al siguiente y **deshacer no lo devuelve solo** (el paso de navegador lo reselecciona).
+- Los puntos de una selección terminada quedan en el visor hasta la próxima selección, Esc o un deshacer (ya era así): la prueba de la lista los quita antes de comparar imágenes.
+- `browser_dom`: el paso «opciones de exportación» comparaba `#opt-flat.disabled` justo después de destildar «apoyar en la cama», pero la página lo actualiza con el aviso de «desactualizada» (MutationObserver/renderShell) y no en ese instante; falló en este entorno con y sin mis cambios y ahora espera el estado. En la página real solo es un retraso de milisegundos.
+- Stop hook pide push; no se hace (el dueño recibe parches `git am`).
+
 ## Current Focus — Paridad web ↔ escritorio, entrega H1b parte 2: idioma de los mensajes del código y del motor (2026-12-18, rama `web_z`, sobre origin/main bbe3163)
 **Objetivo inmediato.** Cerrar HDR-7: que los avisos, errores, títulos y rótulos que arma el código de la página, y los que dice el motor al generar, salgan en el idioma elegido (es/en/pt), también si se cambia con la página abierta.
 
