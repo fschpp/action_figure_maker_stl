@@ -1,3 +1,23 @@
+## Current Focus — Paridad web ↔ escritorio, entrega H3d: 2.ª y 3.ª silueta por miembro (2026-12-20, rama `web_ae`, sobre origin/main deee524)
+**Objetivo inmediato.** MIE-7: dibujar y corregir en la web la 2.ª silueta (plano perpendicular, de frente) y la 3.ª (vista desde arriba) de cada miembro, con un color por silueta, como el escritorio. Cierra H3.
+
+### Todo List
+- [x] Done: origin/main = deee524 (H3c ya mergeada)
+- [x] Done: motor: `limb_editor(project, name, propose, which)` (1/2/3: plano de `Session.cross_plane`/`cross2_plane`, polígono actual, propuesta de `propose_silhouette`) y `EngineSession.apply_limb_cut` (= `set_limb_cross`/`set_limb_cross2`, con el plano en que se dibujó) + `engine.js`/`worker.js`
+- [x] Done: página: selector `#sil-which`, color del trazo por silueta (ámbar, celeste, violeta), `edits.crosses` (historial, autoguardado, huella, caducan con el marco como la principal), `apply_limb_cut` en `projectWithPicksCore`; volver a marcar el plano del miembro descarta sus siluetas (`dropSils`)
+- [x] Done: 5 claves nuevas en es/en/pt
+- [x] Done: pruebas: pytest (2 pruebas nuevas contra la sesión de escritorio), paso de navegador nuevo, `engine_node` (flujo completo con «Generar» bajo Pyodide), `i18n_node`, `polygon_node`
+- [x] Done: plan v2.0 (MIE-7 ✔; totales 41 ✔ / 34 ◐ / 74 ✘) y guía de la web
+- [ ] Todo: que el dueño pruebe en su Firefox: 2.ª silueta de una pierna (de frente) y 3.ª de un brazo/mano (desde arriba) con una figura real
+- [ ] Todo: H4 según el plan (pasadores); pendientes de H3: quitar una 2.ª/3.ª silueta del proyecto, «Subir el borde superior» (MIE-3), flechas ↑/↓ del piso (VIS-5), PAR-4, PLA-9/10
+
+### Latest Blockers/Discoveries
+- La 3.ª silueta solo se propone si ya hay silueta principal (el motor avisa «dibujá primero la silueta de costado del miembro»); su plano horizontal depende de la altura media de la principal, por eso la página manda a `apply_limb_cut` el plano en que se dibujó (no lo recalcula).
+- Con 2.ª silueta de frente, una pierna con plano de costado pasa a principal simétrica (`Session.set_limb_cross`); `apply_limb_cut` devuelve el miembro entero para que la página lo ponga en `project.limbs`.
+- No se puede quitar una 2.ª/3.ª silueta que ya trae el proyecto (el escritorio tiene «Quitar la 2.ª silueta»): falta.
+- Verificado nativo con el muñeco: propuesta de 2.ª silueta de la pierna (16 vértices) → `apply_limb_cut` → «Generar» 7,4 s con `pierna_izq/der`.
+- Stop hook pide push; no se hace (el dueño recibe parches `git am`).
+
 ## Current Focus — Paridad web ↔ escritorio, entrega H3c: rodilla y codo con 3 puntos (2026-12-19, rama `web_ad`, sobre origin/main feb492d)
 **Objetivo inmediato.** PLA-8: «Plano de la rodilla / del codo (3 clics)» en el paso «Planos»; el motor arma la articulación (bisagra) y «Generar» parte el miembro en dos, como el escritorio.
 
