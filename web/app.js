@@ -20,7 +20,7 @@ let ready = null;          // promesa de init (se inicia con el primer uso)
 const MAX_STL_BYTES = 75 * 1024 * 1024;   // = webapi.MAX_STL_BYTES
 let stlBytes = null, projText = null;
 let savedSnap = null;       // lo elegido (`snapEdits`) la última vez que se abrió, se empezó o se guardó el proyecto: null = todavía no hay nada que perder
-const edits = { symPts: null, crown_z: null, front: null, limbs: new Map(), cuts: new Map(), headPts: null, waistPts: null, polys: new Map(), trims: [], params: new Map(), joints: new Map(), refHeight: null, autoTol: null };   // lo elegido en el visor (puntos crudos) y los parámetros cambiados (clave → valor)
+const edits = { symPts: null, crown_z: null, front: null, limbs: new Map(), cuts: new Map(), headPts: null, waistPts: null, polys: new Map(), trims: [], params: new Map(), joints: new Map(), jointPts: new Map(), refHeight: null, autoTol: null };   // lo elegido en el visor (puntos crudos) y los parámetros cambiados (clave → valor)
 const refFiles = new Map();   // archivos que cita el proyecto (cabeza, mano, pie): nombre → { bytes, sent }; `sent` = ya está en el motor
 const catFiles = new Map();   // carpeta del catálogo: ruta relativa → { bytes, sent } (como `refFiles`: `sent` = ya está en el motor)
 let catBusy = false;       // bajando un catálogo de GitHub
@@ -209,7 +209,7 @@ function exportOpts() {
 }
 function fingerprint() {
   const e = edits;
-  return JSON.stringify([projText, stlBytes?.length ?? null, e.symPts, e.crown_z, e.front, [...e.limbs], [...e.cuts], e.headPts, e.waistPts, [...e.polys], e.trims, [...e.params], e.refHeight, e.autoTol, exportOpts(), [...refFiles.keys()]]);
+  return JSON.stringify([projText, stlBytes?.length ?? null, e.symPts, e.crown_z, e.front, [...e.limbs], [...e.cuts], e.headPts, e.waistPts, [...e.polys], e.trims, [...e.params], [...e.joints], [...e.jointPts], e.refHeight, e.autoTol, exportOpts(), [...refFiles.keys()]]);
 }
 const isStale = () => builtKey !== null && !running && fingerprint() !== builtKey;
 function stepStates() {
@@ -461,10 +461,10 @@ for (const ev of ["input", "click"]) $("#pm-list").addEventListener(ev, () => { 
 const HISTORY_MAX = 100;
 const hist = { stack: [], i: -1 };
 function snapEdits() { return JSON.stringify({ symPts: edits.symPts, crown_z: edits.crown_z, front: edits.front, limbs: [...edits.limbs], cuts: [...edits.cuts], headPts: edits.headPts,
-  waistPts: edits.waistPts, polys: [...edits.polys], trims: edits.trims, params: [...edits.params], joints: [...edits.joints], refHeight: edits.refHeight, autoTol: edits.autoTol }); }
-const EDIT_KEYS = ["symPts", "crown_z", "front", "limbs", "cuts", "headPts", "waistPts", "polys", "trims", "params", "joints", "refHeight", "autoTol"];
+  waistPts: edits.waistPts, polys: [...edits.polys], trims: edits.trims, params: [...edits.params], joints: [...edits.joints], jointPts: [...edits.jointPts], refHeight: edits.refHeight, autoTol: edits.autoTol }); }
+const EDIT_KEYS = ["symPts", "crown_z", "front", "limbs", "cuts", "headPts", "waistPts", "polys", "trims", "params", "joints", "jointPts", "refHeight", "autoTol"];
 const editLabel = (k) => ({ symPts: t("js.edit_symPts"), crown_z: t("js.edit_crown_z"), front: t("js.edit_front"), limbs: t("js.edit_limbs"), cuts: t("js.edit_cuts"), headPts: t("js.edit_headPts"),
-  waistPts: t("js.edit_waistPts"), polys: t("js.edit_polys"), trims: t("js.edit_trims"), params: t("js.edit_params"), joints: t("js.edit_joints"), refHeight: t("js.edit_refHeight"), autoTol: t("js.edit_autoTol") })[k];
+  waistPts: t("js.edit_waistPts"), polys: t("js.edit_polys"), trims: t("js.edit_trims"), params: t("js.edit_params"), joints: t("js.edit_joints"), jointPts: t("js.edit_jointPts"), refHeight: t("js.edit_refHeight"), autoTol: t("js.edit_autoTol") })[k];
 function describeEdit(prev, next) {
   const a = JSON.parse(prev), b = JSON.parse(next), same = (k) => JSON.stringify(a[k]) === JSON.stringify(b[k]);
   const k = EDIT_KEYS.find((x) => !same(x));
@@ -496,10 +496,14 @@ function drawSymLimb(name) {
   if (!viewer || !l?.sym || !edits.symPts) return;
   try { viewer.showPlane(symLimbPlane(planeFromPoints(...edits.symPts, name), edits.cuts.get(name) ?? DEFAULT_CUT_MM[l.kind], lastFrame?.k ?? null), 0xf5a83f, name); } catch { /* simetría colineal: no se dibuja */ }
 }
+const JOINT_COLOR = 0xc77dff, jointKey = (limb) => "joint:" + limb;
+let drawnJoints = new Set();       // claves de los planos de rodilla/codo que están dibujados
 function drawEditPlanes(oldNames = []) {
   if (!viewer) return;
   viewer.cancelPicking(); viewer.clearMarkers();
-  for (const k of new Set(["sim", "headPts", "waistPts", ...oldNames, ...edits.limbs.keys()])) viewer.showPlane(null, 0, k);
+  for (const k of new Set(["sim", "headPts", "waistPts", ...oldNames, ...edits.limbs.keys(), ...drawnJoints])) viewer.showPlane(null, 0, k);
+  drawnJoints = new Set();
+  for (const [limb, { pts }] of edits.jointPts) { try { viewer.showPlane(planeFromPoints(...pts, limb), JOINT_COLOR, jointKey(limb)); drawnJoints.add(jointKey(limb)); } catch { /* ya no define un plano */ } }
   const draw = (pts, label, color, key) => { try { viewer.showPlane(planeFromPoints(...pts, label), color, key); } catch { /* puntos que ya no definen un plano: no se dibuja */ } };
   if (edits.symPts) draw(edits.symPts, "simetría", 0x3fa9f5, "sim");
   for (const [name, { pts, sym }] of edits.limbs) { if (sym) drawSymLimb(name); else draw(pts, name, 0xf5a83f, name); }
@@ -508,7 +512,7 @@ function drawEditPlanes(oldNames = []) {
   renderPlaneList();
 }
 function applyEdits(d, oldNames) {
-  Object.assign(edits, { symPts: d.symPts, crown_z: d.crown_z, front: d.front, headPts: d.headPts, waistPts: d.waistPts, limbs: new Map(d.limbs), cuts: new Map(d.cuts ?? []), polys: new Map(d.polys), trims: d.trims, params: new Map(d.params ?? []), joints: new Map(d.joints ?? []), refHeight: d.refHeight ?? null, autoTol: d.autoTol ?? null });
+  Object.assign(edits, { symPts: d.symPts, crown_z: d.crown_z, front: d.front, headPts: d.headPts, waistPts: d.waistPts, limbs: new Map(d.limbs), cuts: new Map(d.cuts ?? []), polys: new Map(d.polys), trims: d.trims, params: new Map(d.params ?? []), joints: new Map(d.joints ?? []), jointPts: new Map(d.jointPts ?? []), refHeight: d.refHeight ?? null, autoTol: d.autoTol ?? null });
   drawEditPlanes(oldNames);
   const base = (() => { try { return JSON.parse(projText ?? "{}"); } catch { return {}; } })();
   $("#front").value = edits.front ?? base.front ?? "+Y";
@@ -517,7 +521,7 @@ function applyEdits(d, oldNames) {
 // Vuelve a empezar (STL nuevo, proyecto abierto o nuevo): borra lo elegido y el historial.
 function resetEdits() {
   const old = [...edits.limbs.keys()];
-  applyEdits({ symPts: null, crown_z: null, front: null, headPts: null, waistPts: null, limbs: [], cuts: [], polys: [], trims: [], params: [], joints: [], refHeight: null, autoTol: null }, old);
+  applyEdits({ symPts: null, crown_z: null, front: null, headPts: null, waistPts: null, limbs: [], cuts: [], polys: [], trims: [], params: [], joints: [], jointPts: [], refHeight: null, autoTol: null }, old);
   resetHistory(); savedSnap = snapEdits(); renderShell();
 }
 function stepHistory(dir) {
@@ -1013,7 +1017,7 @@ async function projectWithPicksCore() {
   // viaja crudo y se convierte con la altura nueva más abajo.
   const h0 = base.params?.ref_height ?? 100, rescaled = edits.refHeight != null && Math.abs(edits.refHeight - h0) > 1e-9;
   if (rescaled) base = JSON.parse(await call("scale_project", { project: projText, ref_height: edits.refHeight }));
-  const picked = edits.symPts || edits.limbs.size || edits.cuts.size || edits.headPts || edits.waistPts || edits.polys.size || edits.trims.length;
+  const picked = edits.symPts || edits.limbs.size || edits.cuts.size || edits.jointPts.size || edits.headPts || edits.waistPts || edits.polys.size || edits.trims.length;
   if (!picked && edits.crown_z == null && !edits.front) return rescaled ? JSON.stringify(base, null, 2) : projText;
   if (stlInfo && stlInfo.z_arriba === false) throw new Error(t("js.stl_sin_z"));
   const crown = edits.crown_z ?? base.crown_z ?? null;
@@ -1025,6 +1029,13 @@ async function projectWithPicksCore() {
   for (const [name, { kind, pts, sym }] of edits.limbs) limbs.push(sym ? await call("new_limb_sym", { name, kind, offset: edits.cuts.get(name) ?? null }) : await call("new_limb", { name, kind, points: toFigure(pts, fr, front) }));
   const merged = JSON.parse(mergeProject(base, out));
   if (edits.limbs.size) merged.limbs = limbs;
+  // Rodilla / codo elegidos en el visor (PLA-8): el motor arma la articulación de cada miembro con el plano de 3 puntos; reemplaza la que tuviera el miembro.
+  for (const [limb, { pts }] of edits.jointPts) {
+    if (!merged.limbs?.some((l) => l.name === limb)) { edits.jointPts.delete(limb); log(t("js.joint_descartada", { limb })); continue; }      // el miembro ya no existe
+    merged.joints = (merged.joints ?? []).filter((j) => j.limb !== limb);
+    const j = await call("new_joint", { project: JSON.stringify(merged), limb, points: toFigure(pts, fr, front) });
+    merged.joints.push(j);
+  }
   // «Corte a (mm)» de los miembros que se cortan a una distancia del plano de simetría: se pisa el del proyecto y el pasador vuelve a la posición automática (la cara de contacto se movió).
   for (const [name, mm] of edits.cuts) { const l = merged.limbs?.find((x) => x.name === name); if (l) { l.cut_offset = mm; l.pin_center = null; } }
   // Siluetas corregidas en el editor 2D (en el marco de la figura): solo valen mientras no cambien la coronilla, el frente,
@@ -1104,6 +1115,30 @@ for (const [id, kind, name] of [["pick-arm", "arm", "brazo"], ["pick-leg", "leg"
     viewer.startPicking(3, (pts) => {
       try { viewer.showPlane(planeFromPoints(...pts, name), 0xf5a83f, name); edits.limbs.set(name, { kind, pts }); edits.polys.delete(name); fillSilLimbs(); renderPlaneList(); $("#pickinfo").textContent = t("js.plano_miembro_definido", { name }); }
       catch (e) { $("#pickinfo").textContent = e.message; }
+    }, kind);
+  });
+}
+// Rodilla y codo (PLA-8, «Plano de la rodilla / del codo» del escritorio): 3 clics sobre el miembro a la altura de la articulación. Se toma el primer miembro de ese
+// tipo que todavía no tiene articulación (la del proyecto o una elegida acá); si todos tienen, se vuelve a marcar la última elegida acá.
+const projectLimbs = () => { const m = new Map((parsedProject()?.limbs ?? []).map((l) => [l.name, l.kind])); for (const [n, l] of edits.limbs) m.set(n, l.kind); return m; };
+const hasJoint = (limb) => edits.jointPts.has(limb) || (parsedProject()?.joints ?? []).some((j) => j.limb === limb);
+function jointTarget(limbKind) {
+  const names = [...projectLimbs()].filter(([, k]) => k === limbKind).map(([n]) => n);
+  return names.find((n) => !hasJoint(n)) ?? names.findLast?.((n) => edits.jointPts.has(n)) ?? null;
+}
+for (const [id, kind, limbKind] of [["pick-knee", "knee", "leg"], ["pick-elbow", "elbow", "arm"]]) {
+  $(`#${id}`).addEventListener("click", () => {
+    if (!viewer) return;
+    const limb = jointTarget(limbKind);
+    if (!limb) { $("#pickinfo").textContent = t("js.joint_sin_miembro", { que: t(kind === "knee" ? "js.joint_una_pierna" : "js.joint_un_brazo") }); return; }
+    $("#pickinfo").textContent = t(kind === "knee" ? "js.rodilla_3clics" : "js.codo_3clics", { limb });
+    viewer.startPicking(3, (pts) => {
+      try {
+        const key = jointKey(limb);
+        viewer.showPlane(planeFromPoints(...pts, limb), JOINT_COLOR, key); drawnJoints.add(key);
+        edits.jointPts.set(limb, { kind, pts }); renderPlaneList(); renderShell();
+        $("#pickinfo").textContent = t(kind === "knee" ? "js.joint_definida_rodilla" : "js.joint_definida_codo", { limb });
+      } catch (e) { $("#pickinfo").textContent = e.message; }
     }, kind);
   });
 }
@@ -1210,6 +1245,7 @@ function planeEntries() {
   for (const name of edits.limbs.keys()) list.push({ key: name, label: name, color: "#f5a83f", remove() { edits.limbs.delete(name); edits.cuts.delete(name); edits.polys.delete(name); fillSilLimbs(); } });
   if (edits.headPts) list.push({ key: "headPts", label: t("js.lista_cuello"), color: "#6fb7ff", remove() { edits.headPts = null; } });
   if (edits.waistPts) list.push({ key: "waistPts", label: t("js.lista_cintura"), color: "#7bd88f", remove() { edits.waistPts = null; } });
+  for (const [limb, { kind }] of edits.jointPts) list.push({ key: jointKey(limb), label: t(kind === "knee" ? "js.lista_rodilla" : "js.lista_codo", { limb }), color: "#c77dff", remove() { edits.jointPts.delete(limb); drawnJoints.delete(jointKey(limb)); } });
   return list;
 }
 function renderPlaneList() {

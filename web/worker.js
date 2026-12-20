@@ -1,5 +1,5 @@
 // Web Worker: carga Pyodide y atiende mensajes {id, type, ...}.
-// Protocolo: init, bench, load_stl, add_file, project_files, decimate_stl, frame, new_project, new_limb, new_limb_sym, new_head, new_waist, joint_profile, limb_editor, trim_editor, preview_pose, make_test_coupons, build, demo, add_catalog, new_catalog, catalog_add_options, catalog_add, catalog_changed, catalog_read, catalog_zip, armar → progress / result / error.
+// Protocolo: init, bench, load_stl, add_file, project_files, decimate_stl, frame, new_project, new_limb, new_limb_sym, new_head, new_waist, new_joint, joint_profile, limb_editor, trim_editor, preview_pose, make_test_coupons, build, demo, add_catalog, new_catalog, catalog_add_options, catalog_add, catalog_changed, catalog_read, catalog_zip, armar → progress / result / error.
 import { PYODIDE_BASE, PYODIDE_PACKAGES, MICROPIP_PACKAGES, WHEELS_MANIFEST } from "./config.js";
 import { createEngine } from "./engine.js";
 import { loadLang } from "./i18n.js";
@@ -68,6 +68,7 @@ self.onmessage = async (ev) => {
     else if (type === "new_limb_sym") { post({ id, type: "result", value: engine.newLimbOnSymmetry(ev.data.name, ev.data.kind, ev.data.offset) }); }
     else if (type === "new_head") { post({ id, type: "result", value: engine.newHead(ev.data.points) }); }
     else if (type === "new_waist") { post({ id, type: "result", value: engine.newWaist(ev.data.points) }); }
+    else if (type === "new_joint") { post({ id, type: "result", value: engine.newJoint(ev.data.project, ev.data.limb, ev.data.points) }); }
     else if (type === "joint_profile") { post({ id, type: "result", value: engine.jointProfile(ev.data.params ?? null) }); }
     else if (type === "limb_editor") { post({ id, type: "result", value: engine.limbEditor(ev.data.project, ev.data.name, ev.data.propose !== false) }); }
     else if (type === "trim_editor") { post({ id, type: "result", value: engine.trimEditor(ev.data.project, ev.data.plane) }); }

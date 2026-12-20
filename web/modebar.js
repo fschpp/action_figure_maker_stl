@@ -11,6 +11,8 @@ export const MODES = {
   leg: { title: "js.modo_leg", help: "js.ayuda_leg" },
   head: { title: "js.modo_head", help: "js.ayuda_head" },
   waist: { title: "js.modo_waist", help: "js.ayuda_waist" },
+  knee: { title: "js.modo_knee", help: "js.ayuda_knee" },
+  elbow: { title: "js.modo_elbow", help: "js.ayuda_elbow" },
   floor_head: { title: "js.modo_floor_head", help: "js.ayuda_floor" },
   floor_waist: { title: "js.modo_floor_waist", help: "js.ayuda_floor" },
 };

@@ -298,6 +298,15 @@ json.dumps({"mano_std": float(_hand.volume()), "cuerpo": float(_hb.body.volume()
   check(msgs3.some((m) => /Proponiendo siluetas/.test(m)) && sil.archivos.some((a) => a.endsWith("pierna_izq.stl")),
     `silueta automática: pierna sin polígono → el motor la propone y construye bajo Pyodide (${((performance.now() - t3) / 1000).toFixed(1)} s, ${sil.archivos.length} archivos)`);
 
+  // Rodilla con 3 puntos (PLA-8): el motor arma la articulación (`new_joint`) y «Generar» parte la pierna en muslo y pantorrilla
+  const kj = JSON.parse(noPoly("leg")), knee = eng.newJoint(JSON.stringify(kj), "pierna", [[4, 0, 30], [12, 0, 30], [8, 6, 30]]);
+  check(knee.name === "rodilla" && knee.limb === "pierna" && knee.kind === "knee" && knee.axis_center[2] > 30 && rejects(() => eng.newJoint(JSON.stringify(kj), "alas", [[4, 0, 30], [12, 0, 30], [8, 6, 30]]), /no tiene un miembro/),
+    `new_joint: rodilla de la pierna con el eje a ${knee.axis_center[2].toFixed(1)} mm; miembro inexistente → error legible en JS`);
+  kj.joints = [knee];
+  const tkn = performance.now(), kb = eng.build(JSON.stringify(kj), {});
+  check(kb.archivos.some((a) => a.endsWith("pantorrilla_izq.stl")) && kb.archivos.some((a) => a.endsWith("muslo_izq.stl")),
+    `rodilla con 3 puntos: la pierna se parte en muslo y pantorrilla bajo Pyodide (${((performance.now() - tkn) / 1000).toFixed(1)} s)`);
+
   // Editor de polígonos 2D (limb_editor): plano ortonormal, fondo, propuesta de la pierna y aviso legible del brazo.
   const ed = eng.limbEditor(noPoly("leg"), "pierna", true);
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];

@@ -153,6 +153,11 @@ def _pack_pose(r):
       g.set("_arg", JSON.stringify({ params: params ?? null }));
       return JSON.parse(py.runPython("json.dumps(_s.joint_profile(**json.loads(_arg)))"));
     },
+    // Rodilla / codo de un miembro del proyecto, con el plano por 3 puntos YA en el marco de la figura (afm.webapi.new_joint).
+    newJoint(projectText, limb, points) {
+      g.set("_proj", projectText); g.set("_arg", JSON.stringify({ limb, p0: points[0], p1: points[1], p2: points[2] }));
+      return JSON.parse(py.runPython("json.dumps(_s.new_joint(_proj, **json.loads(_arg)))"));
+    },
     // Miembro (brazo/pierna) con el plano por 3 puntos YA en el marco de la figura (afm.webapi.new_limb).
     newLimb(name, kind, points) {
       g.set("_arg", JSON.stringify({ name, kind, p0: points[0], p1: points[1], p2: points[2] }));

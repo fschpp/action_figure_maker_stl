@@ -308,6 +308,26 @@ class EngineSession:
         spec.cut_offset = off
         return spec.to_dict()
 
+    @staticmethod
+    def new_joint(project: str | dict, limb: str, p0, p1, p2) -> dict:
+        """Rodilla (pierna) o codo (brazo) cuyo plano pasa por 3 puntos, ya en el marco de la figura: «Plano de la rodilla / del codo» del
+        escritorio (`Controller._finish_joint_plane` → `Session.add_joint`). ``project`` es el proyecto con el miembro ``limb`` (los
+        miembros elegidos en la página ya están adentro). Lo mismo que el escritorio: el eje de la bisagra arranca sobre el plano a la
+        altura mínima de pared y sigue su inclinación. ValueError con el motivo si el miembro no existe, ya tiene articulación o el plano
+        es casi vertical. Devuelve `JointSpec.to_dict()`; la página lo agrega a ``project.joints``."""
+        import numpy as np
+
+        from .gui.session import Session
+        from .project import Project
+
+        data = json.loads(project) if isinstance(project, (str, bytes)) else project
+        sess = Session(Project.from_dict(data))
+        if sess.limb(limb) is None:
+            raise ValueError(tr("web.sin_miembro", name=limb))
+        pts = np.asarray([p0, p1, p2], float)
+        plane = Session.plane_from_points(pts, "articulación")
+        return sess.add_joint(limb, plane, anchor=pts.mean(axis=0)).to_dict()
+
     # ------------------------------------------------------------------ cuello y cintura
     @staticmethod
     def new_head(p0, p1, p2, name: str = "cabeza cuerpo") -> dict:

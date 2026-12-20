@@ -62,6 +62,7 @@ self.onmessage = (ev) => {
       { id: "ball", label: "Rótula", fields: [{ name: "ball_d", label: "Ø de la bola", kind: "float", default: 7, lo: 4, hi: 12, step: 0.1, decimals: 1 }, { name: "half_angle", label: "Semiángulo", kind: "float", default: 20, lo: 5, hi: 45, step: 1, decimals: 0 }] },
       { id: "detent", label: "Clic", fields: [{ name: "n_notches", label: "Muescas", kind: "int", default: 4, lo: 2, hi: 12, step: 1, decimals: 0 }] }] },
     { slot: "codo", label: "Codo", types: [{ id: "hinge", label: "Bisagra", fields: [] }, { id: "double_hinge", label: "Doble pivote", fields: [] }] }] });
+  if (type === "new_joint") { const l = JSON.parse(ev.data.project).limbs.find((x) => x.name === ev.data.limb); if (!l) throw new Error("sin miembro"); return post({ name: l.kind === "leg" ? "rodilla" : "codo", limb: ev.data.limb, kind: l.kind === "leg" ? "knee" : "elbow", stub: true, points: ev.data.points }); }
   if (type === "frame") return post({ k: 1, offset: [0, 0, 0], ref_height: 100 });
   if (type === "new_limb") return post({ name: ev.data.name, kind: ev.data.kind, stub: true, points: ev.data.points });
   if (type === "new_limb_sym") return post({ name: ev.data.name, kind: ev.data.kind, stub: true, sym: true, offset: ev.data.offset });
@@ -1038,6 +1039,52 @@ try {
     assert.deepEqual(JSON.parse(fs.readFileSync(await dl2.path(), "utf8")).params.joints, { hombro: { type: "zzz", params: { k: 1 } } });
     assert.deepEqual(pg2.errs, []);
     await pg2.close();
+  });
+
+  await step("rodilla y codo con 3 puntos (PLA-8): se marcan sobre el miembro, aparecen en la lista de planos, se generan con la articulación y se pueden quitar y deshacer", async () => {
+    const pg = await pageWith(STUB_WORKER);
+    const info = () => pg.locator("#pickinfo").innerText();
+    const names = () => pg.locator("#pl-list li label span:last-child").allInnerTexts();
+    const clickCanvas = async (fx, fy) => { const b = await pg.locator("#canvas").boundingBox(); await pg.mouse.click(b.x + b.width * fx, b.y + b.height * fy); };
+    await pg.locator("#stl").setInputFiles({ name: "caja.stl", mimeType: "model/stl", buffer: boxStl() });
+    await pg.waitForFunction(() => !document.querySelector("#build").disabled && document.querySelector("#pickinfo").textContent.includes("triángulos"));
+    // sin miembro de ese tipo no hay rodilla que marcar
+    await pg.click("#pick-knee");
+    assert.match(await info(), /No hay una pierna sin articulación/);
+    assert.equal(await pg.locator("#modebar").isHidden(), true);
+    // con el brazo y la pierna elegidos: el codo, luego la rodilla
+    await pg.click("#pick-arm");
+    for (const [fx, fy] of [[0.4, 0.3], [0.6, 0.3], [0.5, 0.6]]) await clickCanvas(fx, fy);
+    await pg.click("#pick-leg");
+    for (const [fx, fy] of [[0.4, 0.65], [0.6, 0.65], [0.5, 0.45]]) await clickCanvas(fx, fy);
+    await pg.click("#pick-elbow");
+    assert.equal(await pg.locator("#modebar .mb-title").innerText(), "Plano del codo");
+    assert.match(await info(), /Codo de «brazo»/);
+    for (const [fx, fy] of [[0.4, 0.4], [0.6, 0.4], [0.5, 0.55]]) await clickCanvas(fx, fy);
+    await pg.waitForFunction(() => document.querySelector("#pickinfo").textContent.includes("Plano del codo de «brazo» definido"));
+    await pg.click("#pick-knee");
+    assert.equal(await pg.locator("#modebar .mb-title").innerText(), "Plano de la rodilla");
+    for (const [fx, fy] of [[0.4, 0.7], [0.6, 0.7], [0.5, 0.52]]) await clickCanvas(fx, fy);
+    await pg.waitForFunction(() => document.querySelector("#pickinfo").textContent.includes("Plano de la rodilla de «pierna» definido"));
+    assert.deepEqual(await names(), ["brazo", "pierna", "Codo (brazo)", "Rodilla (pierna)"]);
+    // otra vez el codo: el único brazo ya tiene articulación elegida acá → se vuelve a marcar el mismo
+    await pg.click("#pick-elbow"); assert.match(await info(), /Codo de «brazo»/); await pg.keyboard.press("Escape");
+    // llega al motor con el proyecto que ya trae los miembros
+    await pg.click("#build");
+    await pg.waitForFunction(() => !document.querySelector("#result").hidden);
+    const sent = JSON.parse(JSON.parse(await pg.evaluate(() => document.querySelector("#report").textContent.replace(/^[^\n]*\n/, ""))).proyecto);
+    assert.deepEqual(sent.joints.map((j) => [j.name, j.limb, j.kind, j.points.length]).sort(), [["codo", "brazo", "elbow", 3], ["rodilla", "pierna", "knee", 3]]);
+    // quitar de la lista y deshacer
+    await pg.click('.paso[data-step="planos"]');
+    await pg.click('#pl-list li:has-text("Rodilla (pierna)") .pl-del');
+    assert.deepEqual(await names(), ["brazo", "pierna", "Codo (brazo)"]);
+    await pg.waitForFunction(() => !document.querySelector("#undo").disabled);
+    await pg.waitForTimeout(350);
+    await pg.click("#undo");
+    await pg.waitForFunction(() => document.querySelectorAll("#pl-list li").length === 4);
+    assert.deepEqual(await names(), ["brazo", "pierna", "Codo (brazo)", "Rodilla (pierna)"]);
+    assert.deepEqual(pg.errs, []);
+    await pg.close();
   });
 
   await step("opciones de exportación de «Generar»: apoyar en la cama (como el escritorio), sin soportes y rellenar muslos llegan al motor", async () => {

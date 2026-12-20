@@ -665,3 +665,25 @@ def test_joint_profile_accepts_params_as_text_and_rejects_a_bad_profile():
     assert any(t["id"] == "pin_hinge" for s in d["slots"] for t in s["types"])
     with pytest.raises(ValueError):
         EngineSession.joint_profile({"joints": {"codo": {"params": {}}}})   # falta el «type»
+
+
+def test_new_joint_matches_the_desktop_session_and_rejects_bad_planes():
+    from afm.gui.session import Session
+    from afm.limbs import LimbSpec
+    from afm.project import Project
+    arm = EngineSession.new_limb("brazo", "arm", [5, 0, 60], [5, 10, 60], [5, 0, 70])
+    proj = Project()
+    proj.limbs = [LimbSpec.from_dict(arm)]
+    pts = [[0, 0, 40], [10, 0, 40], [0, 10, 40]]
+    j = EngineSession.new_joint(proj.to_dict(), "brazo", *pts)
+    ref = Session(Project.from_dict(proj.to_dict())).add_joint("brazo", Session.plane_from_points(pts, "articulación"), anchor=[10 / 3, 10 / 3, 40])
+    assert j == ref.to_dict() and j["name"] == "codo" and j["limb"] == "brazo" and j["kind"] == "elbow"
+    assert j["plane"]["normal"] == [0.0, 0.0, 1.0] and j["axis_center"][2] > 40
+    json.dumps(j)
+    with pytest.raises(ValueError):
+        EngineSession.new_joint(proj.to_dict(), "alas", *pts)                                   # miembro inexistente
+    with pytest.raises(ValueError):
+        EngineSession.new_joint(proj.to_dict(), "brazo", [0, 0, 0], [10, 0, 0], [0, 0, 10])      # plano vertical: no sirve de articulación
+    proj.joints = [Session(Project.from_dict(proj.to_dict())).add_joint("brazo", Session.plane_from_points(pts, "a"))]
+    with pytest.raises(ValueError):
+        EngineSession.new_joint(proj.to_dict(), "brazo", *pts)                                  # ya tiene articulación
