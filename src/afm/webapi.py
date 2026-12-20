@@ -711,7 +711,7 @@ class EngineSession:
             sess.set_limb_cross2(name, poly)
         return spec.to_dict()
 
-    def pin_editor(self, project: str | dict, name: str) -> dict:
+    def pin_editor(self, project: str | dict, name: str, figure: str | None = None) -> dict:
         """Datos para colocar el pasador del miembro ``name`` sobre su cara de contacto (MIE-9), como el modo PIN del escritorio.
 
         Devuelve el plano de la cara (``origin``, ``u``, ``v``, ``normal`` = hacia el torso, ``outward``), la huella de la cara en (u, v)
@@ -719,6 +719,10 @@ class EngineSession:
         proyecto), el que propondría el programa (``default``), las medidas del pasador (``pin``) con la holgura y la pared mínima, el
         punto más ancho de la cara (``widest``), el aviso de cruce con el pasador del espejo (``reach``, mm o ``None``) y los mínimos
         de la herramienta (``lo_shaft``, ``lo_head``) y las claves de parámetro que cambia «achicar» (``keys``).
+
+        Con un catálogo abierto también arma la mira asistida (`pin_aid.PinAid`, ``figure`` = nombre de esta figura para no contarla) y la
+        deja lista para `pin_aim`; ``aim`` trae el nombre del catálogo y la lectura del centro actual (``None`` sin catálogo o si el miembro no
+        lleva puerto de catálogo).
         """
         import numpy as np
 
@@ -750,7 +754,8 @@ class EngineSession:
                  "holes": [[list(map(float, c)) for c in h.coords] for h in g.interiors]}
                 for g in geoms if g.geom_type == "Polygon" and not g.is_empty]
         center = prev.project(np.asarray(spec.pin_center, float) if spec.pin_center is not None else prev.default_center)
-        return {"nombre": name, "tipo": spec.kind, "origin": pl.origin.tolist(), "u": pl.u.tolist(), "v": pl.v.tolist(),
+        aim = self._aim_open(sess, prev, spec.kind, figure, center)
+        return {"nombre": name, "aim": aim, "tipo": spec.kind, "origin": pl.origin.tolist(), "u": pl.u.tolist(), "v": pl.v.tolist(),
                 "normal": pl.normal.tolist(), "outward": np.asarray(prev.face.outward, float).tolist(),
                 "face": face, "area": float(prev.face.area), "auto": spec.pin_center is None,
                 "center": [float(x) for x in center], "default": [float(x) for x in prev.project(prev.default_center)],
@@ -760,6 +765,63 @@ class EngineSession:
                 "reach": sess.pin_reach_margin(name),
                 "keys": {"shaft_d": f"{pre}.shaft_d", "head_d": f"{pre}.head_d"},
                 "lo_shaft": float(lo[f"{pre}.shaft_d"]), "lo_head": float(lo[f"{pre}.head_d"])}
+
+    # ------------------------------------------------------------------ mira del catálogo para el pasador (imán y mapa de calor)
+    def _aim_reading(self, r) -> dict:
+        return {"uv": [float(r.uv[0]), float(r.uv[1])], "nivel": r.nivel, "contador": r.contador(), "motivo": r.peor_motivo()}
+
+    def _aim_open(self, sess, prev, kind: str, figure: str | None, center) -> dict | None:
+        """Arma la `PinAid` del miembro abierto (si hay catálogo) y la guarda para `pin_aim`. None si no hay catálogo o el miembro no lleva puerto."""
+        self._aim = None
+        if self._catalog_root() is None:
+            return None
+        from .pin_aid import PinAid
+
+        sess.open_catalog(self._catalog_root())
+        params = sess.project.params
+        stl = (str(figure) + ".stl") if figure else None
+        try:
+            aid = PinAid(prev, kind, sess._catalog(), params, height_mm=params.ref_height, exclude_figure=stl)
+        except (ValueError, KeyError, OSError):
+            return None
+        self._aim = {"aid": aid, "prev": prev, "kind": kind, "cat": sess._catalog(), "params": params, "stl": stl, "size": None}
+        return {"catalogo": sess.catalog_name(), "lectura": self._aim_reading(aid.evaluate(center))}
+
+    def pin_aim(self, op: str, uv=None, shaft_d: float | None = None, head_d: float | None = None, pre: str = "") -> dict:
+        """La mira asistida del pasador abierto con `pin_editor` (necesita catálogo): ``op`` = ``"read"`` (lee ``uv``), ``"snap"`` (el imán: la mejor
+        posición a ≤ 2 mm de ``uv``; ``reading`` None si ninguna cae en la cara) o ``"heat"`` (barre la cara: ``puntos`` = ``{nivel: [[u, v], …]}``).
+        ``shaft_d`` / ``head_d`` (con ``pre`` = «hip_pin» o «shoulder_pin») miden con un pasador distinto al del proyecto (el «achicado» sin guardar)."""
+        import copy
+
+        from .pin_aid import PinAid
+
+        a = getattr(self, "_aim", None)
+        if a is None:
+            raise ValueError(tr("web.mira_sin_catalogo"))
+        size = None if shaft_d is None else (float(shaft_d), None if head_d is None else float(head_d), pre)
+        if size != a["size"]:                                            # otro pasador: la mira se rearma con él (el catálogo se compara con sus medidas)
+            params = copy.deepcopy(a["params"])
+            if size is not None:
+                pin = getattr(params, size[2])
+                pin.shaft_d = size[0]
+                if size[1] is not None:
+                    pin.head_d = size[1]
+            a["aid"] = PinAid(a["prev"], a["kind"], a["cat"], params, height_mm=params.ref_height, exclude_figure=a["stl"])
+            a["size"] = size
+        aid = a["aid"]
+        if op == "heat":
+            groups: dict = {}
+            for p, nivel in aid.heatmap():
+                groups.setdefault(nivel, []).append([float(p[0]), float(p[1])])
+            return {"puntos": groups}
+        if uv is None:
+            raise ValueError("falta uv")
+        if op == "snap":
+            best = aid.best_near((float(uv[0]), float(uv[1])))
+            return {"lectura": None if best is None else self._aim_reading(best)}
+        if op == "read":
+            return {"lectura": self._aim_reading(aid.evaluate((float(uv[0]), float(uv[1]))))}
+        raise ValueError("op tiene que ser read, snap o heat")
 
     def pin_fix(self, face: list, uv, shaft_d: float, head_d: float, min_wall: float, lo_shaft: float = 0.0, lo_head: float = 0.0) -> dict:
         """«Achicar»: qué pasador más chico entraría cerca de ``uv`` de la cara ``face`` (la de `pin_editor`), con `pin_ghost.propose_smaller_pin`.

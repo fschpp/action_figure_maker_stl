@@ -42,14 +42,22 @@ export const touchesFace = (fit, shaftD) => fit.margin > -shaftD;
 
 export const nudged = (uv, du, dv, big = false) => [uv[0] + du * NUDGE_MM * (big ? 10 : 1), uv[1] + dv * NUDGE_MM * (big ? 10 : 1)];
 
+// Lado de la celda del barrido del mapa de calor: la menor diferencia positiva entre las u (o las v) de los puntos; 1 mm si no se puede saber.
+export function heatStep(puntos) {
+  const us = [...new Set(Object.values(puntos ?? {}).flat().map((p) => +p[0].toFixed(4)))].sort((a, b) => a - b);
+  let best = Infinity;
+  for (let i = 1; i < us.length; i++) { const d = us[i] - us[i - 1]; if (d > 1e-6 && d < best) best = d; }
+  return Number.isFinite(best) ? best : 1;
+}
+
 // (u, v) → 3D sobre el plano de la cara (`origin`, `u`, `v` como los devuelve `pin_editor`).
 export const uvToPoint = (plane, uv) => [0, 1, 2].map((k) => plane.origin[k] + uv[0] * plane.u[k] + uv[1] * plane.v[k]);
 
 // ------------------------------------------------------------------------------------------------------------------
 // Controlador del canvas (necesita DOM). `state` = { face, pin: {shaft_d, head_d}, clearance, min_wall, center, onChange(uv) }.
-export function createPinEditor(canvas, { onMove = () => {} } = {}) {
+export function createPinEditor(canvas, { onMove = () => {}, onSnap = () => {}, onHeat = () => {} } = {}) {
   const ctx = canvas.getContext("2d");
-  let face = [], pin = { shaft_d: 3, head_d: 6 }, clearance = 0.3, minWall = 0.8, center = [0, 0], view = { s: 1, ox: 0, oy: canvas.height }, drag = null;
+  let heat = null, face = [], pin = { shaft_d: 3, head_d: 6 }, clearance = 0.3, minWall = 0.8, center = [0, 0], view = { s: 1, ox: 0, oy: canvas.height }, drag = null;
   const COLORS = { face: "#cfd6dd", line: "#8892a0", ok: "#2fbf4a", aviso: "#f2c230", no: "#e03a3a", cross: "#334" };
 
   const pos = (ev) => { const r = canvas.getBoundingClientRect(); return [(ev.clientX - r.left) * (canvas.width / r.width), (ev.clientY - r.top) * (canvas.height / r.height)]; };
@@ -67,6 +75,10 @@ export function createPinEditor(canvas, { onMove = () => {} } = {}) {
     for (const g of face) {
       ctx.beginPath(); path(g.exterior); ctx.closePath(); for (const h of g.holes ?? []) { path(h); ctx.closePath(); }
       ctx.fillStyle = COLORS.face; ctx.fill("evenodd"); ctx.strokeStyle = COLORS.line; ctx.lineWidth = 1.5; ctx.stroke();
+    }
+    if (heat) {                                                                           // mapa de calor del catálogo: un punto por celda del barrido
+      const r = Math.max(2, Math.min(7, heat.step * view.s * 0.42));
+      for (const nivel of ["no", "aviso", "ok"]) for (const p of heat.puntos[nivel] ?? []) { const [x, y] = toScreen(view, p); ctx.fillStyle = COLORS[nivel] + "8c"; ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI); ctx.fill(); }
     }
     const lvl = pinFit(face, center, pin.shaft_d, minWall).level, col = COLORS[lvl];
     circle(center, pin.head_d, null, "#667", [6, 4]);                                    // la cabeza (va del otro lado: contorno)
@@ -104,12 +116,17 @@ export function createPinEditor(canvas, { onMove = () => {} } = {}) {
   canvas.addEventListener("wheel", (ev) => { ev.preventDefault(); view = zoomAt(view, pos(ev), ev.deltaY < 0 ? 1.15 : 1 / 1.15); draw(); }, { passive: false });
   const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
   canvas.addEventListener("keydown", (ev) => {
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    if (ev.key === "m" || ev.key === "M") { ev.preventDefault(); onSnap(); return; }
+    if (ev.key === "h" || ev.key === "H") { ev.preventDefault(); onHeat(); return; }
     const a = ARROWS[ev.key]; if (!a) return;
     ev.preventDefault(); place(nudged(center, a[0], a[1], ev.shiftKey));
   });
 
   return {
     load(d) { face = d.face; pin = { ...d.pin }; clearance = d.clearance; minWall = d.min_wall; center = [d.center[0], d.center[1]]; fit(); },
+    // Mapa de calor: `{puntos: {nivel: [[u, v], …]}}` del motor (o null para quitarlo); `step` = lado de la celda del barrido (mm), que se deduce de los mismos puntos.
+    setHeat(h) { heat = h ? { puntos: h.puntos, step: heatStep(h.puntos) } : null; draw(); },
     setPin(p) { pin = { ...pin, ...p }; draw(); },
     setCenter: (uv, quiet = true) => place(uv, quiet),
     getCenter: () => [center[0], center[1]],

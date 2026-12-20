@@ -327,6 +327,12 @@ json.dumps({"mano_std": float(_hand.volume()), "cuerpo": float(_hb.body.volume()
     && pinB.archivos.some((a) => a.endsWith("pierna_izq.stl")) && pinFx.proposal && pinFx.proposal.shaft_d < 5 && rejects(() => eng.pinEditor(noPoly("leg"), "alas"), /no tiene un miembro/),
     `pin_editor: cara de ${pinE.area.toFixed(0)} mm², centro (${pinE.center.map((x) => x.toFixed(1))}) automático → elegido; «Generar» con pin_center (${((performance.now() - tpin) / 1000).toFixed(1)} s); pin_fix propone Ø${pinFx.proposal?.shaft_d}`);
 
+  // La mira del catálogo del pasador (imán y mapa de calor): con el catálogo abierto el editor trae la lectura y `pin_aim` lee, imanta y barre
+  const aimE = eng.pinEditor(noPoly("leg"), "pierna", "otra"), aimR = eng.pinAim("read", aimE.center), aimS = eng.pinAim("snap", aimE.center), aimH = eng.pinAim("heat"), aimZ = eng.pinAim("read", aimE.center, aimE.pin.shaft_d / 2, aimE.pin.head_d / 2, "hip_pin");
+  check(/ejemplo/.test(aimE.aim?.catalogo) && ["ok", "aviso", "no"].includes(aimE.aim.lectura.nivel) && aimR.lectura.nivel === aimE.aim.lectura.nivel && (aimS.lectura === null || aimS.lectura.uv.length === 2)
+    && Object.values(aimH.puntos).flat().length > 0 && ["ok", "aviso", "no"].includes(aimZ.lectura.nivel) && rejects(() => eng.pinAim("zzz", aimE.center), /op tiene que ser/),
+    `pin_aim: catálogo «${aimE.aim?.catalogo}», lectura ${aimE.aim?.lectura.nivel} «${aimE.aim?.lectura.contador}», imán ${aimS.lectura ? aimS.lectura.nivel : "sin punto"}, mapa de calor de ${Object.values(aimH.puntos).flat().length} puntos`);
+
   // Editor de polígonos 2D (limb_editor): plano ortonormal, fondo, propuesta de la pierna y aviso legible del brazo.
   const ed = eng.limbEditor(noPoly("leg"), "pierna", true);
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];

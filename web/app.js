@@ -1378,6 +1378,7 @@ async function pinRefresh(prefix = "", suffix = "") {            // estado y, si
   if (!pinCur) return;
   const seq = ++pinSeq, { d, center, shaft, head } = pinCur;
   let text = prefix + pinStatus() + suffix;
+  const f0 = pinFit(d.face, center, shaft, d.min_wall);
   const btn = $("#pin-shrink"); btn.hidden = true; pinCur.proposal = null;
   if (pinFit(d.face, center, shaft, d.min_wall).level === "no") {
     try {
@@ -1390,8 +1391,43 @@ async function pinRefresh(prefix = "", suffix = "") {            // estado y, si
       } else if (r.reason === "bajo_minimo") text += " " + t("js.pin_bajo_minimo", { lo: d.lo_shaft });
     } catch { /* es solo una ayuda: nunca debe romper el clic */ }
   }
+  if (seq === pinSeq && pinCur?.d.aim && f0.inside) {            // la mira del catálogo (`Controller._aim_note`): cuántas piezas lo aceptan en este punto
+    try {
+      const r = await pinAim("read", center);
+      if (seq === pinSeq && pinCur && r.lectura?.contador) text += " " + t("js.pin_catalogo", { c: r.lectura.contador });
+    } catch (e) { text += " " + t("js.pin_mira_falla", { detail: e.message }); }
+  }
   if (seq === pinSeq) pinInfo(text);
 }
+// Llama a la mira del motor; si el pasador se achicó sin guardar, mide con ese (el catálogo se compara con sus medidas).
+function pinAim(op, uv = null) {
+  const sized = pinCur.shaft !== pinCur.d.pin.shaft_d || pinCur.head !== pinCur.d.pin.head_d;
+  return call("pin_aim", { op, uv, shaft_d: sized ? pinCur.shaft : null, head_d: sized ? pinCur.head : null, pre: pinCur.d.keys.shaft_d.split(".")[0] });
+}
+async function pinSnap() {
+  if (!pinCur) return;
+  if (!pinCur.d.aim) { pinInfo(t("js.pin_iman_sin_catalogo")); return; }
+  let r;
+  try { r = await pinAim("snap", pinCur.center); } catch (e) { pinInfo(t("js.pin_mira_falla", { detail: e.message })); return; }
+  if (!pinCur) return;
+  if (!r.lectura) { pinInfo(t("js.pin_iman_nada")); return; }
+  pinCur.center = r.lectura.uv; pinCur.auto = false; pinEditor.setCenter(pinCur.center);
+  pinRefresh(t("js.pin_iman"));
+}
+async function pinHeat() {
+  if (!pinCur) return;
+  if (!pinCur.d.aim) { pinInfo(t("js.pin_calor_sin_catalogo")); return; }
+  pinCur.heatOn = !pinCur.heatOn; $("#pin-heat").setAttribute("aria-pressed", String(pinCur.heatOn));
+  if (!pinCur.heatOn) { pinEditor.setHeat(null); pinInfo(t("js.pin_calor_oculto")); return; }
+  try {
+    pinCur.heat ??= await pinAim("heat");                      // se barre una vez (la cara entera) y queda guardado hasta cambiar el pasador
+  } catch (e) { pinCur.heatOn = false; $("#pin-heat").setAttribute("aria-pressed", "false"); pinInfo(t("js.pin_mira_falla", { detail: e.message })); return; }
+  if (!pinCur?.heatOn) return;
+  pinEditor.setHeat(pinCur.heat);
+  pinInfo(Object.values(pinCur.heat.puntos).some((v) => v.length) ? t("js.pin_calor_visible") : t("js.pin_calor_vacio"));
+}
+$("#pin-snap").addEventListener("click", pinSnap);
+$("#pin-heat").addEventListener("click", pinHeat);
 function pinMoved(uv) {
   if (!pinCur) return;
   const { d, shaft } = pinCur;
@@ -1403,11 +1439,14 @@ $("#pin-open").addEventListener("click", () => {
   const name = $("#pin-limb").value;
   if (!name) { pinInfo(t("js.sil_sin_miembros")); return; }
   run(async () => {
+    if (cat) await sendCatalog();                       // la mira del catálogo (imán y mapa de calor) mide contra el catálogo abierto, que el motor recibe una sola vez
     const project = await projectWithPicks();
-    const d = await call("pin_editor", { project, name });
+    const d = await call("pin_editor", { project, name, figure: figureName(stlFileName) });
     const { createPinEditor } = await import("./pin-editor.js");
-    pinEditor ??= createPinEditor($("#pin-canvas"), { onMove: pinMoved });
-    pinCur = { name, d, key: frameKey(JSON.parse(projText)), center: d.center, auto: d.auto, shaft: d.pin.shaft_d, head: d.pin.head_d, proposal: null };
+    pinEditor ??= createPinEditor($("#pin-canvas"), { onMove: pinMoved, onSnap: pinSnap, onHeat: pinHeat });
+    pinEditor.setHeat(null);
+    pinCur = { name, d, key: frameKey(JSON.parse(projText)), center: d.center, auto: d.auto, shaft: d.pin.shaft_d, head: d.pin.head_d, proposal: null, heat: null, heatOn: false };
+    $("#pin-heat").setAttribute("aria-pressed", "false");
     pinEditor.load(d);
     $("#pin-editor").hidden = false; $("#pin-canvas").focus();
     pinRefresh(t("js.pin_abierto", { name, area: +d.area.toFixed(1) }) + " ", d.reach != null && d.reach < 0 ? " " + t("js.pin_cruza", { v: +(-d.reach).toFixed(1) }) : "");
@@ -1428,6 +1467,7 @@ $("#pin-shrink").addEventListener("click", () => {
   const same = Math.abs(pr.shaft_d - pinCur.shaft) < 1e-9;
   pinCur.shaft = pr.shaft_d; pinCur.head = pr.head_d; pinCur.center = pr.uv; pinCur.auto = false;
   pinEditor.setPin({ shaft_d: pr.shaft_d, head_d: pr.head_d }); pinEditor.setCenter(pr.uv);
+  if (!same) { pinCur.heat = null; if (pinCur.heatOn) { pinCur.heatOn = false; pinHeat(); } }          // el mapa se midió con el pasador anterior
   pinRefresh(same ? "" : t("js.pin_achicado", { shaft: pr.shaft_d, head: pr.head_d, room: +pr.room.toFixed(1) }) + " ");
 });
 $("#pin-fit").addEventListener("click", () => pinEditor?.fit());

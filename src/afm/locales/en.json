@@ -3291,6 +3291,7 @@
   "sin_soportes_cuelga": "%{n}: after turning the arm to %{angulo}° it still hangs %{mm} mm below the plane",
   "compat_no": "could not save the result in compat.json: %{detail}",
   "color_no": "could not prepare the color of the parts: %{detail}",
-  "color_omitida": "“%{pieza}” has no color of its own: %{why}"
+  "color_omitida": "“%{pieza}” has no color of its own: %{why}",
+  "mira_sin_catalogo": "the pin aim needs an open catalog and the pin opened with pin_editor"
  }
 }

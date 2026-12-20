@@ -494,7 +494,7 @@
  "js.sil_n_corta": "%{n}.ª silhueta",
  "js.edit_crosses": "2.ª ou 3.ª silhueta",
  "miembros.pasador": "Pino",
- "miembros.pasador_ayuda": "O pino do ombro ou do quadril fica na face onde o membro se une ao torso. Você vê essa face de frente: clique ou arraste = definir o centro do pino · setas = movê-lo 0,1 mm (Shift, 1 mm) · roda = zoom · Shift + arrastar = deslocar. O círculo fica verde se cabe com borda, amarelo se cabe justo e vermelho se não cabe.",
+ "miembros.pasador_ayuda": "O pino do ombro ou do quadril fica na face onde o membro se une ao torso. Você vê essa face de frente: clique ou arraste = definir o centro do pino · setas = movê-lo 0,1 mm (Shift, 1 mm) · M = ímã · H = mapa de calor (os dois medem contra o catálogo aberto) · roda = zoom · Shift + arrastar = deslocar. O círculo fica verde se cabe com borda, amarelo se cabe justo e vermelho se não cabe.",
  "miembros.abrir_el_pasador": "Abrir o pino",
  "pagina.el_mas_ancho": "O mais largo",
  "pagina.posicion_automatica": "Posição automática",
@@ -520,5 +520,16 @@
  "js.pin_guardado_auto": "Pino de %{name}: volta à posição automática.",
  "js.pin_descartado": "Pino de %{name} descartado: o marco da figura mudou.",
  "js.edit_pins": "pino",
- "js.edit_pin_n": "pino de %{n}"
+ "js.edit_pin_n": "pino de %{n}",
+ "pagina.iman": "Ímã",
+ "pagina.mapa_de_calor": "Mapa de calor",
+ "js.pin_catalogo": "Catálogo: %{c}.",
+ "js.pin_iman": "Ímã: ",
+ "js.pin_iman_sin_catalogo": "O ímã precisa de um catálogo aberto.",
+ "js.pin_iman_nada": "O ímã não encontrou nenhum ponto dentro da face.",
+ "js.pin_calor_sin_catalogo": "O mapa de calor precisa de um catálogo aberto.",
+ "js.pin_calor_visible": "Mapa de calor do pino: visível (verde = quase todas as peças do catálogo o aceitam, amarelo = parte, vermelho = nenhuma).",
+ "js.pin_calor_oculto": "Mapa de calor do pino: oculto.",
+ "js.pin_calor_vacio": "O mapa de calor não tem nenhum ponto onde o pino caiba.",
+ "js.pin_mira_falla": "A mira do catálogo não conseguiu medir: %{detail}"
 }

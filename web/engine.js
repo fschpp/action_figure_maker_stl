@@ -179,9 +179,14 @@ def _pack_pose(r):
       return JSON.parse(py.runPython("json.dumps(_s.apply_limb_cut(_proj, **json.loads(_arg)))"));
     },
     // Cara de contacto de un miembro para colocar su pasador (afm.webapi.pin_editor): plano, huella, centro, medidas y punto más ancho.
-    pinEditor(projectText, name) {
-      g.set("_proj", projectText); g.set("_arg", JSON.stringify({ name }));
+    pinEditor(projectText, name, figure = null) {
+      g.set("_proj", projectText); g.set("_arg", JSON.stringify({ name, figure }));
       return JSON.parse(py.runPython("json.dumps(_s.pin_editor(_proj, **json.loads(_arg)))"));
+    },
+    // La mira del catálogo del pasador abierto (afm.webapi.pin_aim): op = "read" | "snap" (el imán) | "heat" (mapa de calor).
+    pinAim(op, uv = null, shaftD = null, headD = null, pre = "") {
+      g.set("_arg", JSON.stringify({ op, uv, shaft_d: shaftD, head_d: headD, pre }));
+      return JSON.parse(py.runPython("json.dumps(_s.pin_aim(**json.loads(_arg)))"));
     },
     // «Achicar» (afm.webapi.pin_fix): el pasador más chico que entra cerca de `uv`; solo geometría, no necesita el STL.
     pinFix(face, uv, shaftD, headD, minWall, loShaft = 0, loHead = 0) {

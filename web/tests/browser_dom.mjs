@@ -75,7 +75,11 @@ self.onmessage = (ev) => {
   if (type === "pin_editor") { const l = JSON.parse(ev.data.project).limbs.find((x) => x.name === ev.data.name); if (!l) throw new Error("sin miembro"); const pc = l.pin_center ? [l.pin_center[0], l.pin_center[2]] : [10, 15];
     return post({ nombre: ev.data.name, tipo: "arm", origin: [0, 0, 0], u: [1, 0, 0], v: [0, 0, 1], normal: [0, 1, 0], outward: [0, -1, 0], face: [{ exterior: [[0, 0], [20, 0], [20, 30], [0, 30], [0, 0]], holes: [] }], area: 600, auto: !l.pin_center,
       center: pc, default: [10, 15], pin: { shaft_d: JSON.parse(ev.data.project).params?.shoulder_pin?.shaft_d ?? 4, shaft_len: 3, head_d: JSON.parse(ev.data.project).params?.shoulder_pin?.head_d ?? 8, head_h: 2 }, clearance: 0.3, min_wall: 0.8, widest: { uv: [10, 15], d: 20 }, reach: null,
-      keys: { shaft_d: "shoulder_pin.shaft_d", head_d: "shoulder_pin.head_d" }, lo_shaft: 1, lo_head: 2 }); }
+      keys: { shaft_d: "shoulder_pin.shaft_d", head_d: "shoulder_pin.head_d" }, lo_shaft: 1, lo_head: 2,
+      aim: catalogo.length ? { catalogo: "ejemplo", lectura: { uv: pc, nivel: "ok", contador: "torsos 3/4 · brazos 17/21", motivo: null } } : null }); }
+  if (type === "pin_aim") { if (!catalogo.length) throw new Error("sin catálogo"); const op = ev.data.op;
+    if (op === "heat") return post({ puntos: { ok: [[8, 10], [9, 10], [8, 11], [9, 11], [10, 10], [10, 11]], aviso: [[8, 12]], no: [[1, 1], [2, 1]] } });
+    return post({ lectura: { uv: op === "snap" ? [12, 15] : ev.data.uv, nivel: "ok", contador: op === "snap" ? "torsos 4/4 · brazos 21/21" : "torsos 3/4 · brazos 17/21", motivo: null }, pedido: ev.data }); }
   if (type === "pin_fix") return post({ proposal: { uv: [6, 15], shaft_d: 2, head_d: 4, room: 12, moved_mm: 0 }, reason: "", room: 12 });
   if (type === "trim_editor") return post({ plano: ev.data.plane, name: "simetría", origin: [0, 0, 0], u: [0, 1, 0], v: [0, 0, 1], normal: [1, 0, 0],
     silueta: [{ exterior: [[-10, 0], [40, 0], [40, 100], [-10, 100]], holes: [] }] });
@@ -1204,6 +1208,57 @@ try {
     // deshacer: el miembro vuelve a «sin pasador elegido» paso a paso
     for (let i = 0; i < 6 && /pasador elegido|automática/.test(await pg.locator("#pin-limb option").first().innerText()) && /elegido/.test(await pg.locator("#pin-limb option").first().innerText()); i++) { await pg.waitForTimeout(350); await pg.click("#undo"); }
     assert.doesNotMatch(await pg.locator("#pin-limb option").first().innerText(), /elegido/);
+    assert.deepEqual(pg.errs, []);
+    await pg.close();
+  });
+
+  await step("pasador con catálogo (MIE-9): contador del catálogo, imán (botón y M), mapa de calor (botón y H) y aviso sin catálogo", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "afm-cat-"));
+    fs.mkdirSync(path.join(dir, "cat"), { recursive: true });
+    fs.writeFileSync(path.join(dir, "cat", "linea.json"), JSON.stringify({ nombre: "ejemplo-100", altura_mm: 100 }));
+    const pg = await pageWith(STUB_WORKER);
+    const info = () => pg.locator("#pin-info").innerText();
+    const clickCanvas = async (fx, fy) => { const b = await pg.locator("#canvas").boundingBox(); await pg.mouse.click(b.x + b.width * fx, b.y + b.height * fy); };
+    await pg.locator("#stl").setInputFiles({ name: "caja.stl", mimeType: "model/stl", buffer: boxStl() });
+    await pg.waitForFunction(() => !document.querySelector("#build").disabled && document.querySelector("#pickinfo").textContent.includes("triángulos"));
+    await pg.click("#pick-arm");
+    for (const [fx, fy] of [[0.4, 0.3], [0.6, 0.3], [0.5, 0.6]]) await clickCanvas(fx, fy);
+    await pg.waitForFunction(() => document.querySelector("#pickinfo").textContent.includes("Plano del brazo definido"));
+    // sin catálogo: el editor anda igual y el imán / el mapa de calor lo explican
+    await pg.click("#pin-open");
+    await pg.locator("#pin-editor").waitFor({ state: "visible" });
+    await pg.waitForFunction(() => document.querySelector("#pin-info").textContent.includes("Posición automática: entra"));
+    assert.doesNotMatch(await info(), /Catálogo:/);
+    await pg.click("#pin-snap");
+    assert.equal(await info(), "El imán necesita un catálogo abierto.");
+    await pg.click("#pin-heat");
+    assert.equal(await info(), "El mapa de calor necesita un catálogo abierto.");
+    await pg.click("#pin-discard");
+    // con catálogo
+    await pg.locator("#cat-dir").setInputFiles(path.join(dir, "cat"));
+    await waitOn(pg, () => document.querySelector("#cat-info").textContent.includes("ejemplo-100"), "el catálogo leído");
+    await pg.click('.paso[data-step="miembros"]'); await pg.click("#pin-open");
+    await pg.locator("#pin-editor").waitFor({ state: "visible" });
+    await pg.waitForFunction(() => document.querySelector("#pin-info").textContent.includes("Catálogo: torsos 3/4 · brazos 17/21."));
+    await pg.click("#pin-snap");
+    await pg.waitForFunction(() => document.querySelector("#pin-info").textContent.startsWith("Imán: Posición elegida: entra"));
+    assert.match(await info(), /Catálogo: torsos 3\/4 · brazos 17\/21\./);
+    // el mapa de calor: se pinta con el color de cada nivel y se apaga con el mismo botón
+    const green = () => pg.evaluate(() => { const c = document.querySelector("#pin-canvas"); const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 1] - d[i] > 50 && d[i + 1] - d[i + 2] > 30 && d[i + 3] > 60) n++; return n; });
+    const before = await green();
+    await pg.click("#pin-heat");
+    await pg.waitForFunction(() => document.querySelector("#pin-info").textContent.startsWith("Mapa de calor del pasador: visible"));
+    assert.equal(await pg.locator("#pin-heat").getAttribute("aria-pressed"), "true");
+    assert.ok((await green()) > before + 300, "los puntos verdes del mapa de calor se ven");
+    await pg.click("#pin-heat");
+    assert.equal(await info(), "Mapa de calor del pasador: oculto.");
+    assert.ok(Math.abs((await green()) - before) < 100, "sin el mapa de calor vuelve a verse como antes");
+    // teclas M y H con el lienzo enfocado
+    await pg.focus("#pin-canvas");
+    await pg.keyboard.press("h");
+    await pg.waitForFunction(() => document.querySelector("#pin-info").textContent.startsWith("Mapa de calor del pasador: visible"));
+    await pg.keyboard.press("m");
+    await pg.waitForFunction(() => document.querySelector("#pin-info").textContent.startsWith("Imán: "));
     assert.deepEqual(pg.errs, []);
     await pg.close();
   });

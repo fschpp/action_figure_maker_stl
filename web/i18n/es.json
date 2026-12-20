@@ -494,7 +494,7 @@
  "js.sil_n_corta": "%{n}.ª silueta",
  "js.edit_crosses": "2.ª o 3.ª silueta",
  "miembros.pasador": "Pasador",
- "miembros.pasador_ayuda": "El pasador del hombro o de la cadera va sobre la cara donde el miembro se une al torso. Se ve esa cara de frente: clic o arrastrar = poner el centro del pasador · flechas = moverlo 0,1 mm (Mayús, 1 mm) · rueda = zoom · Shift + arrastrar = desplazar. El círculo se pinta de verde si entra con borde, amarillo si entra justo y rojo si no entra.",
+ "miembros.pasador_ayuda": "El pasador del hombro o de la cadera va sobre la cara donde el miembro se une al torso. Se ve esa cara de frente: clic o arrastrar = poner el centro del pasador · flechas = moverlo 0,1 mm (Mayús, 1 mm) · M = imán · H = mapa de calor (los dos miden contra el catálogo abierto) · rueda = zoom · Shift + arrastrar = desplazar. El círculo se pinta de verde si entra con borde, amarillo si entra justo y rojo si no entra.",
  "miembros.abrir_el_pasador": "Abrir el pasador",
  "pagina.el_mas_ancho": "El más ancho",
  "pagina.posicion_automatica": "Posición automática",
@@ -520,5 +520,16 @@
  "js.pin_guardado_auto": "Pasador de %{name}: vuelve a la posición automática.",
  "js.pin_descartado": "Pasador de %{name} descartado: cambió el marco de la figura.",
  "js.edit_pins": "pasador",
- "js.edit_pin_n": "pasador de %{n}"
+ "js.edit_pin_n": "pasador de %{n}",
+ "pagina.iman": "Imán",
+ "pagina.mapa_de_calor": "Mapa de calor",
+ "js.pin_catalogo": "Catálogo: %{c}.",
+ "js.pin_iman": "Imán: ",
+ "js.pin_iman_sin_catalogo": "El imán necesita un catálogo abierto.",
+ "js.pin_iman_nada": "El imán no encontró ningún punto dentro de la cara.",
+ "js.pin_calor_sin_catalogo": "El mapa de calor necesita un catálogo abierto.",
+ "js.pin_calor_visible": "Mapa de calor del pasador: visible (verde = lo aceptan casi todas las piezas del catálogo, amarillo = una parte, rojo = ninguna).",
+ "js.pin_calor_oculto": "Mapa de calor del pasador: oculto.",
+ "js.pin_calor_vacio": "El mapa de calor no tiene ningún punto donde entre el pasador.",
+ "js.pin_mira_falla": "La mira del catálogo no pudo medir: %{detail}"
 }

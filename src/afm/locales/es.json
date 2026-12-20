@@ -3291,6 +3291,7 @@
   "sin_soportes_cuelga": "%{n}: tras girar el brazo a %{angulo}° todavía cuelga %{mm} mm bajo el plano",
   "compat_no": "no se pudo guardar el resultado en compat.json: %{detail}",
   "color_no": "no se pudo preparar el color de las piezas: %{detail}",
-  "color_omitida": "«%{pieza}» sin color propio: %{why}"
+  "color_omitida": "«%{pieza}» sin color propio: %{why}",
+  "mira_sin_catalogo": "la mira del pasador necesita un catálogo abierto y el pasador abierto con pin_editor"
  }
 }

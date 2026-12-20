@@ -494,7 +494,7 @@
  "js.sil_n_corta": "silhouette %{n}",
  "js.edit_crosses": "2nd or 3rd silhouette",
  "miembros.pasador": "Pin",
- "miembros.pasador_ayuda": "The shoulder or hip pin goes on the face where the limb joins the torso. You see that face head-on: click or drag = set the pin centre · arrow keys = move it 0.1 mm (Shift, 1 mm) · wheel = zoom · Shift + drag = pan. The circle is green if it fits with margin, yellow if it just fits and red if it does not fit.",
+ "miembros.pasador_ayuda": "The shoulder or hip pin goes on the face where the limb joins the torso. You see that face head-on: click or drag = set the pin centre · arrow keys = move it 0.1 mm (Shift, 1 mm) · M = magnet · H = heat map (both measure against the open catalog) · wheel = zoom · Shift + drag = pan. The circle is green if it fits with margin, yellow if it just fits and red if it does not fit.",
  "miembros.abrir_el_pasador": "Open the pin",
  "pagina.el_mas_ancho": "Widest point",
  "pagina.posicion_automatica": "Automatic position",
@@ -520,5 +520,16 @@
  "js.pin_guardado_auto": "Pin of %{name}: back to the automatic position.",
  "js.pin_descartado": "Pin of %{name} discarded: the figure's frame changed.",
  "js.edit_pins": "pin",
- "js.edit_pin_n": "pin of %{n}"
+ "js.edit_pin_n": "pin of %{n}",
+ "pagina.iman": "Magnet",
+ "pagina.mapa_de_calor": "Heat map",
+ "js.pin_catalogo": "Catalog: %{c}.",
+ "js.pin_iman": "Magnet: ",
+ "js.pin_iman_sin_catalogo": "The magnet needs an open catalog.",
+ "js.pin_iman_nada": "The magnet found no point inside the face.",
+ "js.pin_calor_sin_catalogo": "The heat map needs an open catalog.",
+ "js.pin_calor_visible": "Pin heat map: shown (green = almost every catalog piece accepts it, yellow = some, red = none).",
+ "js.pin_calor_oculto": "Pin heat map: hidden.",
+ "js.pin_calor_vacio": "The heat map has no point where the pin fits.",
+ "js.pin_mira_falla": "The catalog aim could not measure: %{detail}"
 }

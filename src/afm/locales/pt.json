@@ -3291,6 +3291,7 @@
   "sin_soportes_cuelga": "%{n}: depois de girar o braço a %{angulo}° ainda fica %{mm} mm abaixo do plano",
   "compat_no": "não foi possível salvar o resultado em compat.json: %{detail}",
   "color_no": "não foi possível preparar a cor das peças: %{detail}",
-  "color_omitida": "«%{pieza}» sem cor própria: %{why}"
+  "color_omitida": "«%{pieza}» sem cor própria: %{why}",
+  "mira_sin_catalogo": "a mira do pino precisa de um catálogo aberto e do pino aberto com pin_editor"
  }
 }

@@ -786,3 +786,38 @@ def test_pin_fix_proposes_a_smaller_pin_and_needs_no_mesh():
     assert far["proposal"] is None and far["reason"] == "no_toca"
     low = s.pin_fix(face, [3, 3], 5.0, 9.0, 0.8, 5.0, 9.0)
     assert low["proposal"] is None and low["reason"] == "bajo_minimo"
+
+
+def test_pin_aim_reads_the_catalog_for_the_imán_and_the_heat_map(tmp_path):
+    import os
+
+    from afm.project import demo_project
+
+    s = _doll_session()
+    d = demo_project().to_dict()
+    assert s.pin_editor(d, "brazo")["aim"] is None                       # sin catálogo: el editor anda igual, solo sin la mira
+    with pytest.raises(ValueError, match="catálogo"):
+        s.pin_aim("read", [0, 0])
+    root = os.path.join(os.path.dirname(__file__), "..", "catalogo", "ejemplo")
+    files = {}
+    for r, _d, fs in os.walk(root):
+        for fn in fs:
+            with open(os.path.join(r, fn), "rb") as f:
+                files[os.path.relpath(os.path.join(r, fn), root).replace(os.sep, "/")] = f.read()
+    s.add_catalog(files)
+    s.catalog_add(d, "fig_a")
+    s.catalog_add(d, "fig_b")                                             # otra figura con el mismo corte: el catálogo tiene con qué comparar
+    ed = s.pin_editor(d, "brazo", figure="muneco")
+    assert ed["aim"]["catalogo"] and ed["aim"]["lectura"]["nivel"] in ("ok", "aviso", "no")
+    assert "/" in ed["aim"]["lectura"]["contador"] or ed["aim"]["lectura"]["contador"] == ""
+    rd = s.pin_aim("read", ed["center"])["lectura"]
+    assert rd["nivel"] == ed["aim"]["lectura"]["nivel"]
+    snap = s.pin_aim("snap", ed["center"])["lectura"]
+    assert snap is None or (len(snap["uv"]) == 2 and snap["nivel"] in ("ok", "aviso", "no"))
+    heat = s.pin_aim("heat")["puntos"]
+    assert heat and set(heat) <= {"ok", "aviso", "no", "sin_catalogo"} and all(len(p) == 2 for v in heat.values() for p in v)
+    shrunk = s.pin_aim("read", ed["center"], shaft_d=ed["pin"]["shaft_d"] / 2, head_d=ed["pin"]["head_d"] / 2, pre="shoulder_pin")["lectura"]
+    assert shrunk["nivel"] in ("ok", "aviso", "no")                      # mide con el pasador «achicado» sin guardar
+    with pytest.raises(ValueError):
+        s.pin_aim("zzz", ed["center"])
+    s.close()
