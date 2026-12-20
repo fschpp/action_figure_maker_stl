@@ -163,7 +163,7 @@ export function createPolygonEditor(canvas, { onChange = () => {} } = {}) {
     }
     if (poly.length) {
       const bad = poly.length >= 3 && validatePolygon(poly) !== null;
-      ctx.beginPath(); path(poly); ctx.fillStyle = bad ? "#d3333322" : "#e08a0026"; if (poly.length >= 3) ctx.fill();
+      ctx.beginPath(); path(poly); ctx.fillStyle = bad ? "#d3333322" : COLORS.poly + "26"; if (poly.length >= 3) ctx.fill();
       ctx.strokeStyle = bad ? COLORS.bad : COLORS.poly; ctx.lineWidth = 2; poly.length >= 2 ? ctx.stroke() : 0;
       poly.forEach((p, i) => {
         const [x, y] = toScreen(view, p);
@@ -219,6 +219,7 @@ export function createPolygonEditor(canvas, { onChange = () => {} } = {}) {
     clear() { set([]); },
     undo() { if (history.length) { poly = history.pop(); draw(); onChange(poly); } },
     fit,
+    setColor(c) { COLORS.poly = c; draw(); },
     validate: () => validatePolygon(poly),
   };
 }

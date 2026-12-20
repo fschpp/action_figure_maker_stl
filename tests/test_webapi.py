@@ -687,3 +687,54 @@ def test_new_joint_matches_the_desktop_session_and_rejects_bad_planes():
     proj.joints = [Session(Project.from_dict(proj.to_dict())).add_joint("brazo", Session.plane_from_points(pts, "a"))]
     with pytest.raises(ValueError):
         EngineSession.new_joint(proj.to_dict(), "brazo", *pts)                                  # ya tiene articulación
+
+
+def test_limb_editor_serves_the_second_and_third_silhouette_like_the_desktop_session():
+    import numpy as np
+
+    from afm.gui.session import Session
+    from afm.project import Project, demo_project
+
+    s = _doll_session()
+    d = demo_project().to_dict()
+    r2 = s.limb_editor(d, "pierna", propose=True, which=2)
+    r3 = s.limb_editor(d, "pierna", propose=True, which=3)
+    assert r2["which"] == 2 and r2["plane_name"] in ("frente", "costado") and r2["polygon"] == []
+    assert r3["which"] == 3 and r3["plane_name"] == "arriba" and np.allclose(r3["normal"], [0, 0, 1])
+    assert r2["silueta"] and (r2["propuesta"] is None or len(r2["propuesta"]) >= 3)
+    sess = Session(Project.from_dict(d))
+    sess.load(s._stl_path, crown_z=sess.project.crown_z)
+    ref2 = sess.cross_plane("pierna")                                # el mismo plano que el escritorio
+    assert np.allclose(r2["origin"], ref2.origin) and np.allclose(r2["normal"], ref2.normal)
+    with pytest.raises(ValueError, match="which"):
+        s.limb_editor(d, "pierna", which=4)
+    s.close()
+
+
+def test_apply_limb_cut_matches_set_limb_cross_and_cross2():
+    import numpy as np
+
+    from afm.gui.session import Session
+    from afm.project import Project, demo_project
+
+    s = _doll_session()
+    d = demo_project().to_dict()
+    poly = [[-12, 0, 5], [12, 0, 5], [12, 0, 45], [-12, 0, 45]]
+    leg = s.apply_limb_cut(d, "pierna", 2, poly)
+    sess = Session(Project.from_dict(d))
+    sess.load(s._stl_path, crown_z=sess.project.crown_z)
+    sess.set_limb_cross("pierna", np.asarray(poly, float))
+    assert leg == sess.limb("pierna").to_dict() and leg["cross"]["polygon"] == [list(map(float, p)) for p in poly]
+    # con el plano en que se dibujó: se respeta aunque la sesión daría otro (la 3.ª depende de la silueta principal)
+    top = {"origin": [0, 0, 11.0], "normal": [0, 0, 1], "name": "arriba"}
+    arm = s.apply_limb_cut(d, "brazo", 3, [[0, -5, 11], [8, -5, 11], [8, 5, 11], [0, 5, 11]], top)
+    assert arm["cross2"]["plane"]["origin"] == [0.0, 0.0, 11.0] and len(arm["cross2"]["polygon"]) == 4
+    for bad in (1, 4):
+        with pytest.raises(ValueError, match="which"):
+            s.apply_limb_cut(d, "pierna", bad, poly)
+    with pytest.raises(ValueError, match="no tiene un miembro"):
+        s.apply_limb_cut(d, "alas", 2, poly)
+    with pytest.raises(RuntimeError):
+        EngineSession().apply_limb_cut(d, "pierna", 2, poly)
+    json.dumps(leg)
+    s.close()

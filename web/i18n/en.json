@@ -486,5 +486,11 @@
  "js.lista_codo": "Elbow (%{limb})",
  "js.edit_jointPts": "knee / elbow",
  "js.joint_definida_rodilla": "Knee plane of “%{limb}” set: the engine builds the hinge when generating.",
- "js.joint_definida_codo": "Elbow plane of “%{limb}” set: the engine builds the hinge when generating."
+ "js.joint_definida_codo": "Elbow plane of “%{limb}” set: the engine builds the hinge when generating.",
+ "miembros.silueta": "Silhouette",
+ "js.sil_opcion_1": "1st silhouette (limb plane)",
+ "js.sil_opcion_2": "2nd silhouette (perpendicular plane, front view)",
+ "js.sil_opcion_3": "3rd silhouette (top view)",
+ "js.sil_n_corta": "silhouette %{n}",
+ "js.edit_crosses": "2nd or 3rd silhouette"
 }

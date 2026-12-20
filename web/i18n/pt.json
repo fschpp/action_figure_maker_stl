@@ -486,5 +486,11 @@
  "js.lista_codo": "Cotovelo (%{limb})",
  "js.edit_jointPts": "joelho / cotovelo",
  "js.joint_definida_rodilla": "Plano do joelho de «%{limb}» definido: o motor monta a dobradiça ao gerar.",
- "js.joint_definida_codo": "Plano do cotovelo de «%{limb}» definido: o motor monta a dobradiça ao gerar."
+ "js.joint_definida_codo": "Plano do cotovelo de «%{limb}» definido: o motor monta a dobradiça ao gerar.",
+ "miembros.silueta": "Silhueta",
+ "js.sil_opcion_1": "1.ª silhueta (plano do membro)",
+ "js.sil_opcion_2": "2.ª silhueta (plano perpendicular, de frente)",
+ "js.sil_opcion_3": "3.ª silhueta (vista de cima)",
+ "js.sil_n_corta": "%{n}.ª silhueta",
+ "js.edit_crosses": "2.ª ou 3.ª silhueta"
 }

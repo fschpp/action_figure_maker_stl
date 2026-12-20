@@ -486,5 +486,11 @@
  "js.lista_codo": "Codo (%{limb})",
  "js.edit_jointPts": "rodilla / codo",
  "js.joint_definida_rodilla": "Plano de la rodilla de «%{limb}» definido: el motor arma la bisagra al generar.",
- "js.joint_definida_codo": "Plano del codo de «%{limb}» definido: el motor arma la bisagra al generar."
+ "js.joint_definida_codo": "Plano del codo de «%{limb}» definido: el motor arma la bisagra al generar.",
+ "miembros.silueta": "Silueta",
+ "js.sil_opcion_1": "1.ª silueta (plano del miembro)",
+ "js.sil_opcion_2": "2.ª silueta (plano perpendicular, de frente)",
+ "js.sil_opcion_3": "3.ª silueta (vista desde arriba)",
+ "js.sil_n_corta": "%{n}.ª silueta",
+ "js.edit_crosses": "2.ª o 3.ª silueta"
 }

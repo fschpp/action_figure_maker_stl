@@ -169,9 +169,14 @@ def _pack_pose(r):
       return JSON.parse(py.runPython("json.dumps(_s.new_limb_on_symmetry(**json.loads(_arg)))"));
     },
     // Datos del editor de polígonos 2D de un miembro (afm.webapi.limb_editor): plano, fondo, polígono actual y propuesta.
-    limbEditor(projectText, name, propose = true) {
-      g.set("_proj", projectText); g.set("_arg", JSON.stringify({ name, propose }));
+    limbEditor(projectText, name, propose = true, which = 1) {
+      g.set("_proj", projectText); g.set("_arg", JSON.stringify({ name, propose, which }));
       return JSON.parse(py.runPython("json.dumps(_s.limb_editor(_proj, **json.loads(_arg)))"));
+    },
+    // 2.ª / 3.ª silueta de un miembro (afm.webapi.apply_limb_cut): devuelve el miembro completo (LimbSpec) para ponerlo en `project.limbs`.
+    applyLimbCut(projectText, name, which, polygon, plane = null) {
+      g.set("_proj", projectText); g.set("_arg", JSON.stringify({ name, which, polygon, plane }));
+      return JSON.parse(py.runPython("json.dumps(_s.apply_limb_cut(_proj, **json.loads(_arg)))"));
     },
     // Plano y fondo para dibujar un recorte manual (afm.webapi.trim_editor): "simetria" o el nombre de un miembro.
     trimEditor(projectText, plane) {

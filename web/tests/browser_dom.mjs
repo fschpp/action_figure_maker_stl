@@ -67,6 +67,9 @@ self.onmessage = (ev) => {
   if (type === "new_limb") return post({ name: ev.data.name, kind: ev.data.kind, stub: true, points: ev.data.points });
   if (type === "new_limb_sym") return post({ name: ev.data.name, kind: ev.data.kind, stub: true, sym: true, offset: ev.data.offset });
   if (type === "new_head" || type === "new_waist") return post({ plane: { name: type, origin: ev.data.points[0], normal: [0, 0, 1] } });
+  if (type === "limb_editor" && (ev.data.which ?? 1) > 1) { const w = ev.data.which; return post({ nombre: ev.data.name, tipo: "arm", which: w, plane_name: w === 2 ? "frente" : "arriba", origin: [0, 5, 0], u: [1, 0, 0], v: w === 2 ? [0, 0, 1] : [0, 1, 0], normal: w === 2 ? [0, 1, 0] : [0, 0, 1], thickness: null,
+    silueta: [{ exterior: [[-5, -5], [30, -5], [30, 70], [-5, 70]], holes: [] }], polygon: [], propuesta: [[0, 0], [20, 0], [20, 60], [0, 60]], aviso: null }); }
+  if (type === "apply_limb_cut") { const l = JSON.parse(ev.data.project).limbs.find((x) => x.name === ev.data.name); if (!l) throw new Error("sin miembro"); return post({ ...l, [ev.data.which === 2 ? "cross" : "cross2"]: { plane: ev.data.plane, polygon: ev.data.polygon, thickness: 5 } }); }
   if (type === "limb_editor") return post({ nombre: ev.data.name, tipo: "arm", origin: [0, 0, 0], u: [1, 0, 0], v: [0, 0, 1], normal: [0, -1, 0],
     silueta: [{ exterior: [[-5, -5], [30, -5], [30, 70], [-5, 70]], holes: [] }], polygon: [], propuesta: [[0, 0], [20, 0], [20, 60], [0, 60]], aviso: null });
   if (type === "trim_editor") return post({ plano: ev.data.plane, name: "simetría", origin: [0, 0, 0], u: [0, 1, 0], v: [0, 0, 1], normal: [1, 0, 0],
@@ -1083,6 +1086,57 @@ try {
     await pg.click("#undo");
     await pg.waitForFunction(() => document.querySelectorAll("#pl-list li").length === 4);
     assert.deepEqual(await names(), ["brazo", "pierna", "Codo (brazo)", "Rodilla (pierna)"]);
+    assert.deepEqual(pg.errs, []);
+    await pg.close();
+  });
+
+  await step("2.ª y 3.ª silueta por miembro (MIE-7): el selector, un color por silueta, guardado y llegada al motor", async () => {
+    const pg = await pageWith(STUB_WORKER);
+    const info = () => pg.locator("#sil-info").innerText();
+    const clickCanvas = async (fx, fy) => { const b = await pg.locator("#canvas").boundingBox(); await pg.mouse.click(b.x + b.width * fx, b.y + b.height * fy); };
+    await pg.locator("#stl").setInputFiles({ name: "caja.stl", mimeType: "model/stl", buffer: boxStl() });
+    await pg.waitForFunction(() => !document.querySelector("#build").disabled && document.querySelector("#pickinfo").textContent.includes("triángulos"));
+    await pg.click("#pick-arm");
+    for (const [fx, fy] of [[0.4, 0.3], [0.6, 0.3], [0.5, 0.6]]) await clickCanvas(fx, fy);
+    await pg.waitForFunction(() => document.querySelector("#pickinfo").textContent.includes("Plano del brazo definido"));
+    assert.deepEqual(await pg.locator("#sil-which option").allInnerTexts(), ["1.ª silueta (plano del miembro)", "2.ª silueta (plano perpendicular, de frente)", "3.ª silueta (vista desde arriba)"]);
+    // la 2.ª: se abre sobre su plano, con su color, y se guarda aparte de la principal
+    await pg.selectOption("#sil-which", "2");
+    await pg.click("#sil-open");
+    await pg.locator("#sil-editor").waitFor({ state: "visible" });
+    await pg.waitForFunction(() => document.querySelector("#sil-info").textContent.includes("Silueta propuesta para «brazo, 2.ª silueta»"));
+    const colorFor = async () => pg.evaluate(() => { const c = document.querySelector("#sil-canvas"); const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; const n = {}; for (let i = 0; i < d.length; i += 4) if (d[i + 3] === 255) { const k = d[i] + "," + d[i + 1] + "," + d[i + 2]; n[k] = (n[k] || 0) + 1; } return n; });
+    assert.ok((await colorFor())["51,217,255"] > 20, "el trazo de la 2.ª silueta es celeste");
+    await pg.click("#sil-save");
+    await pg.locator("#sil-editor").waitFor({ state: "hidden" });
+    assert.match(await info(), /Silueta de «brazo, 2\.ª silueta» guardada \(4 vértices\)/);
+    assert.equal(await pg.inputValue("#sil-which"), "2");
+    assert.match((await pg.locator("#sil-which option").allInnerTexts())[1], /\(corregida\)$/);
+    assert.doesNotMatch((await pg.locator("#sil-which option").allInnerTexts())[0], /corregida/);
+    assert.doesNotMatch((await pg.locator("#sil-limb option").allInnerTexts())[0], /corregida/, "la principal sigue sin tocar");
+    // la 3.ª
+    await pg.selectOption("#sil-which", "3");
+    await pg.click("#sil-open");
+    await pg.locator("#sil-editor").waitFor({ state: "visible" });
+    await pg.waitForFunction(() => document.querySelector("#sil-info").textContent.includes("Silueta propuesta para «brazo, 3.ª silueta»"));
+    assert.ok((await colorFor())["153,102,255"] > 20, "el trazo de la 3.ª silueta es violeta");
+    await pg.click("#sil-save");
+    await pg.locator("#sil-editor").waitFor({ state: "hidden" });
+    // llegan al motor: el proyecto trae el miembro con las dos siluetas, armadas por el motor sobre el plano en que se dibujaron
+    await pg.click("#build");
+    await pg.waitForFunction(() => !document.querySelector("#result").hidden);
+    const sent = JSON.parse(JSON.parse(await pg.evaluate(() => document.querySelector("#report").textContent.replace(/^[^\n]*\n/, ""))).proyecto);
+    const arm = sent.limbs.find((l) => l.name === "brazo");
+    assert.deepEqual(arm.cross.polygon, [[0, 5, 0], [20, 5, 0], [20, 5, 60], [0, 5, 60]]);
+    assert.deepEqual([arm.cross.plane.name, arm.cross.plane.normal], ["frente", [0, 1, 0]]);
+    assert.deepEqual(arm.cross2.polygon, [[0, 5, 0], [20, 5, 0], [20, 65, 0], [0, 65, 0]]);
+    assert.equal(arm.cross2.plane.name, "arriba");
+    // volver a marcar el plano del brazo invalida sus siluetas (el plano cambió)
+    await pg.click('.paso[data-step="planos"]');
+    await pg.click("#sym-auto");
+    await pg.click("#pick-arm-sym");                       // el brazo pasa a tomar el plano de simetría: sus siluetas ya no valen
+    await pg.click('.paso[data-step="miembros"]');
+    assert.doesNotMatch((await pg.locator("#sil-which option").allInnerTexts()).join("|"), /corregida/);
     assert.deepEqual(pg.errs, []);
     await pg.close();
   });

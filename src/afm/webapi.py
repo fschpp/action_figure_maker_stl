@@ -627,7 +627,7 @@ class EngineSession:
             except ValueError as exc:
                 raise ValueError(tr("web.silueta_no", limb=name, detail=exc)) from exc
 
-    def limb_editor(self, project: str | dict, name: str, propose: bool = True) -> dict:
+    def limb_editor(self, project: str | dict, name: str, propose: bool = True, which: int = 1) -> dict:
         """Datos para el editor de polígonos 2D de la página (M3) del miembro ``name`` del proyecto.
 
         Devuelve el plano del miembro (``origin``, ``u``, ``v``, ``normal``: con ellos la página pasa de (u, v) a 3D),
@@ -635,6 +635,10 @@ class EngineSession:
         de trabajo x ≥ 0 como en la GUI de escritorio), el polígono actual en (u, v) (``polygon``, vacío si el miembro
         no tiene) y, con ``propose``, la propuesta de `autosil` (``propuesta``; ``None`` y ``aviso`` si no hay tramo
         donde el miembro quede separado del tronco, p. ej. el brazo pegado al cuerpo: hay que dibujarlo).
+
+        ``which`` elige la silueta: 1 = la principal (plano del miembro), 2 = la 2.ª (plano perpendicular, normalmente de frente:
+        `Session.cross_plane`) y 3 = la 3.ª (vista desde arriba: `Session.cross2_plane`). Con 2 y 3 también devuelve ``plane_name``
+        (el nombre del plano de dibujo) y ``thickness`` (la de la silueta si ya existe).
         """
         import numpy as np
 
@@ -650,20 +654,62 @@ class EngineSession:
         spec = sess.limb(name)
         if spec is None:
             raise ValueError(tr("web.sin_miembro", name=name))
-        plane = spec.plane
-        out: dict = {"nombre": name, "tipo": spec.kind,
+        if which not in (1, 2, 3):
+            raise ValueError("which tiene que ser 1, 2 o 3")
+        cut = spec.cross if which == 2 else spec.cross2 if which == 3 else None
+        plane = spec.plane if which == 1 else sess.cross_plane(name) if which == 2 else sess.cross2_plane(name)
+        poly_now = spec.polygon if which == 1 else (cut.polygon if cut is not None else [])
+        out: dict = {"nombre": name, "tipo": spec.kind, "which": which, "plane_name": plane.name,
+                     "thickness": None if cut is None else float(cut.thickness),
                      "origin": plane.origin.tolist(), "u": plane.u.tolist(), "v": plane.v.tolist(), "normal": plane.normal.tolist(),
                      "silueta": [{"exterior": g["exterior"].tolist(), "holes": [h.tolist() for h in g["holes"]]}
                                  for g in sess.silhouette(plane)],
-                     "polygon": plane.to_uv(spec.polygon).tolist() if len(spec.polygon) >= 3 else [],
+                     "polygon": plane.to_uv(np.asarray(poly_now, float)).tolist() if len(poly_now) >= 3 else [],
                      "propuesta": None, "aviso": None}
         if propose:
             try:
-                poly = sess.propose_silhouette(name)
+                poly = sess.propose_silhouette(name, cross=which == 2, cross2=which == 3)
                 out["propuesta"] = plane.to_uv(np.asarray(poly, float)).tolist()
             except ValueError as exc:
                 out["aviso"] = str(exc)
         return out
+
+    def apply_limb_cut(self, project: str | dict, name: str, which: int, polygon, plane: dict | None = None) -> dict:
+        """Pone la 2.ª (``which`` = 2) o la 3.ª silueta (3) de ``name`` con ``polygon`` (Nx3, en el marco del proyecto, sobre ``plane`` =
+        ``{"origin", "normal", "name"}``; sin él, el plano que da la sesión: `cross_plane` / `cross2_plane`). Usa `Session.set_limb_cross` /
+        `set_limb_cross2`, así que una pierna con plano de costado y 2.ª silueta de frente queda como en el escritorio (principal simétrica).
+        Devuelve el `LimbSpec.to_dict()` completo del miembro, que la página pone en su lugar de ``project.limbs``."""
+        import numpy as np
+
+        from .gui.session import Session
+        from .limbs import LimbCut
+        from .planes import Plane
+        from .project import Project
+
+        if self._stl_path is None:
+            raise RuntimeError("primero hay que cargar un STL (load_stl)")
+        if which not in (2, 3):
+            raise ValueError("which tiene que ser 2 o 3")
+        data = json.loads(project) if isinstance(project, (str, bytes)) else project
+        proj = Project.from_dict(data)
+        sess = Session(proj)
+        sess.load(self._stl_path, crown_z=proj.crown_z)
+        spec = sess.limb(name)
+        if spec is None:
+            raise ValueError(tr("web.sin_miembro", name=name))
+        poly = np.asarray(polygon, float)
+        if plane is not None:                         # el plano en que se dibujó: no se recalcula (el de la 3.ª depende de la silueta principal)
+            pl = Plane.from_normal(plane["origin"], plane["normal"], plane.get("name") or "")
+            seed = LimbCut(pl, np.zeros((0, 3)))
+            if which == 2:
+                spec.cross = seed
+            else:
+                spec.cross2 = seed
+        if which == 2:
+            sess.set_limb_cross(name, poly)
+        else:
+            sess.set_limb_cross2(name, poly)
+        return spec.to_dict()
 
     def trim_editor(self, project: str | dict, plane: str = "simetria") -> dict:
         """Datos para dibujar un recorte manual (§8.8): plano de dibujo y fondo, como `limb_editor` pero sin polígono.

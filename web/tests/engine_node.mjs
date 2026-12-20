@@ -307,6 +307,16 @@ json.dumps({"mano_std": float(_hand.volume()), "cuerpo": float(_hb.body.volume()
   check(kb.archivos.some((a) => a.endsWith("pantorrilla_izq.stl")) && kb.archivos.some((a) => a.endsWith("muslo_izq.stl")),
     `rodilla con 3 puntos: la pierna se parte en muslo y pantorrilla bajo Pyodide (${((performance.now() - tkn) / 1000).toFixed(1)} s)`);
 
+  // 2.ª y 3.ª silueta (MIE-7): el editor las sirve sobre su plano, `apply_limb_cut` las arma como `Session.set_limb_cross` y «Generar» las usa
+  const c2 = eng.limbEditor(noPoly("leg"), "pierna", true, 2), c3 = eng.limbEditor(noPoly("leg"), "pierna", true, 3);
+  const w2 = c2.propuesta.map(([a, b]) => [0, 1, 2].map((k) => c2.origin[k] + a * c2.u[k] + b * c2.v[k]));
+  const kc = JSON.parse(noPoly("leg")), legCut = eng.applyLimbCut(JSON.stringify(kc), "pierna", 2, w2, { origin: c2.origin, normal: c2.normal, name: c2.plane_name });
+  kc.limbs = kc.limbs.map((l) => (l.name === "pierna" ? legCut : l));
+  const tcr = performance.now(), cb = eng.build(JSON.stringify(kc), {});
+  check(c2.which === 2 && c3.which === 3 && c3.plane_name === "arriba" && /silueta de costado/.test(c3.aviso ?? "") && legCut.cross.polygon.length === w2.length && legCut.extrude === "symmetric"
+    && cb.archivos.some((a) => a.endsWith("pierna_izq.stl")) && rejects(() => eng.applyLimbCut(JSON.stringify(kc), "pierna", 1, w2), /which/),
+    `2.ª silueta: limb_editor (plano «${c2.plane_name}», ${c2.propuesta.length} vértices propuestos) → apply_limb_cut → «Generar» bajo Pyodide (${((performance.now() - tcr) / 1000).toFixed(1)} s); la 3.ª avisa que falta la principal`);
+
   // Editor de polígonos 2D (limb_editor): plano ortonormal, fondo, propuesta de la pierna y aviso legible del brazo.
   const ed = eng.limbEditor(noPoly("leg"), "pierna", true);
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];

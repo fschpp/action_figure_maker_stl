@@ -20,7 +20,7 @@ let ready = null;          // promesa de init (se inicia con el primer uso)
 const MAX_STL_BYTES = 75 * 1024 * 1024;   // = webapi.MAX_STL_BYTES
 let stlBytes = null, projText = null;
 let savedSnap = null;       // lo elegido (`snapEdits`) la última vez que se abrió, se empezó o se guardó el proyecto: null = todavía no hay nada que perder
-const edits = { symPts: null, crown_z: null, front: null, limbs: new Map(), cuts: new Map(), headPts: null, waistPts: null, polys: new Map(), trims: [], params: new Map(), joints: new Map(), jointPts: new Map(), refHeight: null, autoTol: null };   // lo elegido en el visor (puntos crudos) y los parámetros cambiados (clave → valor)
+const edits = { symPts: null, crown_z: null, front: null, limbs: new Map(), cuts: new Map(), headPts: null, waistPts: null, polys: new Map(), trims: [], params: new Map(), joints: new Map(), jointPts: new Map(), crosses: new Map(), refHeight: null, autoTol: null };   // lo elegido en el visor (puntos crudos) y los parámetros cambiados (clave → valor)
 const refFiles = new Map();   // archivos que cita el proyecto (cabeza, mano, pie): nombre → { bytes, sent }; `sent` = ya está en el motor
 const catFiles = new Map();   // carpeta del catálogo: ruta relativa → { bytes, sent } (como `refFiles`: `sent` = ya está en el motor)
 let catBusy = false;       // bajando un catálogo de GitHub
@@ -73,7 +73,7 @@ const send = (type, extra = {}, transfer = []) => new Promise((resolve, reject) 
 });
 // Tras «Cancelar» el worker nuevo arranca vacío: antes de la primera acción que necesita el STL se vuelve a cargar el que tiene
 // la página (`stlBytes`, que ya incluye una reducción si se hizo). Los adjuntos se reenvían al generar (`sendRefs`).
-const NEEDS_STL = new Set(["build", "catalog_add", "catalog_add_options", "decimate_stl", "preview_pose", "frame", "new_limb", "new_limb_sym", "new_head", "new_waist", "limb_editor", "trim_editor"]);
+const NEEDS_STL = new Set(["build", "catalog_add", "catalog_add_options", "decimate_stl", "preview_pose", "frame", "new_limb", "new_limb_sym", "new_head", "new_waist", "limb_editor", "apply_limb_cut", "trim_editor"]);
 let stlStale = false;
 const call = async (type, extra = {}, transfer = []) => {
   if (stlStale && stlBytes && NEEDS_STL.has(type)) {
@@ -209,7 +209,7 @@ function exportOpts() {
 }
 function fingerprint() {
   const e = edits;
-  return JSON.stringify([projText, stlBytes?.length ?? null, e.symPts, e.crown_z, e.front, [...e.limbs], [...e.cuts], e.headPts, e.waistPts, [...e.polys], e.trims, [...e.params], [...e.joints], [...e.jointPts], e.refHeight, e.autoTol, exportOpts(), [...refFiles.keys()]]);
+  return JSON.stringify([projText, stlBytes?.length ?? null, e.symPts, e.crown_z, e.front, [...e.limbs], [...e.cuts], e.headPts, e.waistPts, [...e.polys], e.trims, [...e.params], [...e.joints], [...e.jointPts], [...e.crosses], e.refHeight, e.autoTol, exportOpts(), [...refFiles.keys()]]);
 }
 const isStale = () => builtKey !== null && !running && fingerprint() !== builtKey;
 function stepStates() {
@@ -461,10 +461,10 @@ for (const ev of ["input", "click"]) $("#pm-list").addEventListener(ev, () => { 
 const HISTORY_MAX = 100;
 const hist = { stack: [], i: -1 };
 function snapEdits() { return JSON.stringify({ symPts: edits.symPts, crown_z: edits.crown_z, front: edits.front, limbs: [...edits.limbs], cuts: [...edits.cuts], headPts: edits.headPts,
-  waistPts: edits.waistPts, polys: [...edits.polys], trims: edits.trims, params: [...edits.params], joints: [...edits.joints], jointPts: [...edits.jointPts], refHeight: edits.refHeight, autoTol: edits.autoTol }); }
-const EDIT_KEYS = ["symPts", "crown_z", "front", "limbs", "cuts", "headPts", "waistPts", "polys", "trims", "params", "joints", "jointPts", "refHeight", "autoTol"];
+  waistPts: edits.waistPts, polys: [...edits.polys], trims: edits.trims, params: [...edits.params], joints: [...edits.joints], jointPts: [...edits.jointPts], crosses: [...edits.crosses], refHeight: edits.refHeight, autoTol: edits.autoTol }); }
+const EDIT_KEYS = ["symPts", "crown_z", "front", "limbs", "cuts", "headPts", "waistPts", "polys", "trims", "params", "joints", "jointPts", "crosses", "refHeight", "autoTol"];
 const editLabel = (k) => ({ symPts: t("js.edit_symPts"), crown_z: t("js.edit_crown_z"), front: t("js.edit_front"), limbs: t("js.edit_limbs"), cuts: t("js.edit_cuts"), headPts: t("js.edit_headPts"),
-  waistPts: t("js.edit_waistPts"), polys: t("js.edit_polys"), trims: t("js.edit_trims"), params: t("js.edit_params"), joints: t("js.edit_joints"), jointPts: t("js.edit_jointPts"), refHeight: t("js.edit_refHeight"), autoTol: t("js.edit_autoTol") })[k];
+  waistPts: t("js.edit_waistPts"), polys: t("js.edit_polys"), trims: t("js.edit_trims"), params: t("js.edit_params"), joints: t("js.edit_joints"), jointPts: t("js.edit_jointPts"), crosses: t("js.edit_crosses"), refHeight: t("js.edit_refHeight"), autoTol: t("js.edit_autoTol") })[k];
 function describeEdit(prev, next) {
   const a = JSON.parse(prev), b = JSON.parse(next), same = (k) => JSON.stringify(a[k]) === JSON.stringify(b[k]);
   const k = EDIT_KEYS.find((x) => !same(x));
@@ -512,7 +512,7 @@ function drawEditPlanes(oldNames = []) {
   renderPlaneList();
 }
 function applyEdits(d, oldNames) {
-  Object.assign(edits, { symPts: d.symPts, crown_z: d.crown_z, front: d.front, headPts: d.headPts, waistPts: d.waistPts, limbs: new Map(d.limbs), cuts: new Map(d.cuts ?? []), polys: new Map(d.polys), trims: d.trims, params: new Map(d.params ?? []), joints: new Map(d.joints ?? []), jointPts: new Map(d.jointPts ?? []), refHeight: d.refHeight ?? null, autoTol: d.autoTol ?? null });
+  Object.assign(edits, { symPts: d.symPts, crown_z: d.crown_z, front: d.front, headPts: d.headPts, waistPts: d.waistPts, limbs: new Map(d.limbs), cuts: new Map(d.cuts ?? []), polys: new Map(d.polys), trims: d.trims, params: new Map(d.params ?? []), joints: new Map(d.joints ?? []), jointPts: new Map(d.jointPts ?? []), crosses: new Map(d.crosses ?? []), refHeight: d.refHeight ?? null, autoTol: d.autoTol ?? null });
   drawEditPlanes(oldNames);
   const base = (() => { try { return JSON.parse(projText ?? "{}"); } catch { return {}; } })();
   $("#front").value = edits.front ?? base.front ?? "+Y";
@@ -521,7 +521,7 @@ function applyEdits(d, oldNames) {
 // Vuelve a empezar (STL nuevo, proyecto abierto o nuevo): borra lo elegido y el historial.
 function resetEdits() {
   const old = [...edits.limbs.keys()];
-  applyEdits({ symPts: null, crown_z: null, front: null, headPts: null, waistPts: null, limbs: [], cuts: [], polys: [], trims: [], params: [], joints: [], jointPts: [], refHeight: null, autoTol: null }, old);
+  applyEdits({ symPts: null, crown_z: null, front: null, headPts: null, waistPts: null, limbs: [], cuts: [], polys: [], trims: [], params: [], joints: [], jointPts: [], crosses: [], refHeight: null, autoTol: null }, old);
   resetHistory(); savedSnap = snapEdits(); renderShell();
 }
 function stepHistory(dir) {
@@ -573,12 +573,12 @@ window.addEventListener("afm-lang", () => {
   $("#pm-list").replaceChildren(); paramSig = null;       // etiquetas, ayudas y grupos de los parámetros
   jointInfo = null; jointSig = null; renderJoints(); loadJoints();       // los textos de los tipos de articulación vienen del motor, en su idioma
   send("set_lang", { lang: getLang() }).catch(() => {});       // el motor habla el mismo idioma (un worker nuevo lo recibe en `init`)
-  renderProjNote(); renderLogToggle(); renderHalf(); renderPlaneList();
+  renderProjNote(); renderLogToggle(); renderHalf(); renderPlaneList(); fillSilWhich();
   sync();      // lo que escribe el código y se rehace solo: pistas de «Generar», archivos citados, perfiles, parámetros, catálogo, riel, deshacer…
 });
 initI18n();
 // Si los textos llegan después del primer dibujo (conexión lenta o equipo ocupado), lo que el código ya escribió quedaba con la clave: se rehace al estar listos.
-whenReady().then(() => { $("#pm-list").replaceChildren(); paramSig = null; renderJoints(); loadJoints(); renderProjNote(); renderLogToggle(); renderHalf(); renderPlaneList(); sync(); });
+whenReady().then(() => { $("#pm-list").replaceChildren(); paramSig = null; renderJoints(); loadJoints(); renderProjNote(); renderLogToggle(); renderHalf(); renderPlaneList(); fillSilWhich(); sync(); });
 
 // --- Cambios sin guardar (HDR-5, VIS-9): título con el nombre del proyecto y «*», aviso al cerrar la pestaña y confirmación antes de descartar ---
 // Lo que se puede perder es lo elegido en la página (planos, siluetas, recortes, parámetros, altura): lo que ya estaba en el proyecto abierto no.
@@ -1017,7 +1017,7 @@ async function projectWithPicksCore() {
   // viaja crudo y se convierte con la altura nueva más abajo.
   const h0 = base.params?.ref_height ?? 100, rescaled = edits.refHeight != null && Math.abs(edits.refHeight - h0) > 1e-9;
   if (rescaled) base = JSON.parse(await call("scale_project", { project: projText, ref_height: edits.refHeight }));
-  const picked = edits.symPts || edits.limbs.size || edits.cuts.size || edits.jointPts.size || edits.headPts || edits.waistPts || edits.polys.size || edits.trims.length;
+  const picked = edits.symPts || edits.limbs.size || edits.cuts.size || edits.jointPts.size || edits.crosses.size || edits.headPts || edits.waistPts || edits.polys.size || edits.trims.length;
   if (!picked && edits.crown_z == null && !edits.front) return rescaled ? JSON.stringify(base, null, 2) : projText;
   if (stlInfo && stlInfo.z_arriba === false) throw new Error(t("js.stl_sin_z"));
   const crown = edits.crown_z ?? base.crown_z ?? null;
@@ -1044,6 +1044,13 @@ async function projectWithPicksCore() {
     if (key !== frameKey(base)) { edits.polys.delete(name); log(t("js.silueta_descartada", { name })); continue; }
     const l = merged.limbs.find((x) => x.name === name);
     if (l) { l.polygon = polygon; l.auto = false; }
+  }
+  // 2.ª y 3.ª silueta (MIE-7): las arma el motor con las mismas funciones del escritorio (`set_limb_cross` / `set_limb_cross2`) sobre el plano en que se dibujaron.
+  for (const [k, c] of [...edits.crosses]) {
+    if (c.key !== frameKey(base)) { edits.crosses.delete(k); log(t("js.silueta_descartada", { name: silLabel(c.name, c.which) })); continue; }
+    const i = (merged.limbs ?? []).findIndex((x) => x.name === c.name);
+    if (i < 0) { edits.crosses.delete(k); continue; }
+    merged.limbs[i] = await call("apply_limb_cut", { project: JSON.stringify(merged), name: c.name, which: c.which, polygon: c.polygon, plane: c.plane });
   }
   // Recortes manuales (también en el marco de la figura): se suman a los que ya trae el proyecto y caducan igual.
   for (const tm of [...edits.trims]) {
@@ -1113,7 +1120,7 @@ for (const [id, kind, name] of [["pick-arm", "arm", "brazo"], ["pick-leg", "leg"
     if (!viewer) return;
     $("#pickinfo").textContent = kind === "arm" ? t("js.brazo_3clics") : t("js.pierna_3clics");
     viewer.startPicking(3, (pts) => {
-      try { viewer.showPlane(planeFromPoints(...pts, name), 0xf5a83f, name); edits.limbs.set(name, { kind, pts }); edits.polys.delete(name); fillSilLimbs(); renderPlaneList(); $("#pickinfo").textContent = t("js.plano_miembro_definido", { name }); }
+      try { viewer.showPlane(planeFromPoints(...pts, name), 0xf5a83f, name); edits.limbs.set(name, { kind, pts }); dropSils(name); fillSilLimbs(); renderPlaneList(); $("#pickinfo").textContent = t("js.plano_miembro_definido", { name }); }
       catch (e) { $("#pickinfo").textContent = e.message; }
     }, kind);
   });
@@ -1163,7 +1170,7 @@ for (const [id, kind, name] of [["pick-arm-sym", "arm", "brazo"], ["pick-leg-sym
     if (!viewer) return;
     if (!hasSymmetry()) { $("#pickinfo").textContent = t("js.primero_simetria"); return; }
     viewer.cancelPicking(); viewer.clearMarkers();
-    edits.limbs.set(name, { kind, sym: true }); edits.cuts.delete(name); edits.polys.delete(name);
+    edits.limbs.set(name, { kind, sym: true }); edits.cuts.delete(name); dropSils(name);
     drawSymLimb(name); fillSilLimbs(); renderPlaneList();
     $("#pickinfo").textContent = t("js.plano_desde_simetria", { name, mm: DEFAULT_CUT_MM[kind] });
   });
@@ -1242,7 +1249,7 @@ function renderFloorInputs() {
 function planeEntries() {
   const list = [];
   if (edits.symPts) list.push({ key: "sim", label: t("js.lista_simetria"), color: "#3fa9f5", remove() { edits.symPts = null; applyHalf(); } });
-  for (const name of edits.limbs.keys()) list.push({ key: name, label: name, color: "#f5a83f", remove() { edits.limbs.delete(name); edits.cuts.delete(name); edits.polys.delete(name); fillSilLimbs(); } });
+  for (const name of edits.limbs.keys()) list.push({ key: name, label: name, color: "#f5a83f", remove() { edits.limbs.delete(name); edits.cuts.delete(name); dropSils(name); fillSilLimbs(); } });
   if (edits.headPts) list.push({ key: "headPts", label: t("js.lista_cuello"), color: "#6fb7ff", remove() { edits.headPts = null; } });
   if (edits.waistPts) list.push({ key: "waistPts", label: t("js.lista_cintura"), color: "#7bd88f", remove() { edits.waistPts = null; } });
   for (const [limb, { kind }] of edits.jointPts) list.push({ key: jointKey(limb), label: t(kind === "knee" ? "js.lista_rodilla" : "js.lista_codo", { limb }), color: "#c77dff", remove() { edits.jointPts.delete(limb); drawnJoints.delete(jointKey(limb)); } });
@@ -1280,26 +1287,39 @@ function limbNames() {
   try { for (const l of JSON.parse(projText ?? "{}").limbs ?? []) names.add(l.name); } catch { /* proyecto inválido: se avisa al generar */ }
   return [...names];
 }
+// Siluetas del miembro (MIE-7): 1 = principal (el plano del miembro), 2 = la de frente, 3 = la de arriba; un color por cada una, como el escritorio.
+const SIL_COLORS = { 1: "#ffcc33", 2: "#33d9ff", 3: "#9966ff" };
+const silLabel = (name, which) => (which === 1 ? name : `${name}, ${t("js.sil_n_corta", { n: which })}`);
+const crossKey = (name, which) => `${name}#${which}`;
+function dropSils(name) { edits.polys.delete(name); for (const [k, c] of [...edits.crosses]) if (c.name === name) edits.crosses.delete(k); }
+function fillSilWhich() {
+  const sel = $("#sil-which"), keep = sel.value || "1", name = $("#sil-limb").value;
+  sel.replaceChildren(...[1, 2, 3].map((w) => new Option([t("js.sil_opcion_1"), t("js.sil_opcion_2"), t("js.sil_opcion_3")][w - 1] + ((w === 1 ? edits.polys.has(name) : edits.crosses.has(crossKey(name, w))) ? t("js.corregida") : ""), String(w))));
+  sel.value = keep;
+}
 function fillSilLimbs() {
   fillTrimSelects(); renderCutBox();
   const sel = $("#sil-limb"), keep = sel.value, names = limbNames();
   sel.replaceChildren(...names.map((n) => new Option(n + (edits.polys.has(n) ? t("js.corregida") : ""), n)));
   sel.value = names.includes(keep) ? keep : (names[0] ?? "");
+  fillSilWhich();
 }
+$("#sil-limb").addEventListener("change", fillSilWhich);
 $("#sil-open").addEventListener("click", () => {
   if (!stlBytes || !projText) { silInfo(t("js.sil_cargar")); return; }
-  const name = $("#sil-limb").value;
+  const name = $("#sil-limb").value, which = Number($("#sil-which").value) || 1, shown = silLabel(name, which);
   if (!name) { silInfo(t("js.sil_sin_miembros")); return; }
   run(async () => {
     const project = await projectWithPicks();
-    const d = await call("limb_editor", { project, name, propose: true });
+    const d = await call("limb_editor", { project, name, propose: true, which });
     const { createPolygonEditor } = await import("./polygon-editor.js");
     silEditor ??= createPolygonEditor($("#sil-canvas"), { onChange: (poly) => { const bad = poly.length >= 3 ? silEditor.validate() : null; silInfo(bad ?? t("js.vertices", { n: poly.length })); } });
-    silCur = { name, plane: { origin: d.origin, u: d.u, v: d.v }, key: frameKey(JSON.parse(projText)), proposal: d.propuesta, bg: d.silueta };
-    const edited = edits.polys.has(name);
+    silCur = { name, which, shown, plane: { origin: d.origin, u: d.u, v: d.v }, planeDef: { origin: d.origin, normal: d.normal, name: d.plane_name }, key: frameKey(JSON.parse(projText)), proposal: d.propuesta, bg: d.silueta };
+    const edited = which === 1 ? edits.polys.has(name) : edits.crosses.has(crossKey(name, which));
+    silEditor.setColor(SIL_COLORS[which]);
     silEditor.load({ silueta: d.silueta, polygon: d.polygon.length ? d.polygon : (d.propuesta ?? []) });
     $("#sil-editor").hidden = false;
-    silInfo(d.aviso ? t("js.sil_no_propone", { name, detail: d.aviso }) : edited ? t("js.sil_corregida", { name }) : d.polygon.length ? t("js.sil_del_proyecto", { name }) : t("js.sil_propuesta", { name }));
+    silInfo(d.aviso ? t("js.sil_no_propone", { name: shown, detail: d.aviso }) : edited ? t("js.sil_corregida", { name: shown }) : d.polygon.length ? t("js.sil_del_proyecto", { name: shown }) : t("js.sil_propuesta", { name: shown }));
   });
 });
 $("#sil-propose").addEventListener("click", () => {
@@ -1322,9 +1342,11 @@ $("#sil-save").addEventListener("click", async () => {
   const bad = silEditor.validate();
   if (bad) { silInfo(bad); return; }
   const { uvToWorld } = await import("./polygon-editor.js");
-  edits.polys.set(silCur.name, { key: silCur.key, polygon: uvToWorld(silCur.plane, silEditor.getPolygon()) });
-  $("#sil-editor").hidden = true; $("#sil-limb").value = silCur.name; fillSilLimbs();
-  silInfo(t("js.sil_guardada", { name: silCur.name, n: edits.polys.get(silCur.name).polygon.length }));
+  const polygon = uvToWorld(silCur.plane, silEditor.getPolygon());
+  if (silCur.which === 1) edits.polys.set(silCur.name, { key: silCur.key, polygon });
+  else edits.crosses.set(crossKey(silCur.name, silCur.which), { name: silCur.name, which: silCur.which, key: silCur.key, polygon, plane: silCur.planeDef });
+  $("#sil-editor").hidden = true; $("#sil-limb").value = silCur.name; fillSilLimbs(); $("#sil-which").value = String(silCur.which);
+  silInfo(t("js.sil_guardada", { name: silCur.shown, n: polygon.length }));
   silCur = null;
 });
 $("#sil-discard").addEventListener("click", () => { $("#sil-editor").hidden = true; silCur = null; silInfo(t("js.cambios_descartados")); });
@@ -1405,7 +1427,7 @@ function applyHeight() {
   if (!projText) { info(t("js.altura_cargar")); return; }
   if (!Number.isFinite(mm) || mm < HEIGHT_RANGE[0] || mm > HEIGHT_RANGE[1]) { info(t("js.altura_rango", { min: HEIGHT_RANGE[0], max: HEIGHT_RANGE[1] })); $("#fig-h").value = edits.refHeight ?? baseHeight(); return; }
   edits.refHeight = Math.abs(mm - baseHeight()) < 1e-9 ? null : mm;
-  info(t("js.altura_figura", { mm }) + (edits.polys.size || edits.trims.length ? t("js.altura_marco") : ""));
+  info(t("js.altura_figura", { mm }) + (edits.polys.size || edits.crosses.size || edits.trims.length ? t("js.altura_marco") : ""));
   renderShell();
 }
 // --- «Corregir tolerancias automáticamente» (GEN-3): casilla de «Generar»; el motor acorta el vástago (o achica la cabeza) del pasador de cadera si las dos cabezas no dejan la holgura ---
