@@ -711,6 +711,73 @@ class EngineSession:
             sess.set_limb_cross2(name, poly)
         return spec.to_dict()
 
+    def pin_editor(self, project: str | dict, name: str) -> dict:
+        """Datos para colocar el pasador del miembro ``name`` sobre su cara de contacto (MIE-9), como el modo PIN del escritorio.
+
+        Devuelve el plano de la cara (``origin``, ``u``, ``v``, ``normal`` = hacia el torso, ``outward``), la huella de la cara en (u, v)
+        (``face``: polígonos ``{exterior, holes}``), el centro del pasador (``center``, (u, v); ``auto`` si lo propone el programa y no el
+        proyecto), el que propondría el programa (``default``), las medidas del pasador (``pin``) con la holgura y la pared mínima, el
+        punto más ancho de la cara (``widest``), el aviso de cruce con el pasador del espejo (``reach``, mm o ``None``) y los mínimos
+        de la herramienta (``lo_shaft``, ``lo_head``) y las claves de parámetro que cambia «achicar» (``keys``).
+        """
+        import numpy as np
+
+        from .gui.controller import PARAM_FIELDS
+        from .gui.session import Session
+        from .pin_ghost import widest_point
+        from .project import Project
+
+        if self._stl_path is None:
+            raise RuntimeError("primero hay que cargar un STL (load_stl)")
+        data = json.loads(project) if isinstance(project, (str, bytes)) else project
+        sess = Session(Project.from_dict(data))
+        sess.load(self._stl_path, crown_z=sess.project.crown_z)
+        spec = sess.limb(name)
+        if spec is None:
+            raise ValueError(tr("web.sin_miembro", name=name))
+        if len(spec.polygon) < 3:                      # sin silueta: la propone `autosil`, como al generar
+            try:
+                sess.propose_silhouette(name)
+            except ValueError as exc:
+                raise ValueError(tr("web.silueta_no", limb=name, detail=exc)) from exc
+        prev = sess.pin_preview(name, allow_small=True)
+        pl, pin, prm = prev.plane, sess.pin_spec(name), sess.project.params
+        pre = "hip_pin" if spec.kind == "leg" else "shoulder_pin"
+        lo = {f[0]: f[2] for f in PARAM_FIELDS}
+        wuv, wd = widest_point(prev.shape)
+        geoms = list(prev.shape.geoms) if hasattr(prev.shape, "geoms") else [prev.shape]
+        face = [{"exterior": [list(map(float, c)) for c in g.exterior.coords],
+                 "holes": [[list(map(float, c)) for c in h.coords] for h in g.interiors]}
+                for g in geoms if g.geom_type == "Polygon" and not g.is_empty]
+        center = prev.project(np.asarray(spec.pin_center, float) if spec.pin_center is not None else prev.default_center)
+        return {"nombre": name, "tipo": spec.kind, "origin": pl.origin.tolist(), "u": pl.u.tolist(), "v": pl.v.tolist(),
+                "normal": pl.normal.tolist(), "outward": np.asarray(prev.face.outward, float).tolist(),
+                "face": face, "area": float(prev.face.area), "auto": spec.pin_center is None,
+                "center": [float(x) for x in center], "default": [float(x) for x in prev.project(prev.default_center)],
+                "pin": {"shaft_d": float(pin.shaft_d), "shaft_len": float(pin.shaft_len), "head_d": float(pin.head_d), "head_h": float(pin.head_h)},
+                "clearance": float(prm.clearance), "min_wall": float(prm.min_wall),
+                "widest": {"uv": [float(x) for x in wuv], "d": float(wd)},
+                "reach": sess.pin_reach_margin(name),
+                "keys": {"shaft_d": f"{pre}.shaft_d", "head_d": f"{pre}.head_d"},
+                "lo_shaft": float(lo[f"{pre}.shaft_d"]), "lo_head": float(lo[f"{pre}.head_d"])}
+
+    def pin_fix(self, face: list, uv, shaft_d: float, head_d: float, min_wall: float, lo_shaft: float = 0.0, lo_head: float = 0.0) -> dict:
+        """«Achicar»: qué pasador más chico entraría cerca de ``uv`` de la cara ``face`` (la de `pin_editor`), con `pin_ghost.propose_smaller_pin`.
+        No necesita el STL. Devuelve ``{"proposal": {uv, shaft_d, head_d, room, moved_mm} | None, "reason", "room"}``."""
+        from shapely.geometry import Polygon
+        from shapely.ops import unary_union
+
+        from .params import PinSpec
+        from .pin_ghost import propose_smaller_pin
+
+        shape = unary_union([Polygon(g["exterior"], g.get("holes") or []).buffer(0) for g in face])
+        res = propose_smaller_pin(shape, (float(uv[0]), float(uv[1])), PinSpec(float(shaft_d), 0.0, float(head_d), 0.0), float(min_wall),
+                                  float(lo_shaft), float(lo_head))
+        pr = res.proposal
+        return {"proposal": None if pr is None else {"uv": [float(pr.uv[0]), float(pr.uv[1])], "shaft_d": float(pr.shaft_d), "head_d": float(pr.head_d),
+                                                       "room": float(pr.room), "moved_mm": float(pr.moved_mm)},
+                "reason": res.reason, "room": float(res.room)}
+
     def trim_editor(self, project: str | dict, plane: str = "simetria") -> dict:
         """Datos para dibujar un recorte manual (§8.8): plano de dibujo y fondo, como `limb_editor` pero sin polígono.
 

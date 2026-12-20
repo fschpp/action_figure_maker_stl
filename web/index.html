@@ -50,6 +50,17 @@
         </details>
         <div class="viewer-wrap"><canvas id="canvas" width="640" height="480"></canvas></div>
       </section>
+      <div id="pin-editor" class="editor2d" hidden>
+        <canvas id="pin-canvas" width="640" height="480" tabindex="0"></canvas>
+        <div class="barra">
+          <button id="pin-widest" data-i18n="pagina.el_mas_ancho">El más ancho</button>
+          <button id="pin-reset" data-i18n="pagina.posicion_automatica">Posición automática</button>
+          <button id="pin-shrink" data-i18n="pagina.achicar_el_pasador" hidden>Achicar el pasador</button>
+          <button id="pin-fit" data-i18n="pagina.encuadrar">Encuadrar</button>
+          <button id="pin-save" data-i18n="pagina.usar_este_pasador">Usar este pasador</button>
+          <button id="pin-discard" data-i18n="pagina.descartar_los_cambios">Descartar los cambios</button>
+        </div>
+      </div>
       <div id="sil-editor" class="editor2d" hidden>
         <canvas id="sil-canvas" width="640" height="480"></canvas>
         <div class="barra">
@@ -161,6 +172,13 @@
         <button id="sil-open" data-i18n="miembros.abrir_el_editor">Abrir el editor</button>
       </div>
       <p id="sil-info" aria-live="polite"></p>
+      <h3 data-i18n="miembros.pasador">Pasador</h3>
+      <p class="hint" data-i18n="miembros.pasador_ayuda">El pasador del hombro o de la cadera va sobre la cara donde el miembro se une al torso. Se ve esa cara de frente: clic o arrastrar = poner el centro del pasador · flechas = moverlo 0,1 mm (Mayús, 1 mm) · rueda = zoom · Shift + arrastrar = desplazar. El círculo se pinta de verde si entra con borde, amarillo si entra justo y rojo si no entra.</p>
+      <div class="barra">
+        <label><span data-i18n="miembros.miembro">Miembro</span> <select id="pin-limb"></select></label>
+        <button id="pin-open" data-i18n="miembros.abrir_el_pasador">Abrir el pasador</button>
+      </div>
+      <p id="pin-info" aria-live="polite"></p>
         </section>
         <p class="needs-stl hint" data-i18n="miembros.primero_carga_un_stl">Primero cargá un STL en el paso «Figura».</p>
       </div>

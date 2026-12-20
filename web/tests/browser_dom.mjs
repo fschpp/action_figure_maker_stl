@@ -72,6 +72,11 @@ self.onmessage = (ev) => {
   if (type === "apply_limb_cut") { const l = JSON.parse(ev.data.project).limbs.find((x) => x.name === ev.data.name); if (!l) throw new Error("sin miembro"); return post({ ...l, [ev.data.which === 2 ? "cross" : "cross2"]: { plane: ev.data.plane, polygon: ev.data.polygon, thickness: 5 } }); }
   if (type === "limb_editor") return post({ nombre: ev.data.name, tipo: "arm", origin: [0, 0, 0], u: [1, 0, 0], v: [0, 0, 1], normal: [0, -1, 0],
     silueta: [{ exterior: [[-5, -5], [30, -5], [30, 70], [-5, 70]], holes: [] }], polygon: [], propuesta: [[0, 0], [20, 0], [20, 60], [0, 60]], aviso: null });
+  if (type === "pin_editor") { const l = JSON.parse(ev.data.project).limbs.find((x) => x.name === ev.data.name); if (!l) throw new Error("sin miembro"); const pc = l.pin_center ? [l.pin_center[0], l.pin_center[2]] : [10, 15];
+    return post({ nombre: ev.data.name, tipo: "arm", origin: [0, 0, 0], u: [1, 0, 0], v: [0, 0, 1], normal: [0, 1, 0], outward: [0, -1, 0], face: [{ exterior: [[0, 0], [20, 0], [20, 30], [0, 30], [0, 0]], holes: [] }], area: 600, auto: !l.pin_center,
+      center: pc, default: [10, 15], pin: { shaft_d: JSON.parse(ev.data.project).params?.shoulder_pin?.shaft_d ?? 4, shaft_len: 3, head_d: JSON.parse(ev.data.project).params?.shoulder_pin?.head_d ?? 8, head_h: 2 }, clearance: 0.3, min_wall: 0.8, widest: { uv: [10, 15], d: 20 }, reach: null,
+      keys: { shaft_d: "shoulder_pin.shaft_d", head_d: "shoulder_pin.head_d" }, lo_shaft: 1, lo_head: 2 }); }
+  if (type === "pin_fix") return post({ proposal: { uv: [6, 15], shaft_d: 2, head_d: 4, room: 12, moved_mm: 0 }, reason: "", room: 12 });
   if (type === "trim_editor") return post({ plano: ev.data.plane, name: "simetría", origin: [0, 0, 0], u: [0, 1, 0], v: [0, 0, 1], normal: [1, 0, 0],
     silueta: [{ exterior: [[-10, 0], [40, 0], [40, 100], [-10, 100]], holes: [] }] });
   if (type === "preview_pose") {
@@ -1137,6 +1142,68 @@ try {
     await pg.click("#pick-arm-sym");                       // el brazo pasa a tomar el plano de simetría: sus siluetas ya no valen
     await pg.click('.paso[data-step="miembros"]');
     assert.doesNotMatch((await pg.locator("#sil-which option").allInnerTexts()).join("|"), /corregida/);
+    assert.deepEqual(pg.errs, []);
+    await pg.close();
+  });
+
+  await step("pasador del hombro (MIE-9): clic, flechas, el más ancho, achicar, guardar, deshacer y llegada al motor", async () => {
+    const pg = await pageWith(STUB_WORKER);
+    const info = () => pg.locator("#pin-info").innerText();
+    const clickCanvas = async (fx, fy) => { const b = await pg.locator("#canvas").boundingBox(); await pg.mouse.click(b.x + b.width * fx, b.y + b.height * fy); };
+    await pg.locator("#stl").setInputFiles({ name: "caja.stl", mimeType: "model/stl", buffer: boxStl() });
+    await pg.waitForFunction(() => !document.querySelector("#build").disabled && document.querySelector("#pickinfo").textContent.includes("triángulos"));
+    await pg.click("#pick-arm");
+    for (const [fx, fy] of [[0.4, 0.3], [0.6, 0.3], [0.5, 0.6]]) await clickCanvas(fx, fy);
+    await pg.waitForFunction(() => document.querySelector("#pickinfo").textContent.includes("Plano del brazo definido"));
+    await pg.click("#pin-open");
+    await pg.locator("#pin-editor").waitFor({ state: "visible" });
+    await pg.waitForFunction(() => document.querySelector("#pin-info").textContent.includes("Posición automática: entra"));
+    assert.match(await info(), /Pasador de brazo: cara de 600 mm²\./);
+    assert.equal(await pg.locator("#vista").isHidden(), true, "el editor del pasador ocupa el lugar del visor");
+    const canvas = async (fx, fy) => { const b = await pg.locator("#pin-canvas").boundingBox(); await pg.mouse.click(b.x + b.width * fx, b.y + b.height * fy); };
+    // la cara de 20×30 mm se encuadra con 36 px de margen en 640×480: 13,6 px/mm, el centro (10; 15) en el medio del lienzo
+    await canvas(0.18, 0.5);                                           // 5 mm por fuera del borde: el vástago de Ø4 ni lo roza
+    await pg.waitForFunction(() => document.querySelector("#pin-info").textContent.includes("No se movió: el vástago no toca la cara."));
+    await canvas(0.33, 0.5);                                           // a unos 1 mm del borde: sobresale
+    await pg.waitForFunction(() => /Posición elegida: no entra: el vástago de Ø4 mm sobresale/.test(document.querySelector("#pin-info").textContent));
+    await pg.waitForFunction(() => !document.querySelector("#pin-shrink").hidden);
+    assert.equal(await pg.locator("#pin-shrink").innerText(), "Achicar a Ø2 mm (cabeza Ø4 mm)");
+    await pg.keyboard.press("Shift+ArrowRight");                       // 1 mm hacia adentro
+    await pg.waitForFunction(() => /Posición elegida: (entra justo|entra:)/.test(document.querySelector("#pin-info").textContent));
+    assert.equal(await pg.locator("#pin-shrink").isHidden(), true);
+    await pg.click("#pin-widest");
+    await pg.waitForFunction(() => document.querySelector("#pin-info").textContent.includes("Punto más ancho de la cara: cabe un vástago de Ø20 mm."));
+    assert.match(await info(), /entra: 8 mm de borde/);
+    await canvas(0.33, 0.5);
+    await pg.waitForFunction(() => !document.querySelector("#pin-shrink").hidden);
+    await pg.click("#pin-shrink");
+    await pg.waitForFunction(() => document.querySelector("#pin-info").textContent.includes("Pasador achicado a Ø2 mm (cabeza Ø4 mm), entra en un círculo de Ø12 mm."));
+    await pg.click("#pin-save");
+    await pg.locator("#pin-editor").waitFor({ state: "hidden" });
+    assert.equal(await pg.locator("#vista").isVisible(), true);
+    assert.equal(await info(), "Pasador de brazo guardado.");
+    assert.match((await pg.locator("#pin-limb option").allInnerTexts())[0], /\(pasador elegido\)$/);
+    // llega al motor: el centro (6; 15) de la cara y los parámetros del pasador achicados
+    await pg.click("#build");
+    await pg.waitForFunction(() => !document.querySelector("#result").hidden);
+    const sent = JSON.parse(JSON.parse(await pg.evaluate(() => document.querySelector("#report").textContent.replace(/^[^\n]*\n/, ""))).proyecto);
+    assert.deepEqual(sent.limbs.find((l) => l.name === "brazo").pin_center, [6, 0, 15]);
+    assert.deepEqual([sent.params.shoulder_pin.shaft_d, sent.params.shoulder_pin.head_d], [2, 4]);
+    // al volver a abrirlo trae el centro elegido y los tamaños nuevos (ya no es «automático»)
+    await pg.click('.paso[data-step="miembros"]'); await pg.click("#pin-open");
+    await pg.waitForFunction(() => document.querySelector("#pin-info").textContent.includes("Posición elegida: entra"));
+    // «Posición automática» lo suelta: el proyecto sale con pin_center = null
+    await pg.click("#pin-reset");
+    await pg.waitForFunction(() => document.querySelector("#pin-info").textContent.includes("Vuelve la posición que propone el programa."));
+    await pg.click("#pin-save");
+    assert.equal(await info(), "Pasador de brazo: vuelve a la posición automática.");
+    await pg.click("#build");
+    await pg.waitForFunction(() => !document.querySelector("#result").hidden);
+    const sent2 = JSON.parse(JSON.parse(await pg.evaluate(() => document.querySelector("#report").textContent.replace(/^[^\n]*\n/, ""))).proyecto);
+    assert.equal(sent2.limbs.find((l) => l.name === "brazo").pin_center, null);
+    // deshacer: el miembro vuelve a «sin pasador elegido» paso a paso
+    for (let i = 0; i < 6 && /pasador elegido|automática/.test(await pg.locator("#pin-limb option").first().innerText()) && /elegido/.test(await pg.locator("#pin-limb option").first().innerText()); i++) { await pg.waitForTimeout(350); await pg.click("#undo"); }
+    assert.doesNotMatch(await pg.locator("#pin-limb option").first().innerText(), /elegido/);
     assert.deepEqual(pg.errs, []);
     await pg.close();
   });

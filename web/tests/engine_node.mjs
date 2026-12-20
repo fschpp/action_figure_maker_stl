@@ -317,6 +317,16 @@ json.dumps({"mano_std": float(_hand.volume()), "cuerpo": float(_hb.body.volume()
     && cb.archivos.some((a) => a.endsWith("pierna_izq.stl")) && rejects(() => eng.applyLimbCut(JSON.stringify(kc), "pierna", 1, w2), /which/),
     `2.ª silueta: limb_editor (plano «${c2.plane_name}», ${c2.propuesta.length} vértices propuestos) → apply_limb_cut → «Generar» bajo Pyodide (${((performance.now() - tcr) / 1000).toFixed(1)} s); la 3.ª avisa que falta la principal`);
 
+  // Pasador sobre la cara de contacto (MIE-9): `pin_editor` sirve la cara y el centro; un centro elegido llega a «Generar»; `pin_fix` propone un pasador más chico sin STL
+  const pinE = eng.pinEditor(noPoly("leg"), "pierna");
+  const pinPt = [0, 1, 2].map((k) => pinE.origin[k] + (pinE.center[0] + 0.3) * pinE.u[k] + pinE.center[1] * pinE.v[k]);
+  const pinJ = JSON.parse(noPoly("leg")); pinJ.limbs = pinJ.limbs.map((l) => (l.name === "pierna" ? { ...l, pin_center: pinPt } : l));
+  const pinE2 = eng.pinEditor(JSON.stringify(pinJ), "pierna"), tpin = performance.now(), pinB = eng.build(JSON.stringify(pinJ), {});
+  const pinFx = eng.pinFix([{ exterior: [[0, 0], [6, 0], [6, 6], [0, 6], [0, 0]], holes: [] }], [3, 3], 5, 9, 0.8, 1, 2);
+  check(pinE.face.length > 0 && pinE.auto === true && pinE.keys.shaft_d === "hip_pin.shaft_d" && pinE.widest.d > 0 && pinE2.auto === false && Math.abs(pinE2.center[0] - (pinE.center[0] + 0.3)) < 1e-6
+    && pinB.archivos.some((a) => a.endsWith("pierna_izq.stl")) && pinFx.proposal && pinFx.proposal.shaft_d < 5 && rejects(() => eng.pinEditor(noPoly("leg"), "alas"), /no tiene un miembro/),
+    `pin_editor: cara de ${pinE.area.toFixed(0)} mm², centro (${pinE.center.map((x) => x.toFixed(1))}) automático → elegido; «Generar» con pin_center (${((performance.now() - tpin) / 1000).toFixed(1)} s); pin_fix propone Ø${pinFx.proposal?.shaft_d}`);
+
   // Editor de polígonos 2D (limb_editor): plano ortonormal, fondo, propuesta de la pierna y aviso legible del brazo.
   const ed = eng.limbEditor(noPoly("leg"), "pierna", true);
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];

@@ -178,6 +178,16 @@ def _pack_pose(r):
       g.set("_proj", projectText); g.set("_arg", JSON.stringify({ name, which, polygon, plane }));
       return JSON.parse(py.runPython("json.dumps(_s.apply_limb_cut(_proj, **json.loads(_arg)))"));
     },
+    // Cara de contacto de un miembro para colocar su pasador (afm.webapi.pin_editor): plano, huella, centro, medidas y punto más ancho.
+    pinEditor(projectText, name) {
+      g.set("_proj", projectText); g.set("_arg", JSON.stringify({ name }));
+      return JSON.parse(py.runPython("json.dumps(_s.pin_editor(_proj, **json.loads(_arg)))"));
+    },
+    // «Achicar» (afm.webapi.pin_fix): el pasador más chico que entra cerca de `uv`; solo geometría, no necesita el STL.
+    pinFix(face, uv, shaftD, headD, minWall, loShaft = 0, loHead = 0) {
+      g.set("_arg", JSON.stringify({ face, uv, shaft_d: shaftD, head_d: headD, min_wall: minWall, lo_shaft: loShaft, lo_head: loHead }));
+      return JSON.parse(py.runPython("json.dumps(_s.pin_fix(**json.loads(_arg)))"));
+    },
     // Plano y fondo para dibujar un recorte manual (afm.webapi.trim_editor): "simetria" o el nombre de un miembro.
     trimEditor(projectText, plane) {
       g.set("_proj", projectText); g.set("_arg", JSON.stringify({ plane }));

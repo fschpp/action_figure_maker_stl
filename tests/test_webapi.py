@@ -738,3 +738,51 @@ def test_apply_limb_cut_matches_set_limb_cross_and_cross2():
         EngineSession().apply_limb_cut(d, "pierna", 2, poly)
     json.dumps(leg)
     s.close()
+
+
+def test_pin_editor_gives_the_contact_face_like_the_desktop_pin_mode():
+    import numpy as np
+
+    from afm.gui.session import Session
+    from afm.project import Project, demo_project
+
+    s = _doll_session()
+    d = demo_project().to_dict()
+    r = s.pin_editor(d, "brazo")
+    sess = Session(Project.from_dict(d))
+    sess.load(s._stl_path, crown_z=sess.project.crown_z)
+    prev = sess.pin_preview("brazo", allow_small=True)
+    assert np.allclose(r["origin"], prev.plane.origin) and np.allclose(r["normal"], prev.plane.normal)
+    assert r["face"] and len(r["face"][0]["exterior"]) >= 4 and r["auto"] is True
+    assert np.allclose(r["center"], prev.project(prev.default_center))
+    pin = sess.pin_spec("brazo")
+    assert r["pin"]["shaft_d"] == pin.shaft_d and r["keys"]["shaft_d"] == "shoulder_pin.shaft_d"
+    assert r["widest"]["d"] > 0 and r["lo_shaft"] > 0 and r["min_wall"] == sess.project.params.min_wall
+    leg = s.pin_editor(d, "pierna")
+    assert leg["keys"]["head_d"] == "hip_pin.head_d"
+    # un centro elegido en el proyecto se devuelve (en u, v de la cara) y deja de ser «automático»
+    world = prev.plane.to_world(np.array([[prev.project(prev.default_center)[0] + 0.5, prev.project(prev.default_center)[1]]]))[0]
+    for l in d["limbs"]:
+        if l["name"] == "brazo":
+            l["pin_center"] = world.tolist()
+    r2 = s.pin_editor(d, "brazo")
+    assert r2["auto"] is False and abs(r2["center"][0] - (r["center"][0] + 0.5)) < 1e-6
+    with pytest.raises(ValueError):
+        s.pin_editor(d, "alas")
+    with pytest.raises(RuntimeError):
+        EngineSession().pin_editor(d, "brazo")
+    s.close()
+
+
+def test_pin_fix_proposes_a_smaller_pin_and_needs_no_mesh():
+    face = [{"exterior": [[0, 0], [6, 0], [6, 6], [0, 6], [0, 0]], "holes": []}]
+    s = EngineSession()
+    r = s.pin_fix(face, [3, 3], 5.0, 9.0, 0.8, 1.0, 2.0)               # Ø5 en una cara de 6×6: no deja pared
+    assert r["proposal"] is not None and r["proposal"]["shaft_d"] < 5.0 and r["proposal"]["room"] == pytest.approx(6.0)
+    assert r["proposal"]["head_d"] == pytest.approx(round(9.0 * r["proposal"]["shaft_d"] / 5.0, 1))
+    ok = s.pin_fix(face, [3, 3], 2.0, 4.0, 0.8)                         # ya entra: la propuesta es el mismo pasador
+    assert ok["proposal"]["shaft_d"] == 2.0 and ok["proposal"]["moved_mm"] == 0.0 or ok["proposal"]["moved_mm"] < 1e-6
+    far = s.pin_fix(face, [30, 30], 2.0, 4.0, 0.8)
+    assert far["proposal"] is None and far["reason"] == "no_toca"
+    low = s.pin_fix(face, [3, 3], 5.0, 9.0, 0.8, 5.0, 9.0)
+    assert low["proposal"] is None and low["reason"] == "bajo_minimo"

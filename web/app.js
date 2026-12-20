@@ -7,6 +7,7 @@ import { initI18n, setLang, getLang, isReady, whenReady, t, tn } from "./i18n.js
 import { guardarSesion, leerSesion, borrarSesion, hace } from "./sesion.js";
 import { LUGARES, catalogProblem, defaultPlaces, figureName, needsNewVersion, placeLabel, summarize } from "./catalogar.js";
 import { wantedFile, describeCatalog, baseColors, colorChanges, bambuOptions, batches, MAX_CATALOG_BYTES, MAX_FILE_BYTES } from "./armar.js";
+import { pinFit, touchesFace, uvToPoint } from "./pin-editor.js";
 import { clampValue, effective, formatValue, isModified, matches, modifiedKeys, sameValue, withParams, jointsOf, withJoints, jointEntryOfType, jointValue, coerceJoint, jointEntryWithParam, setJointEdit } from "./params.js";
 import { cleanName, extractProfile, applyProfile, loadProfiles, storeProfiles, exportProfiles, importProfiles } from "./profiles.js";
 const $ = (s) => document.querySelector(s);
@@ -20,7 +21,7 @@ let ready = null;          // promesa de init (se inicia con el primer uso)
 const MAX_STL_BYTES = 75 * 1024 * 1024;   // = webapi.MAX_STL_BYTES
 let stlBytes = null, projText = null;
 let savedSnap = null;       // lo elegido (`snapEdits`) la última vez que se abrió, se empezó o se guardó el proyecto: null = todavía no hay nada que perder
-const edits = { symPts: null, crown_z: null, front: null, limbs: new Map(), cuts: new Map(), headPts: null, waistPts: null, polys: new Map(), trims: [], params: new Map(), joints: new Map(), jointPts: new Map(), crosses: new Map(), refHeight: null, autoTol: null };   // lo elegido en el visor (puntos crudos) y los parámetros cambiados (clave → valor)
+const edits = { symPts: null, crown_z: null, front: null, limbs: new Map(), cuts: new Map(), headPts: null, waistPts: null, polys: new Map(), trims: [], params: new Map(), joints: new Map(), jointPts: new Map(), crosses: new Map(), pins: new Map(), refHeight: null, autoTol: null };   // lo elegido en el visor (puntos crudos) y los parámetros cambiados (clave → valor)
 const refFiles = new Map();   // archivos que cita el proyecto (cabeza, mano, pie): nombre → { bytes, sent }; `sent` = ya está en el motor
 const catFiles = new Map();   // carpeta del catálogo: ruta relativa → { bytes, sent } (como `refFiles`: `sent` = ya está en el motor)
 let catBusy = false;       // bajando un catálogo de GitHub
@@ -73,7 +74,7 @@ const send = (type, extra = {}, transfer = []) => new Promise((resolve, reject) 
 });
 // Tras «Cancelar» el worker nuevo arranca vacío: antes de la primera acción que necesita el STL se vuelve a cargar el que tiene
 // la página (`stlBytes`, que ya incluye una reducción si se hizo). Los adjuntos se reenvían al generar (`sendRefs`).
-const NEEDS_STL = new Set(["build", "catalog_add", "catalog_add_options", "decimate_stl", "preview_pose", "frame", "new_limb", "new_limb_sym", "new_head", "new_waist", "limb_editor", "apply_limb_cut", "trim_editor"]);
+const NEEDS_STL = new Set(["build", "catalog_add", "catalog_add_options", "decimate_stl", "preview_pose", "frame", "new_limb", "new_limb_sym", "new_head", "new_waist", "limb_editor", "apply_limb_cut", "pin_editor", "trim_editor"]);
 let stlStale = false;
 const call = async (type, extra = {}, transfer = []) => {
   if (stlStale && stlBytes && NEEDS_STL.has(type)) {
@@ -209,7 +210,7 @@ function exportOpts() {
 }
 function fingerprint() {
   const e = edits;
-  return JSON.stringify([projText, stlBytes?.length ?? null, e.symPts, e.crown_z, e.front, [...e.limbs], [...e.cuts], e.headPts, e.waistPts, [...e.polys], e.trims, [...e.params], [...e.joints], [...e.jointPts], [...e.crosses], e.refHeight, e.autoTol, exportOpts(), [...refFiles.keys()]]);
+  return JSON.stringify([projText, stlBytes?.length ?? null, e.symPts, e.crown_z, e.front, [...e.limbs], [...e.cuts], e.headPts, e.waistPts, [...e.polys], e.trims, [...e.params], [...e.joints], [...e.jointPts], [...e.crosses], [...e.pins], e.refHeight, e.autoTol, exportOpts(), [...refFiles.keys()]]);
 }
 const isStale = () => builtKey !== null && !running && fingerprint() !== builtKey;
 function stepStates() {
@@ -278,7 +279,7 @@ for (const b of document.querySelectorAll("[data-menu]")) b.addEventListener("cl
 document.addEventListener("click", (ev) => { if (!ev.target.closest?.("#menu-abrir")) $("#menu-abrir").open = false; });
 // Los editores 2D ocupan el lugar del visor 3D (como el escritorio, que dibuja sobre el visor).
 function syncStage() {
-  const editing = !$("#sil-editor").hidden || !$("#rc-editor").hidden;
+  const editing = !$("#sil-editor").hidden || !$("#rc-editor").hidden || !$("#pin-editor").hidden;
   $(".stage-col").classList.toggle("editando", editing);
   renderShell();
 }
@@ -461,14 +462,15 @@ for (const ev of ["input", "click"]) $("#pm-list").addEventListener(ev, () => { 
 const HISTORY_MAX = 100;
 const hist = { stack: [], i: -1 };
 function snapEdits() { return JSON.stringify({ symPts: edits.symPts, crown_z: edits.crown_z, front: edits.front, limbs: [...edits.limbs], cuts: [...edits.cuts], headPts: edits.headPts,
-  waistPts: edits.waistPts, polys: [...edits.polys], trims: edits.trims, params: [...edits.params], joints: [...edits.joints], jointPts: [...edits.jointPts], crosses: [...edits.crosses], refHeight: edits.refHeight, autoTol: edits.autoTol }); }
-const EDIT_KEYS = ["symPts", "crown_z", "front", "limbs", "cuts", "headPts", "waistPts", "polys", "trims", "params", "joints", "jointPts", "crosses", "refHeight", "autoTol"];
+  waistPts: edits.waistPts, polys: [...edits.polys], trims: edits.trims, params: [...edits.params], joints: [...edits.joints], jointPts: [...edits.jointPts], crosses: [...edits.crosses], pins: [...edits.pins], refHeight: edits.refHeight, autoTol: edits.autoTol }); }
+const EDIT_KEYS = ["symPts", "crown_z", "front", "limbs", "cuts", "headPts", "waistPts", "polys", "trims", "params", "joints", "jointPts", "crosses", "pins", "refHeight", "autoTol"];
 const editLabel = (k) => ({ symPts: t("js.edit_symPts"), crown_z: t("js.edit_crown_z"), front: t("js.edit_front"), limbs: t("js.edit_limbs"), cuts: t("js.edit_cuts"), headPts: t("js.edit_headPts"),
-  waistPts: t("js.edit_waistPts"), polys: t("js.edit_polys"), trims: t("js.edit_trims"), params: t("js.edit_params"), joints: t("js.edit_joints"), jointPts: t("js.edit_jointPts"), crosses: t("js.edit_crosses"), refHeight: t("js.edit_refHeight"), autoTol: t("js.edit_autoTol") })[k];
+  waistPts: t("js.edit_waistPts"), polys: t("js.edit_polys"), trims: t("js.edit_trims"), params: t("js.edit_params"), joints: t("js.edit_joints"), jointPts: t("js.edit_jointPts"), crosses: t("js.edit_crosses"), pins: t("js.edit_pins"), refHeight: t("js.edit_refHeight"), autoTol: t("js.edit_autoTol") })[k];
 function describeEdit(prev, next) {
   const a = JSON.parse(prev), b = JSON.parse(next), same = (k) => JSON.stringify(a[k]) === JSON.stringify(b[k]);
   const k = EDIT_KEYS.find((x) => !same(x));
   if (k === "limbs") { const names = new Set([...a.limbs, ...b.limbs].map(([n]) => n)); const n = [...names].find((x) => JSON.stringify(a.limbs.find(([m]) => m === x)) !== JSON.stringify(b.limbs.find(([m]) => m === x))); return t("js.edit_limb_n", { n }); }
+  if (k === "pins") { const pa = a.pins ?? [], pb = b.pins ?? [], n = [...new Set([...pa, ...pb].map(([m]) => m))].find((x) => JSON.stringify(pa.find(([m]) => m === x)) !== JSON.stringify(pb.find(([m]) => m === x))); return t("js.edit_pin_n", { n }); }
   if (k === "params") {
     const A = new Map(a.params), B = new Map(b.params), keys = [...new Set([...A.keys(), ...B.keys()])].filter((x) => A.get(x) !== B.get(x));
     const f = keys.length === 1 && paramFields?.find((x) => x.key === keys[0]);
@@ -488,7 +490,7 @@ function recordEdits() {
   hist.i = hist.stack.length - 1;
   renderShell();
 }
-const editorOpen = () => !$("#sil-editor").hidden || !$("#rc-editor").hidden;      // los editores 2D tienen su propio deshacer
+const editorOpen = () => !$("#sil-editor").hidden || !$("#rc-editor").hidden || !$("#pin-editor").hidden;      // los editores 2D tienen su propio deshacer
 // Dibuja en el visor los planos que hay en `edits` (y borra los de `oldNames`: miembros que ya no están).
 // Plano de un miembro «desde la simetría»: el de simetría corrido el «Corte a» (necesita los puntos de la simetría y la escala `k` del marco).
 function drawSymLimb(name) {
@@ -512,7 +514,7 @@ function drawEditPlanes(oldNames = []) {
   renderPlaneList();
 }
 function applyEdits(d, oldNames) {
-  Object.assign(edits, { symPts: d.symPts, crown_z: d.crown_z, front: d.front, headPts: d.headPts, waistPts: d.waistPts, limbs: new Map(d.limbs), cuts: new Map(d.cuts ?? []), polys: new Map(d.polys), trims: d.trims, params: new Map(d.params ?? []), joints: new Map(d.joints ?? []), jointPts: new Map(d.jointPts ?? []), crosses: new Map(d.crosses ?? []), refHeight: d.refHeight ?? null, autoTol: d.autoTol ?? null });
+  Object.assign(edits, { symPts: d.symPts, crown_z: d.crown_z, front: d.front, headPts: d.headPts, waistPts: d.waistPts, limbs: new Map(d.limbs), cuts: new Map(d.cuts ?? []), polys: new Map(d.polys), trims: d.trims, params: new Map(d.params ?? []), joints: new Map(d.joints ?? []), jointPts: new Map(d.jointPts ?? []), crosses: new Map(d.crosses ?? []), pins: new Map(d.pins ?? []), refHeight: d.refHeight ?? null, autoTol: d.autoTol ?? null });
   drawEditPlanes(oldNames);
   const base = (() => { try { return JSON.parse(projText ?? "{}"); } catch { return {}; } })();
   $("#front").value = edits.front ?? base.front ?? "+Y";
@@ -521,7 +523,7 @@ function applyEdits(d, oldNames) {
 // Vuelve a empezar (STL nuevo, proyecto abierto o nuevo): borra lo elegido y el historial.
 function resetEdits() {
   const old = [...edits.limbs.keys()];
-  applyEdits({ symPts: null, crown_z: null, front: null, headPts: null, waistPts: null, limbs: [], cuts: [], polys: [], trims: [], params: [], joints: [], jointPts: [], crosses: [], refHeight: null, autoTol: null }, old);
+  applyEdits({ symPts: null, crown_z: null, front: null, headPts: null, waistPts: null, limbs: [], cuts: [], polys: [], trims: [], params: [], joints: [], jointPts: [], crosses: [], pins: [], refHeight: null, autoTol: null }, old);
   resetHistory(); savedSnap = snapEdits(); renderShell();
 }
 function stepHistory(dir) {
@@ -1017,7 +1019,7 @@ async function projectWithPicksCore() {
   // viaja crudo y se convierte con la altura nueva más abajo.
   const h0 = base.params?.ref_height ?? 100, rescaled = edits.refHeight != null && Math.abs(edits.refHeight - h0) > 1e-9;
   if (rescaled) base = JSON.parse(await call("scale_project", { project: projText, ref_height: edits.refHeight }));
-  const picked = edits.symPts || edits.limbs.size || edits.cuts.size || edits.jointPts.size || edits.crosses.size || edits.headPts || edits.waistPts || edits.polys.size || edits.trims.length;
+  const picked = edits.symPts || edits.limbs.size || edits.cuts.size || edits.jointPts.size || edits.crosses.size || edits.pins.size || edits.headPts || edits.waistPts || edits.polys.size || edits.trims.length;
   if (!picked && edits.crown_z == null && !edits.front) return rescaled ? JSON.stringify(base, null, 2) : projText;
   if (stlInfo && stlInfo.z_arriba === false) throw new Error(t("js.stl_sin_z"));
   const crown = edits.crown_z ?? base.crown_z ?? null;
@@ -1051,6 +1053,12 @@ async function projectWithPicksCore() {
     const i = (merged.limbs ?? []).findIndex((x) => x.name === c.name);
     if (i < 0) { edits.crosses.delete(k); continue; }
     merged.limbs[i] = await call("apply_limb_cut", { project: JSON.stringify(merged), name: c.name, which: c.which, polygon: c.polygon, plane: c.plane });
+  }
+  // Pasador elegido sobre la cara de contacto (MIE-9): el punto 3D ya viene en el marco del proyecto (el del plano de la cara); null = el automático.
+  for (const [name, { key, point }] of [...edits.pins]) {
+    if (key !== frameKey(base)) { edits.pins.delete(name); log(t("js.pin_descartado", { name })); continue; }
+    const l = merged.limbs?.find((x) => x.name === name);
+    if (l) l.pin_center = point; else edits.pins.delete(name);
   }
   // Recortes manuales (también en el marco de la figura): se suman a los que ya trae el proyecto y caducan igual.
   for (const tm of [...edits.trims]) {
@@ -1196,7 +1204,7 @@ $("#cut-set").addEventListener("click", () => {
   const name = $("#cut-limb").value, mm = Number($("#cut-mm").value.replace(",", "."));
   if (!name) return;
   if (!Number.isFinite(mm) || mm < CUT_RANGE_MM[0] || mm > CUT_RANGE_MM[1]) { $("#pickinfo").textContent = t("js.corte_rango", { lo: CUT_RANGE_MM[0], hi: CUT_RANGE_MM[1] }); return; }
-  edits.cuts.set(name, mm);
+  edits.cuts.set(name, mm); edits.pins.delete(name);          // la cara de contacto se movió: el pasador vuelve al automático
   const redraw = async () => { if (viewer && edits.limbs.get(name)?.sym) { if (!lastFrame && stlBytes) { try { await getFrame(); } catch { /* sin escala: se dibuja sobre el plano de simetría */ } } drawSymLimb(name); } };
   redraw().finally(() => { renderCutBox(); renderShell(); });
   $("#pickinfo").textContent = t("js.corte_a", { name, mm: +mm.toFixed(2) });
@@ -1291,7 +1299,7 @@ function limbNames() {
 const SIL_COLORS = { 1: "#ffcc33", 2: "#33d9ff", 3: "#9966ff" };
 const silLabel = (name, which) => (which === 1 ? name : `${name}, ${t("js.sil_n_corta", { n: which })}`);
 const crossKey = (name, which) => `${name}#${which}`;
-function dropSils(name) { edits.polys.delete(name); for (const [k, c] of [...edits.crosses]) if (c.name === name) edits.crosses.delete(k); }
+function dropSils(name) { edits.pins.delete(name); edits.polys.delete(name); for (const [k, c] of [...edits.crosses]) if (c.name === name) edits.crosses.delete(k); }
 function fillSilWhich() {
   const sel = $("#sil-which"), keep = sel.value || "1", name = $("#sil-limb").value;
   sel.replaceChildren(...[1, 2, 3].map((w) => new Option([t("js.sil_opcion_1"), t("js.sil_opcion_2"), t("js.sil_opcion_3")][w - 1] + ((w === 1 ? edits.polys.has(name) : edits.crosses.has(crossKey(name, w))) ? t("js.corregida") : ""), String(w))));
@@ -1302,7 +1310,7 @@ function fillSilLimbs() {
   const sel = $("#sil-limb"), keep = sel.value, names = limbNames();
   sel.replaceChildren(...names.map((n) => new Option(n + (edits.polys.has(n) ? t("js.corregida") : ""), n)));
   sel.value = names.includes(keep) ? keep : (names[0] ?? "");
-  fillSilWhich();
+  fillSilWhich(); fillPinLimbs();
 }
 $("#sil-limb").addEventListener("change", fillSilWhich);
 $("#sil-open").addEventListener("click", () => {
@@ -1350,6 +1358,92 @@ $("#sil-save").addEventListener("click", async () => {
   silCur = null;
 });
 $("#sil-discard").addEventListener("click", () => { $("#sil-editor").hidden = true; silCur = null; silInfo(t("js.cambios_descartados")); });
+// --- Pasador del hombro / la cadera (MIE-9): se coloca sobre la cara de contacto del miembro, vista de frente ---
+let pinEditor = null, pinCur = null, pinSeq = 0;
+const pinInfo = (s) => { $("#pin-info").textContent = s; };
+function fillPinLimbs() {
+  const sel = $("#pin-limb"), keep = sel.value, names = limbNames();
+  sel.replaceChildren(...names.map((n) => new Option(n + (edits.pins.has(n) ? t("js.pin_marca") : ""), n)));
+  sel.value = names.includes(keep) ? keep : (names[0] ?? "");
+}
+// Frase de estado de la posición actual (las mismas del escritorio: `Controller._pin_status`).
+function pinStatus() {
+  const { d, center, shaft } = pinCur, f = pinFit(d.face, center, shaft, d.min_wall), pos = pinCur.auto ? t("js.pin_pos_auto") : t("js.pin_pos_elegida"), n = (x) => +x.toFixed(1);
+  if (!f.inside) return t("js.pin_fuera", { pos, shaft: +shaft.toFixed(2), widest: n(d.widest.d) });
+  if (f.margin < 0) return t("js.pin_sobresale", { pos, shaft: +shaft.toFixed(2), v: n(-f.margin), here: n(f.maxShaft) });
+  if (f.margin < d.min_wall) return t("js.pin_justo", { pos, m: n(f.margin), min: +d.min_wall.toFixed(2) });
+  return t("js.pin_entra", { pos, m: n(f.margin) });
+}
+async function pinRefresh(prefix = "", suffix = "") {            // estado y, si no entra, la oferta de achicarlo (el motor calcula `propose_smaller_pin` solo con la cara)
+  if (!pinCur) return;
+  const seq = ++pinSeq, { d, center, shaft, head } = pinCur;
+  let text = prefix + pinStatus() + suffix;
+  const btn = $("#pin-shrink"); btn.hidden = true; pinCur.proposal = null;
+  if (pinFit(d.face, center, shaft, d.min_wall).level === "no") {
+    try {
+      const r = await call("pin_fix", { face: d.face, uv: center, shaft_d: shaft, head_d: head, min_wall: d.min_wall, lo_shaft: d.lo_shaft, lo_head: d.lo_head });
+      if (seq !== pinSeq || !pinCur) return;
+      if (r.proposal) {
+        pinCur.proposal = r.proposal;
+        btn.textContent = Math.abs(r.proposal.shaft_d - shaft) < 1e-9 ? t("js.pin_mover", { mm: +r.proposal.moved_mm.toFixed(1) }) : t("js.pin_achicar", { shaft: r.proposal.shaft_d, head: r.proposal.head_d });
+        btn.hidden = false;
+      } else if (r.reason === "bajo_minimo") text += " " + t("js.pin_bajo_minimo", { lo: d.lo_shaft });
+    } catch { /* es solo una ayuda: nunca debe romper el clic */ }
+  }
+  if (seq === pinSeq) pinInfo(text);
+}
+function pinMoved(uv) {
+  if (!pinCur) return;
+  const { d, shaft } = pinCur;
+  if (!touchesFace(pinFit(d.face, uv, shaft, d.min_wall), shaft)) { pinEditor.setCenter(pinCur.center); pinInfo(t("js.pin_no_toca")); return; }      // el vástago ni roza la cara
+  pinCur.center = uv; pinCur.auto = false; pinRefresh();
+}
+$("#pin-open").addEventListener("click", () => {
+  if (!stlBytes || !projText) { silInfo(t("js.sil_cargar")); pinInfo(t("js.sil_cargar")); return; }
+  const name = $("#pin-limb").value;
+  if (!name) { pinInfo(t("js.sil_sin_miembros")); return; }
+  run(async () => {
+    const project = await projectWithPicks();
+    const d = await call("pin_editor", { project, name });
+    const { createPinEditor } = await import("./pin-editor.js");
+    pinEditor ??= createPinEditor($("#pin-canvas"), { onMove: pinMoved });
+    pinCur = { name, d, key: frameKey(JSON.parse(projText)), center: d.center, auto: d.auto, shaft: d.pin.shaft_d, head: d.pin.head_d, proposal: null };
+    pinEditor.load(d);
+    $("#pin-editor").hidden = false; $("#pin-canvas").focus();
+    pinRefresh(t("js.pin_abierto", { name, area: +d.area.toFixed(1) }) + " ", d.reach != null && d.reach < 0 ? " " + t("js.pin_cruza", { v: +(-d.reach).toFixed(1) }) : "");
+  });
+});
+$("#pin-widest").addEventListener("click", () => {
+  if (!pinCur) return;
+  pinEditor.setCenter(pinCur.d.widest.uv); pinCur.center = pinCur.d.widest.uv; pinCur.auto = false;
+  pinRefresh(t("js.pin_ancho", { d: +pinCur.d.widest.d.toFixed(1) }) + " ");
+});
+$("#pin-reset").addEventListener("click", () => {
+  if (!pinCur) return;
+  pinEditor.setCenter(pinCur.d.default); pinCur.center = pinCur.d.default; pinCur.auto = true;
+  pinRefresh(t("js.pin_auto_hecho") + " ");
+});
+$("#pin-shrink").addEventListener("click", () => {
+  const pr = pinCur?.proposal; if (!pr) return;
+  const same = Math.abs(pr.shaft_d - pinCur.shaft) < 1e-9;
+  pinCur.shaft = pr.shaft_d; pinCur.head = pr.head_d; pinCur.center = pr.uv; pinCur.auto = false;
+  pinEditor.setPin({ shaft_d: pr.shaft_d, head_d: pr.head_d }); pinEditor.setCenter(pr.uv);
+  pinRefresh(same ? "" : t("js.pin_achicado", { shaft: pr.shaft_d, head: pr.head_d, room: +pr.room.toFixed(1) }) + " ");
+});
+$("#pin-fit").addEventListener("click", () => pinEditor?.fit());
+$("#pin-save").addEventListener("click", () => {
+  if (!pinCur) return;
+  const { name, d, key } = pinCur;
+  if (pinCur.shaft !== d.pin.shaft_d || pinCur.head !== d.pin.head_d) {         // «achicar» cambia los parámetros del pasador (hombro o cadera), no solo este miembro
+    for (const [k, v] of [[d.keys.shaft_d, pinCur.shaft], [d.keys.head_d, pinCur.head]]) { const f = paramFields?.find((x) => x.key === k); if (f) setParam(f, v); }
+    paramSig = null; renderParams();
+  }
+  if (pinCur.auto && d.auto) edits.pins.delete(name);
+  else edits.pins.set(name, { key, point: pinCur.auto ? null : uvToPoint(d, pinCur.center) });
+  $("#pin-editor").hidden = true; fillPinLimbs(); $("#pin-limb").value = name;
+  pinInfo(t(pinCur.auto ? "js.pin_guardado_auto" : "js.pin_guardado", { name })); pinCur = null; renderShell();
+});
+$("#pin-discard").addEventListener("click", () => { $("#pin-editor").hidden = true; pinCur = null; pinInfo(t("js.cambios_descartados")); });
 // --- Recortes manuales (§8.8): polígono sobre un plano → extruir → restar/unir ---
 let trimEditor = null, trimCur = null;
 const trimInfo = (t) => { $("#rc-info").textContent = t; };
