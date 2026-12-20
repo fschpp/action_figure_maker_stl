@@ -1,3 +1,24 @@
+## Current Focus — Paridad web ↔ escritorio, entrega H4a: pasador del hombro y la cadera sobre su cara de corte (2026-12-20, rama `web_af`, sobre origin/main 62e4de2)
+**Objetivo inmediato.** MIE-9 (sin imán ni mapa de calor) y MIE-11: colocar en la web el pasador de un brazo o una pierna sobre la cara de contacto, vista de frente, con clic, flechas, «El más ancho», «Posición automática» y «Achicar», como el modo PIN del escritorio.
+
+### Todo List
+- [x] Done: origin/main = 62e4de2 (H3d ya mergeada)
+- [x] Done: motor: `EngineSession.pin_editor(project, name)` (= `Session.pin_preview` + centro, medidas, punto más ancho, aviso de cruce, mínimos de la herramienta) y `pin_fix(face, uv, …)` (= `propose_smaller_pin`, sin STL) + `engine.js`/`worker.js`
+- [x] Done: página: `web/pin-editor.js` (ajuste del pasador con la fórmula de `limbs.pin_fit`, flechas, canvas), sección «Pasador» en Miembros, `edits.pins` (historial, autoguardado, huella, caduca con el marco, se borra al cambiar «Corte a» o quitar el miembro), «Achicar» cambia los parámetros del hombro/cadera al usar el pasador
+- [x] Done: 29 claves nuevas en es/en/pt (`%{x}` como variable)
+- [x] Done: pruebas: `pin_node.mjs` (nueva, en el CI), pytest (2 nuevas contra la sesión de escritorio), paso de navegador nuevo, `i18n_node`
+- [x] Done: plan v2.1 (MIE-9 ◐, MIE-11 ✔; totales 42 ✔ / 34 ◐ / 73 ✘) y guía de la web
+- [ ] Todo: que el dueño pruebe en su Firefox el pasador de un brazo y de una pierna reales (cara, clic, flechas, achicar)
+- [ ] Todo: H4b: imán `M` y mapa de calor `H` (necesitan el catálogo: `PinAid.best_near` / `heatmap` en el motor) + PLA-11/15 (cabeza y cintura); H4c: MIE-10
+
+### Latest Blockers/Discoveries
+- El ajuste del pasador (margen al borde, nivel) se calcula en JavaScript con la misma fórmula que `limbs.pin_fit` / `pin_ghost.evaluate_pin`: un clic no pasa por el motor (solo «Achicar» llama a `pin_fix`, que no necesita el STL).
+- «Achicar» cambia `shoulder_pin.*` o `hip_pin.*`: es el mismo pasador para todos los brazos (o piernas), no solo para el miembro abierto; se aplica al «Usar este pasador», no antes.
+- El centro elegido viaja en `limbs[].pin_center` en el marco del proyecto (el del plano de la cara). Mismo supuesto que los planos: coincide con el marco de trabajo con simetría x = 0.
+- `edits.cuts` (Corte a) y volver a marcar el plano del miembro borran el pasador elegido (la cara de contacto se movió); cambiar la silueta lo deja (como el escritorio).
+- Variables de las claves i18n: `%{x}`, no `{x}` (`i18n_node` lo verifica).
+- Stop hook pide push; no se hace (el dueño recibe parches `git am`).
+
 ## Current Focus — Paridad web ↔ escritorio, entrega H3d: 2.ª y 3.ª silueta por miembro (2026-12-20, rama `web_ae`, sobre origin/main deee524)
 **Objetivo inmediato.** MIE-7: dibujar y corregir en la web la 2.ª silueta (plano perpendicular, de frente) y la 3.ª (vista desde arriba) de cada miembro, con un color por silueta, como el escritorio. Cierra H3.
 
@@ -91,7 +112,7 @@
 - [x] Done: `web/viewer.js`: `onPickChange`, `pickState()`, `startPicking(n, onDone, modo)`, `setPlaneVisible`/`isPlaneVisible` (la visibilidad se recuerda aunque el plano se vuelva a dibujar)
 - [x] Done: `web/modebar.js` (nuevo): `describeMode` (puro) y `createModeBar`: título del modo, «Punto i de n», Quitar punto, Cancelar y Más ▾ con la ayuda; se muestra sola mientras hay una selección en curso
 - [x] Done: `app.js`: los seis modos (simetría, coronilla, brazo, pierna, cuello, cintura) pasan su modo; `undoPickPoint`/`cancelPickMode` compartidos entre teclas y botones; **Planos elegidos** (`renderPlaneList`, ojo, tachito, «Mostrar todos los planos»), al día tras deshacer/rehacer y al cambiar de idioma
-- [x] Done: 31 claves nuevas en es/en/pt (`js.modo_*`, `js.ayuda_*`, `js.lista_*`, `js.plano_ver/quitar/quitado/no_quitar`, `planos.*`)
+- [x] Done: 29 claves nuevas en es/en/pt (`js.modo_*`, `js.ayuda_*`, `js.lista_*`, `js.plano_ver/quitar/quitado/no_quitar`, `planos.*`)
 - [x] Done: pruebas: `modebar_node` 7 ✓ (nuevo, agregado a `web-browser.yml`), `i18n_node` 1606 ✓, todos los `*_node` ✓, `browser_dom` 58 pasos ✓ (2 nuevos: barra contextual; lista de planos con ojo, tachito, «mostrar todos» y deshacer)
 - [x] Done: plan v1.6 (PLA-22 ◐, VIS-4 ◐, VIS-8 ◐, VIS-10 ◐; totales 36 ✔ / 33 ◐ / 80 ✘) y guía de la web
 - [ ] Todo: que el dueño pruebe la barra y la lista en su Firefox (la barra queda sobre el visor, a la izquierda del cubo de vista)
