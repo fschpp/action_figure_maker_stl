@@ -1,3 +1,25 @@
+## Current Focus — Paridad web ↔ escritorio, entrega H3c: rodilla y codo con 3 puntos (2026-12-19, rama `web_ad`, sobre origin/main feb492d)
+**Objetivo inmediato.** PLA-8: «Plano de la rodilla / del codo (3 clics)» en el paso «Planos»; el motor arma la articulación (bisagra) y «Generar» parte el miembro en dos, como el escritorio.
+
+### Todo List
+- [x] Done: origin/main = feb492d (H3b ya mergeada)
+- [x] Done: motor: `EngineSession.new_joint(project, limb, p0, p1, p2)` = `Session.add_joint` (+ `engine.js` `newJoint`, `worker.js` `new_joint`); prueba de Python contra la sesión de escritorio (errores: miembro inexistente, plano vertical, miembro que ya tiene articulación)
+- [x] Done: página: `#pick-knee` / `#pick-elbow`, `edits.jointPts` (historial, autoguardado, huella de «figura desactualizada», lista de planos con ojo y tachito, color violeta), modos `knee`/`elbow` en la barra contextual; `projectWithPicksCore` llama `new_joint` por cada articulación y la agrega a `project.joints`
+- [x] Done: arreglo: la huella de «figura desactualizada» (`fingerprint`) no incluía los cambios de PAR-3 (`edits.joints`): ahora sí
+- [x] Done: 19 claves nuevas en es/en/pt
+- [x] Done: pruebas: paso de navegador nuevo, `engine_node` (comprobaciones de `new_joint` y de una generación real con rodilla), `i18n_node`, `modebar_node`, todos los `*_node`
+- [x] Done: plan v1.9 (PLA-8 ✔; totales 40 ✔ / 35 ◐ / 74 ✘) y guía de la web
+- [ ] Todo: que el dueño pruebe en su Firefox: marcar la rodilla de una pierna y el codo de un brazo, generar y ver muslo/pantorrilla y brazo/antebrazo
+- [ ] Todo: H3d: MIE-7 1.ª/2.ª/3.ª silueta por miembro (`Session.cross_plane`/`cross2_plane`); flechas ↑/↓ del piso (con VIS-5); PAR-4 vista previa; PLA-9/10 (líneas guía y eje de la articulación)
+
+### Latest Blockers/Discoveries
+- Corrección al plan: la rodilla/codo del escritorio NO es parte del `LimbSpec`: es una `JointSpec` de `project.joints` (`Session.add_joint`). El plan decía «plano en el `LimbSpec`».
+- `Session.add_joint` no necesita la malla: se puede armar sin STL, solo con el proyecto (miembros y parámetros).
+- Una rodilla armada por la web (plano horizontal a 30 mm en el muñeco) generó en el motor nativo muslo_*/pantorrilla_* (12 s); la prueba bajo Pyodide está en `engine_node`.
+- La web no quita ni edita la articulación que ya trae el proyecto (solo agrega la de un miembro sin articulación o vuelve a marcar la elegida en la página); sin eje, altura, inclinación ni rango todavía (PLA-9/10 y otras filas).
+- El mismo supuesto de los planos de miembro: los puntos se llevan al marco de la figura; el escritorio guarda los planos en el marco de trabajo (alineado a la simetría). Coinciden con simetría x = 0; verificar con una figura con simetría girada.
+- Stop hook pide push; no se hace (el dueño recibe parches `git am`).
+
 ## Current Focus — Paridad web ↔ escritorio, entrega H3b: «Empezar desde el contorno» y tipo de articulación por lugar (2026-12-19, rama `web_ac`, sobre origin/main 2f13bef)
 **Objetivo inmediato.** MIE-4 y PAR-3: que el editor de siluetas pueda arrancar del contorno de la figura, y que la pestaña «Parámetros» elija el tipo de articulación de cada lugar (`Params.joints`) con sus medidas, como el panel del escritorio.
 

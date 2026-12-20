@@ -3,7 +3,7 @@
 Repo: https://github.com/fschpp/action_figure_maker_stl
 Pedido del dueño (2026-12-13): «fijarse qué otra función de la GUI no existe en la web, hacer una lista de cada función que falta y escribirla en un plan, tiene que ser lo más similar posible».
 
-**Versión:** 1.8 — 2026-12-19 (entrega H3b: «Empezar desde el contorno» y tipo de articulación por lugar), sobre `main` `2f13bef`; v1.7 2026-12-19 (entrega H3a: planos paralelos al piso, miembros desde la simetría y «Corte a») sobre `8da21f0`; v1.6 2026-12-18 (entrega H2b: barra contextual del visor y lista de planos) sobre `a3f225a`; v1.5 2026-12-17 (entrega H1b parte 2: idioma de los mensajes del código y del motor) sobre `bbe3163`; v1.4 2026-12-16 (H1b parte 1: textos fijos y parámetros) sobre `2c491c2`; v1.3 2026-12-15 (entrega H2) sobre `b4fbe34`; v1.2 2026-12-15 (entrega H1) sobre `a47a2f8`; v1.1 2026-12-14 (decisiones del dueño y entrega H0) sobre `a2e7ebf`; v1.0 2026-12-13 sobre `aeda4df` (G1–G5 mergeados + guía `tutorial_web.md`).
+**Versión:** 1.9 — 2026-12-19 (entrega H3c: rodilla y codo con 3 puntos), sobre `main` `feb492d`; v1.8 2026-12-19 (entrega H3b: «Empezar desde el contorno» y tipo de articulación por lugar) sobre `2f13bef`; v1.7 2026-12-19 (entrega H3a: planos paralelos al piso, miembros desde la simetría y «Corte a») sobre `8da21f0`; v1.6 2026-12-18 (entrega H2b: barra contextual del visor y lista de planos) sobre `a3f225a`; v1.5 2026-12-17 (entrega H1b parte 2: idioma de los mensajes del código y del motor) sobre `bbe3163`; v1.4 2026-12-16 (H1b parte 1: textos fijos y parámetros) sobre `2c491c2`; v1.3 2026-12-15 (entrega H2) sobre `b4fbe34`; v1.2 2026-12-15 (entrega H1) sobre `a47a2f8`; v1.1 2026-12-14 (decisiones del dueño y entrega H0) sobre `a2e7ebf`; v1.0 2026-12-13 sobre `aeda4df` (G1–G5 mergeados + guía `tutorial_web.md`).
 **Marcas:** **[V]** comprobado en el código o medido en esta revisión · **[I]** inferido, a validar · **[P]** pendiente de decidir o medir.
 **Estado:** ✔ la web ya lo tiene · ◐ lo tiene a medias · ✘ no existe en la web.
 **Prioridad:** **P0** sin esto la salida de la web difiere de la del escritorio o el flujo no se puede completar · **P1** flujo diario del dueño (héroes de la línea Próceres, color Bambu, Firefox) · **P2** comodidad y parecido · **P3** avanzado o poco usado.
@@ -19,7 +19,7 @@ El escritorio tiene **~35 000 líneas de GUI** (`src/afm/gui/`, 61 módulos) y e
 |---|---|---|---|---|---|
 | Cabecera y ventana (HDR) | 9 | 6 | 2 | 1 | cambios sin guardar, idioma, arrastrar y soltar |
 | Figura (FIG) | 9 | 4 | 2 | 3 | altura de la figura, espejo en vivo, voladizos |
-| Planos (PLA) | 26 | 7 | 6 | 13 | simetría automática, rodilla y codo, «Corte a», cabeza/mano/pie estándar |
+| Planos (PLA) | 26 | 8 | 6 | 12 | simetría automática, «Corte a», cabeza/mano/pie estándar |
 | Miembros (MIE) | 13 | 3 | 6 | 4 | pasador sobre la cara de corte, 2.ª silueta, silueta automática |
 | Parámetros (PAR) | 6 | 3 | 2 | 1 | vista previa de la articulación |
 | Recortes (REC) | 4 | 3 | 0 | 1 | recorte de torso asimétrico |
@@ -29,7 +29,7 @@ El escritorio tiene **~35 000 líneas de GUI** (`src/afm/gui/`, 61 módulos) y e
 | Accesorios (ACC) | 12 | 0 | 1 | 11 | agarre, armas, cabalgadura, montura |
 | Visor y ayudas (VIS) | 14 | 4 | 9 | 1 | teclado (Intro, flechas, `M`, `H`), Estado clickeable |
 | Compartir y extensiones (EXT) | 7 | 2 | 0 | 5 | explorar en línea ya existe aparte; instalar, publicar, plugins |
-| **Total** | **149** | **39** | **35** | **75** | |
+| **Total** | **149** | **40** | **35** | **74** | |
 
 **Lo que cambia la estimación [V].** De los 61 módulos de `src/afm/gui/`, **42 se importan sin GTK** (probado con `sys.modules["gi"] = None`): `controller`, `session`, `figure_builder`, `catalog_manager`, `catalog_import`, `retouch_session`, `retouch_editor`, `palette_editor`, `roles_wizard`, `hero_wizard`, `weapon_session`, `ride_pick`, `mount_pick`, `import_zip`, `publish`, `installed_packages`, `step_state`, `picking`, `param_meta`, `render`… Solo las ventanas (`*_window.py`, `window.py`, `widgets.py`, `progress_panel`, `param_diagram_view`…) necesitan GTK. Y **`Controller()` se instancia sin GTK** (470 miembros públicos, modo `Mode.VIEW`). O sea: casi toda la *lógica* de lo que falta ya está escrita y probada (`tests/test_gui_*.py`); lo que falta es la *vista* en HTML y el puente al worker. Esa es la base de «lo más parecido posible»: mismo código, no una segunda implementación que se desvíe.
 
@@ -93,7 +93,7 @@ Todas estas son «3 clics en el visor → plano». El clic y el snap a vértice 
 | PLA-5 | Cuello / cabeza: 3 puntos | ✔ | — | — |
 | PLA-6 | **Cintura** 3 puntos | ✔ | — | — |
 | PLA-7 | Cintura **paralela al piso** (`FLOOR_CUT`, `spin_floor`, flechas, 1 clic) | ◐ (H3a: **cuello y cintura paralelos al piso** con una altura en mm —vacío = la inicial, 82 % y 50 % de la figura— o con 1 clic; rango de 0,5 mm del piso a 0,5 mm de la coronilla) | P2 · S | **Falta:** las flechas ↑/↓ de 0,1 mm (Mayús, 10 veces más) para afinar el plano y que el campo muestre la altura de un plano ya elegido. Va con las flechas de VIS-5. |
-| PLA-8 | **Rodilla / codo** con 3 puntos (`JOINT_PLANE`, `btn_knee`, `btn_elbow`) | ✘ | **P1 · L** | Motor: `Controller.start_knee/elbow` → plano en el `LimbSpec`; vista: botón por miembro. El proyecto ya trae el resultado; esto lo edita. |
+| PLA-8 | **Rodilla / codo** con 3 puntos (`JOINT_PLANE`, `btn_knee`, `btn_elbow`) | ✔ (H3c: «Plano de la rodilla / del codo (3 clics)» en el paso «Planos») | ~~P1 · L~~ | Corrección al plan: en el escritorio no es parte del `LimbSpec` sino una `JointSpec` de `project.joints`. Motor: `EngineSession.new_joint(proyecto, miembro, 3 puntos)` = `Session.add_joint` (eje de la bisagra sobre el plano a la pared mínima, con su inclinación); la página guarda los puntos crudos (`edits.jointPts`, historial y lista de planos) y al generar los convierte con el marco de la figura. Toma el primer miembro del tipo sin articulación; **no** quita la articulación que ya trae el proyecto. **Falta:** líneas guía (`start_joint_lines`), eje, altura, inclinación y rango de la articulación (otras filas). |
 | PLA-9 | **Codo siguiendo el brazo**: 4 clics de frente (2 líneas) y **guías de costado** (4 clics) (`JOINT_LINES`, `JOINT_SIDE`, `btn_elbow_lines`) | ✘ | P2 · L | Dos modos más de clic; el recálculo de la articulación va al motor (`joint_axis`). |
 | PLA-10 | **Eje de la articulación** (un clic fija (y, z) de la bisagra, `JOINT_AXIS`) | ✘ | P3 · S | Un clic; `Controller.set_joint_axis`. |
 | PLA-11 | **Pasador de la cabeza y de la cintura**: clic o flechas sobre la cara de corte, imán `M`, mapa de calor `H`, reinicio (`HEAD_PIN`, `WAIST_PIN`) | ✘ | P1 · L | Es el mismo editor de MIE-9 con otra cara. Hacerlo una sola vez (ver MIE-9). |
@@ -273,7 +273,7 @@ Se puede mezclar: A para lo que ya es un modo (PLA, MIE, FIG), B para catálogo 
 
 **H2 · No perder trabajo y teclas (P1, hecho 2026-12-15; VIS-4 y PLA-22 salieron en H2b, 2026-12-18).** HDR-5 cambios sin guardar, HDR-9 autoguardado, VIS-5 teclas, VIS-2 «Siguiente pendiente», VIS-9 ✔. **H2b (2026-12-18)**: VIS-4 barra contextual sobre el visor (`web/modebar.js`: modo, avance, Quitar punto, Cancelar, Más ▾) y PLA-22 lista de planos elegidos con ojo y tachito, VIS-8/VIS-10 a medias (ver sus filas). El visor avisa cada cambio de la selección (`onPickChange`) y la barra solo dibuja ese estado; la lista sale de `edits`, así que deshacer y rehacer la mantienen al día. Detalle: lo «perdible» es lo elegido en la página (planos, siluetas, recortes, parámetros, altura, casilla de tolerancias); lo que ya traía el proyecto abierto no. El autoguardado guarda también el STL (aparte, solo cuando cambia) para poder recuperar los puntos del visor, que son coordenadas de ese STL.
 
-**H3 · Planos que faltan (P1).** **H3a (2026-12-19): PLA-4, PLA-7 y PLA-12 hechos en lo esencial (ver sus filas).** **H3b (2026-12-19): MIE-4 y PAR-3 hechos (ver sus filas).** Quedan para H3c: PLA-8 (rodilla y codo) y MIE-7 (1.ª, 2.ª y 3.ª silueta por miembro). 6–9 días.
+**H3 · Planos que faltan (P1).** **H3a (2026-12-19): PLA-4, PLA-7 y PLA-12 hechos en lo esencial (ver sus filas).** **H3b (2026-12-19): MIE-4 y PAR-3 hechos (ver sus filas).** **H3c (2026-12-19): PLA-8 hecho (ver su fila).** Queda para H3d: MIE-7 (1.ª, 2.ª y 3.ª silueta por miembro: hace falta el plano de la 2.ª y 3.ª silueta, `Session.cross_plane`/`cross2_plane`, y su propuesta automática). 6–9 días.
 
 **H4 · Pasadores (P1, la entrega más grande).** MIE-9 (cara de corte 2D con imán, calor y flechas) + PLA-11/15 (cabeza y cintura) + MIE-10. 8–12 días.
 
