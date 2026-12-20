@@ -1,3 +1,23 @@
+## Current Focus — Paridad web ↔ escritorio, entrega H4b: imán y mapa de calor del pasador (2026-12-20, rama `web_ag`, sobre origin/main 77768ec)
+**Objetivo inmediato.** Completar MIE-9: con un catálogo abierto, el editor del pasador muestra cuántas piezas del catálogo aceptan el corte en cada punto, tiene el imán (`M`) y el mapa de calor (`H`), como el modo PIN del escritorio.
+
+### Todo List
+- [x] Done: origin/main = 77768ec (H4a ya mergeada)
+- [x] Done: motor: `pin_editor(project, name, figure)` arma la `PinAid` si hay catálogo abierto y devuelve `aim` (catálogo y lectura del centro); `EngineSession.pin_aim(op, uv, shaft_d, head_d, pre)` con `read` / `snap` (= `best_near`) / `heat` (= `heatmap`), y mide con el pasador «achicado» sin guardar; clave `web.mira_sin_catalogo` en es/en/pt
+- [x] Done: página: botones `#pin-snap` y `#pin-heat` + teclas `M` / `H` con el lienzo enfocado, contador del catálogo en el estado, mapa de calor dibujado (punto por celda, verde / amarillo / rojo), se invalida al achicar; el catálogo se envía al motor al abrir el pasador (`sendCatalog`)
+- [x] Done: 12 claves nuevas en es/en/pt (y la ayuda del pasador menciona M y H)
+- [x] Done: pruebas: pytest (`pin_aim` contra catálogo de dos figuras), paso de navegador nuevo (con y sin catálogo, botón y tecla), `pin_node` (`heatStep`), `engine_node` (`pin_aim` bajo Pyodide), `i18n_node`
+- [x] Done: plan v2.2 (MIE-9 ✔; totales 43 ✔ / 33 ◐ / 73 ✘) y guía de la web
+- [ ] Todo: que el dueño pruebe en su Firefox el imán y el mapa de calor con su catálogo real (tiempo del barrido bajo Pyodide: no medido con un catálogo grande)
+- [ ] Todo: H4c: PLA-11/15 (pasador de cabeza y cintura, `LinePinAid`); H4d: MIE-10 (simulación)
+
+### Latest Blockers/Discoveries
+- Nativo con un catálogo de dos figuras: lectura 7 ms, imán 0,12 s, mapa de calor 0,74 s (150 puntos); la `PinAid` ya trae su caché por celda de 0,25 mm. Bajo Pyodide y con el catálogo real de la línea Próceres falta medirlo.
+- La mira mide solo metadatos de puertos (no choque en pose sentada): igual que el escritorio.
+- El mapa de calor se barre una vez por pasador abierto y se descarta al achicar (la cobertura depende de las medidas del pasador).
+- Faltan el recuadro de la mira (caras de las piezas del catálogo superpuestas) y la lista de motivos de «no entra».
+- Stop hook pide push; no se hace (el dueño recibe parches `git am`).
+
 ## Current Focus — Paridad web ↔ escritorio, entrega H4a: pasador del hombro y la cadera sobre su cara de corte (2026-12-20, rama `web_af`, sobre origin/main 62e4de2)
 **Objetivo inmediato.** MIE-9 (sin imán ni mapa de calor) y MIE-11: colocar en la web el pasador de un brazo o una pierna sobre la cara de contacto, vista de frente, con clic, flechas, «El más ancho», «Posición automática» y «Achicar», como el modo PIN del escritorio.
 
