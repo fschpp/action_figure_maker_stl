@@ -1,5 +1,5 @@
 // Web Worker: carga Pyodide y atiende mensajes {id, type, ...}.
-// Protocolo: init, bench, load_stl, add_file, project_files, decimate_stl, frame, new_project, new_limb, new_limb_sym, new_head, new_waist, new_joint, joint_profile, limb_editor, apply_limb_cut, pin_editor, pin_aim, pin_fix, trim_editor, preview_pose, make_test_coupons, build, demo, add_catalog, new_catalog, catalog_add_options, catalog_add, catalog_changed, catalog_read, catalog_zip, armar → progress / result / error.
+// Protocolo: init, bench, load_stl, add_file, project_files, decimate_stl, frame, new_project, new_limb, new_limb_sym, new_head, new_waist, new_joint, joint_profile, limb_editor, apply_limb_cut, pin_editor, joint_pin_editor, pin_aim, pin_fix, trim_editor, preview_pose, make_test_coupons, build, demo, add_catalog, new_catalog, catalog_add_options, catalog_add, catalog_changed, catalog_read, catalog_zip, armar → progress / result / error.
 import { PYODIDE_BASE, PYODIDE_PACKAGES, MICROPIP_PACKAGES, WHEELS_MANIFEST } from "./config.js";
 import { createEngine } from "./engine.js";
 import { loadLang } from "./i18n.js";
@@ -73,6 +73,7 @@ self.onmessage = async (ev) => {
     else if (type === "limb_editor") { post({ id, type: "result", value: engine.limbEditor(ev.data.project, ev.data.name, ev.data.propose !== false, ev.data.which ?? 1) }); }
     else if (type === "apply_limb_cut") { post({ id, type: "result", value: engine.applyLimbCut(ev.data.project, ev.data.name, ev.data.which, ev.data.polygon, ev.data.plane ?? null) }); }
     else if (type === "pin_editor") { post({ id, type: "result", value: engine.pinEditor(ev.data.project, ev.data.name, ev.data.figure ?? null) }); }
+    else if (type === "joint_pin_editor") { post({ id, type: "result", value: engine.jointPinEditor(ev.data.project, ev.data.lugar, ev.data.figure ?? null) }); }
     else if (type === "pin_aim") { post({ id, type: "result", value: engine.pinAim(ev.data.op, ev.data.uv ?? null, ev.data.shaft_d ?? null, ev.data.head_d ?? null, ev.data.pre ?? "") }); }
     else if (type === "pin_fix") { post({ id, type: "result", value: engine.pinFix(ev.data.face, ev.data.uv, ev.data.shaft_d, ev.data.head_d, ev.data.min_wall, ev.data.lo_shaft ?? 0, ev.data.lo_head ?? 0) }); }
     else if (type === "trim_editor") { post({ id, type: "result", value: engine.trimEditor(ev.data.project, ev.data.plane) }); }

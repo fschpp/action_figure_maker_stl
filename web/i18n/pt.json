@@ -531,5 +531,12 @@
  "js.pin_calor_visible": "Mapa de calor do pino: visível (verde = quase todas as peças do catálogo o aceitam, amarelo = parte, vermelho = nenhuma).",
  "js.pin_calor_oculto": "Mapa de calor do pino: oculto.",
  "js.pin_calor_vacio": "O mapa de calor não tem nenhum ponto onde o pino caiba.",
- "js.pin_mira_falla": "A mira do catálogo não conseguiu medir: %{detail}"
+ "js.pin_mira_falla": "A mira do catálogo não conseguiu medir: %{detail}",
+ "js.pin_lugar_cuello": "Pescoço (cabeça)",
+ "js.pin_lugar_cintura": "Cintura",
+ "js.pin_adelante": "para a frente",
+ "js.pin_atras": "para trás",
+ "js.pin_pos_off": "Posição escolhida: %{off} mm %{v} da automática",
+ "js.pin_pos_igual": "Posição escolhida igual à automática",
+ "js.edit_pin_lugar": "pino de %{n}"
 }

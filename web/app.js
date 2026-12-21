@@ -7,7 +7,7 @@ import { initI18n, setLang, getLang, isReady, whenReady, t, tn } from "./i18n.js
 import { guardarSesion, leerSesion, borrarSesion, hace } from "./sesion.js";
 import { LUGARES, catalogProblem, defaultPlaces, figureName, needsNewVersion, placeLabel, summarize } from "./catalogar.js";
 import { wantedFile, describeCatalog, baseColors, colorChanges, bambuOptions, batches, MAX_CATALOG_BYTES, MAX_FILE_BYTES } from "./armar.js";
-import { pinFit, touchesFace, uvToPoint } from "./pin-editor.js";
+import { offsetOnLine, pinFit, touchesFace, uvToPoint } from "./pin-editor.js";
 import { clampValue, effective, formatValue, isModified, matches, modifiedKeys, sameValue, withParams, jointsOf, withJoints, jointEntryOfType, jointValue, coerceJoint, jointEntryWithParam, setJointEdit } from "./params.js";
 import { cleanName, extractProfile, applyProfile, loadProfiles, storeProfiles, exportProfiles, importProfiles } from "./profiles.js";
 const $ = (s) => document.querySelector(s);
@@ -74,7 +74,7 @@ const send = (type, extra = {}, transfer = []) => new Promise((resolve, reject) 
 });
 // Tras «Cancelar» el worker nuevo arranca vacío: antes de la primera acción que necesita el STL se vuelve a cargar el que tiene
 // la página (`stlBytes`, que ya incluye una reducción si se hizo). Los adjuntos se reenvían al generar (`sendRefs`).
-const NEEDS_STL = new Set(["build", "catalog_add", "catalog_add_options", "decimate_stl", "preview_pose", "frame", "new_limb", "new_limb_sym", "new_head", "new_waist", "limb_editor", "apply_limb_cut", "pin_editor", "trim_editor"]);
+const NEEDS_STL = new Set(["build", "catalog_add", "catalog_add_options", "decimate_stl", "preview_pose", "frame", "new_limb", "new_limb_sym", "new_head", "new_waist", "limb_editor", "apply_limb_cut", "pin_editor", "joint_pin_editor", "trim_editor"]);
 let stlStale = false;
 const call = async (type, extra = {}, transfer = []) => {
   if (stlStale && stlBytes && NEEDS_STL.has(type)) {
@@ -470,7 +470,7 @@ function describeEdit(prev, next) {
   const a = JSON.parse(prev), b = JSON.parse(next), same = (k) => JSON.stringify(a[k]) === JSON.stringify(b[k]);
   const k = EDIT_KEYS.find((x) => !same(x));
   if (k === "limbs") { const names = new Set([...a.limbs, ...b.limbs].map(([n]) => n)); const n = [...names].find((x) => JSON.stringify(a.limbs.find(([m]) => m === x)) !== JSON.stringify(b.limbs.find(([m]) => m === x))); return t("js.edit_limb_n", { n }); }
-  if (k === "pins") { const pa = a.pins ?? [], pb = b.pins ?? [], n = [...new Set([...pa, ...pb].map(([m]) => m))].find((x) => JSON.stringify(pa.find(([m]) => m === x)) !== JSON.stringify(pb.find(([m]) => m === x))); return t("js.edit_pin_n", { n }); }
+  if (k === "pins") { const pa = a.pins ?? [], pb = b.pins ?? [], n = [...new Set([...pa, ...pb].map(([m]) => m))].find((x) => JSON.stringify(pa.find(([m]) => m === x)) !== JSON.stringify(pb.find(([m]) => m === x))); return n?.startsWith("#") ? t("js.edit_pin_lugar", { n: pinWho(n) }) : t("js.edit_pin_n", { n }); }
   if (k === "params") {
     const A = new Map(a.params), B = new Map(b.params), keys = [...new Set([...A.keys(), ...B.keys()])].filter((x) => A.get(x) !== B.get(x));
     const f = keys.length === 1 && paramFields?.find((x) => x.key === keys[0]);
@@ -1056,6 +1056,7 @@ async function projectWithPicksCore() {
   }
   // Pasador elegido sobre la cara de contacto (MIE-9): el punto 3D ya viene en el marco del proyecto (el del plano de la cara); null = el automático.
   for (const [name, { key, point }] of [...edits.pins]) {
+    if (name.startsWith("#")) continue;                                 // cuello y cintura: más abajo, cuando ya está el plano nuevo
     if (key !== frameKey(base)) { edits.pins.delete(name); log(t("js.pin_descartado", { name })); continue; }
     const l = merged.limbs?.find((x) => x.name === name);
     if (l) l.pin_center = point; else edits.pins.delete(name);
@@ -1070,6 +1071,12 @@ async function projectWithPicksCore() {
   // Cuello y cintura: se conserva lo que ya tenía el proyecto (pasador, cabeza de reemplazo…) y solo cambia el plano.
   if (edits.headPts) { const h = await call("new_head", { points: toFigure(edits.headPts, fr, front) }); merged.head = { ...(base.head ?? h), plane: h.plane, pin_center: null }; }
   if (edits.waistPts) { const w = await call("new_waist", { points: toFigure(edits.waistPts, fr, front) }); merged.waist = { ...(base.waist ?? w), plane: w.plane, pin_center: null }; }
+  for (const [name, { key, point, sig }] of [...edits.pins]) {          // pasador del cuello / de la cintura (MIE-9, PLA-11): caduca si cambió el plano o el marco
+    if (!name.startsWith("#")) continue;
+    const spec = name === "#cuello" ? merged.head : merged.waist;
+    if (key !== frameKey(base) || !spec || sig !== JSON.stringify(spec.plane)) { edits.pins.delete(name); log(t("js.pin_descartado", { name: pinWho(name) })); continue; }
+    spec.pin_center = point;
+  }
   return JSON.stringify(merged);
 }
 
@@ -1164,7 +1171,7 @@ for (const [id, key, label, hintKey, doneKey, color] of [
     if (!viewer) return;
     $("#pickinfo").textContent = t(hintKey);
     viewer.startPicking(3, (pts) => {
-      try { viewer.showPlane(planeFromPoints(...pts, label), color, key); edits[key] = pts; renderPlaneList(); $("#pickinfo").textContent = t(doneKey); }
+      try { viewer.showPlane(planeFromPoints(...pts, label), color, key); edits[key] = pts; jointPinGone(key); renderPlaneList(); $("#pickinfo").textContent = t(doneKey); }
       catch (e) { $("#pickinfo").textContent = e.message; }
     }, key === "headPts" ? "head" : "waist");
   });
@@ -1221,7 +1228,7 @@ async function setFloorPlane(place, mm) {
   const f = FLOOR[place], fr = await getFrame(), range = floorRange(fr, rawZMax), name = t(place === "head" ? "js.lista_cuello" : "js.lista_cintura");
   if (!(mm >= range[0] && mm <= range[1])) { $("#pickinfo").textContent = t("js.suelo_rango", { lo: range[0].toFixed(1), hi: range[1].toFixed(1) }); return false; }
   const pts = floorPlanePoints(fr, mm, edits.front ?? parsedProject()?.front ?? "+Y");
-  edits[f.key] = pts; viewer.showPlane(planeFromPoints(...pts, f.label), f.color, f.key); renderPlaneList();
+  edits[f.key] = pts; jointPinGone(f.key); viewer.showPlane(planeFromPoints(...pts, f.label), f.color, f.key); renderPlaneList();
   $("#pickinfo").textContent = t("js.suelo_definido", { name, mm: +mm.toFixed(2) });
   return true;
 }
@@ -1254,12 +1261,14 @@ function renderFloorInputs() {
 
 // --- Lista de planos elegidos (PLA-22, VIS-10): un ojo para verlo u ocultarlo, un tachito para quitarlo y «Mostrar todos los planos» ---
 // Solo aparecen los planos que se eligieron en esta página (`edits`); los que ya traía el proyecto están en el marco de la figura y el visor no los dibuja.
+// Un plano nuevo (o quitado) del cuello o de la cintura deja sin efecto el pasador que se había elegido sobre el anterior.
+function jointPinGone(key) { edits.pins.delete(key === "headPts" ? "#cuello" : "#cintura"); fillSilLimbs(); }
 function planeEntries() {
   const list = [];
   if (edits.symPts) list.push({ key: "sim", label: t("js.lista_simetria"), color: "#3fa9f5", remove() { edits.symPts = null; applyHalf(); } });
   for (const name of edits.limbs.keys()) list.push({ key: name, label: name, color: "#f5a83f", remove() { edits.limbs.delete(name); edits.cuts.delete(name); dropSils(name); fillSilLimbs(); } });
-  if (edits.headPts) list.push({ key: "headPts", label: t("js.lista_cuello"), color: "#6fb7ff", remove() { edits.headPts = null; } });
-  if (edits.waistPts) list.push({ key: "waistPts", label: t("js.lista_cintura"), color: "#7bd88f", remove() { edits.waistPts = null; } });
+  if (edits.headPts) list.push({ key: "headPts", label: t("js.lista_cuello"), color: "#6fb7ff", remove() { edits.headPts = null; jointPinGone("headPts"); } });
+  if (edits.waistPts) list.push({ key: "waistPts", label: t("js.lista_cintura"), color: "#7bd88f", remove() { edits.waistPts = null; jointPinGone("waistPts"); } });
   for (const [limb, { kind }] of edits.jointPts) list.push({ key: jointKey(limb), label: t(kind === "knee" ? "js.lista_rodilla" : "js.lista_codo", { limb }), color: "#c77dff", remove() { edits.jointPts.delete(limb); drawnJoints.delete(jointKey(limb)); } });
   return list;
 }
@@ -1361,14 +1370,24 @@ $("#sil-discard").addEventListener("click", () => { $("#sil-editor").hidden = tr
 // --- Pasador del hombro / la cadera (MIE-9): se coloca sobre la cara de contacto del miembro, vista de frente ---
 let pinEditor = null, pinCur = null, pinSeq = 0;
 const pinInfo = (s) => { $("#pin-info").textContent = s; };
+const pinLabel = (n) => (n === "#cuello" ? t("js.pin_lugar_cuello") : n === "#cintura" ? t("js.pin_lugar_cintura") : n);
+const pinWho = (n) => (n.startsWith("#") ? pinLabel(n).toLowerCase() : n);                 // en las frases: «Pasador de cuello (cabeza)…»
 function fillPinLimbs() {
-  const sel = $("#pin-limb"), keep = sel.value, names = limbNames();
-  sel.replaceChildren(...names.map((n) => new Option(n + (edits.pins.has(n) ? t("js.pin_marca") : ""), n)));
+  const sel = $("#pin-limb"), keep = sel.value, proj = projText ? JSON.parse(projText) : {};
+  const names = [...limbNames(), ...(edits.headPts || proj.head ? ["#cuello"] : []), ...(edits.waistPts || proj.waist ? ["#cintura"] : [])];     // «#»: el pasador del cuello o de la cintura (una recta)
+  sel.replaceChildren(...names.map((n) => new Option(pinLabel(n) + (edits.pins.has(n) ? t("js.pin_marca") : ""), n)));
   sel.value = names.includes(keep) ? keep : (names[0] ?? "");
+}
+// En el cuello y la cintura la posición se dice como en el escritorio: «N mm adelante / atrás de la automática».
+function pinPosLine() {
+  const { d, center } = pinCur;
+  if (!d.line) return null;
+  const off = offsetOnLine(d.line, center, d.default);
+  return Math.abs(off) < 0.05 ? t("js.pin_pos_igual") : t("js.pin_pos_off", { off: Math.abs(off).toFixed(1), v: off > 0 ? t("js.pin_adelante") : t("js.pin_atras") });
 }
 // Frase de estado de la posición actual (las mismas del escritorio: `Controller._pin_status`).
 function pinStatus() {
-  const { d, center, shaft } = pinCur, f = pinFit(d.face, center, shaft, d.min_wall), pos = pinCur.auto ? t("js.pin_pos_auto") : t("js.pin_pos_elegida"), n = (x) => +x.toFixed(1);
+  const { d, center, shaft } = pinCur, f = pinFit(d.face, center, shaft, d.min_wall), n = (x) => +x.toFixed(1), pos = pinCur.auto ? t("js.pin_pos_auto") : pinPosLine() ?? t("js.pin_pos_elegida");
   if (!f.inside) return t("js.pin_fuera", { pos, shaft: +shaft.toFixed(2), widest: n(d.widest.d) });
   if (f.margin < 0) return t("js.pin_sobresale", { pos, shaft: +shaft.toFixed(2), v: n(-f.margin), here: n(f.maxShaft) });
   if (f.margin < d.min_wall) return t("js.pin_justo", { pos, m: n(f.margin), min: +d.min_wall.toFixed(2) });
@@ -1380,7 +1399,7 @@ async function pinRefresh(prefix = "", suffix = "") {            // estado y, si
   let text = prefix + pinStatus() + suffix;
   const f0 = pinFit(d.face, center, shaft, d.min_wall);
   const btn = $("#pin-shrink"); btn.hidden = true; pinCur.proposal = null;
-  if (pinFit(d.face, center, shaft, d.min_wall).level === "no") {
+  if (!d.line && pinFit(d.face, center, shaft, d.min_wall).level === "no") {         // «achicar» busca un círculo en toda la cara: no vale para una recta
     try {
       const r = await call("pin_fix", { face: d.face, uv: center, shaft_d: shaft, head_d: head, min_wall: d.min_wall, lo_shaft: d.lo_shaft, lo_head: d.lo_head });
       if (seq !== pinSeq || !pinCur) return;
@@ -1441,15 +1460,17 @@ $("#pin-open").addEventListener("click", () => {
   run(async () => {
     if (cat) await sendCatalog();                       // la mira del catálogo (imán y mapa de calor) mide contra el catálogo abierto, que el motor recibe una sola vez
     const project = await projectWithPicks();
-    const d = await call("pin_editor", { project, name, figure: figureName(stlFileName) });
+    const joint = name.startsWith("#"), figure = figureName(stlFileName);
+    const d = joint ? await call("joint_pin_editor", { project, lugar: name.slice(1), figure }) : await call("pin_editor", { project, name, figure });
+    const spec = joint ? JSON.parse(project)[name === "#cuello" ? "head" : "waist"] : null;
     const { createPinEditor } = await import("./pin-editor.js");
     pinEditor ??= createPinEditor($("#pin-canvas"), { onMove: pinMoved, onSnap: pinSnap, onHeat: pinHeat });
     pinEditor.setHeat(null);
-    pinCur = { name, d, key: frameKey(JSON.parse(projText)), center: d.center, auto: d.auto, shaft: d.pin.shaft_d, head: d.pin.head_d, proposal: null, heat: null, heatOn: false };
+    pinCur = { name, d, sig: spec ? JSON.stringify(spec.plane) : null, key: frameKey(JSON.parse(projText)), center: d.center, auto: d.auto, shaft: d.pin.shaft_d, head: d.pin.head_d, proposal: null, heat: null, heatOn: false };
     $("#pin-heat").setAttribute("aria-pressed", "false");
     pinEditor.load(d);
     $("#pin-editor").hidden = false; $("#pin-canvas").focus();
-    pinRefresh(t("js.pin_abierto", { name, area: +d.area.toFixed(1) }) + " ", d.reach != null && d.reach < 0 ? " " + t("js.pin_cruza", { v: +(-d.reach).toFixed(1) }) : "");
+    pinRefresh(t("js.pin_abierto", { name: pinWho(name), area: +d.area.toFixed(1) }) + " ", d.reach != null && d.reach < 0 ? " " + t("js.pin_cruza", { v: +(-d.reach).toFixed(1) }) : "");
   });
 });
 $("#pin-widest").addEventListener("click", () => {
@@ -1473,15 +1494,19 @@ $("#pin-shrink").addEventListener("click", () => {
 $("#pin-fit").addEventListener("click", () => pinEditor?.fit());
 $("#pin-save").addEventListener("click", () => {
   if (!pinCur) return;
-  const { name, d, key } = pinCur;
+  const { name, d, key, sig } = pinCur;
   if (pinCur.shaft !== d.pin.shaft_d || pinCur.head !== d.pin.head_d) {         // «achicar» cambia los parámetros del pasador (hombro o cadera), no solo este miembro
     for (const [k, v] of [[d.keys.shaft_d, pinCur.shaft], [d.keys.head_d, pinCur.head]]) { const f = paramFields?.find((x) => x.key === k); if (f) setParam(f, v); }
     paramSig = null; renderParams();
   }
   if (pinCur.auto && d.auto) edits.pins.delete(name);
-  else edits.pins.set(name, { key, point: pinCur.auto ? null : uvToPoint(d, pinCur.center) });
+  else {
+    const pt = pinCur.auto ? null : uvToPoint(d, pinCur.center);
+    if (pt && sig) pt[0] = 0;                                              // el pasador del cuello y de la cintura va siempre en x = 0
+    edits.pins.set(name, { key, point: pt, ...(sig ? { sig } : {}) });
+  }
   $("#pin-editor").hidden = true; fillPinLimbs(); $("#pin-limb").value = name;
-  pinInfo(t(pinCur.auto ? "js.pin_guardado_auto" : "js.pin_guardado", { name })); pinCur = null; renderShell();
+  pinInfo(t(pinCur.auto ? "js.pin_guardado_auto" : "js.pin_guardado", { name: pinWho(name) })); pinCur = null; renderShell();
 });
 $("#pin-discard").addEventListener("click", () => { $("#pin-editor").hidden = true; pinCur = null; pinInfo(t("js.cambios_descartados")); });
 // --- Recortes manuales (§8.8): polígono sobre un plano → extruir → restar/unir ---

@@ -821,3 +821,42 @@ def test_pin_aim_reads_the_catalog_for_the_imán_and_the_heat_map(tmp_path):
     with pytest.raises(ValueError):
         s.pin_aim("zzz", ed["center"])
     s.close()
+
+
+def test_joint_pin_editor_serves_the_neck_and_waist_faces_on_their_line():
+    import numpy as np
+
+    from afm.project import demo_project
+
+    s = _doll_session()
+    d = demo_project().to_dict()
+    d["waist"] = EngineSession.new_waist([-5, -5, 60], [5, -5, 60], [0, 5, 60])
+    for lugar in ("cuello", "cintura"):
+        r = s.joint_pin_editor(d, lugar)
+        p0, dd = np.array(r["line"]["p0"]), np.array(r["line"]["d"])
+        assert r["face"] and r["tipo"] == lugar and r["auto"] is True and abs(np.linalg.norm(dd) - 1) < 1e-9 and r["span"][1] > r["span"][0]
+        for uv in (r["center"], r["default"], r["widest"]["uv"]):               # todo sobre la recta x = 0 del plano
+            w = np.array(r["origin"]) + uv[0] * np.array(r["u"]) + uv[1] * np.array(r["v"])
+            assert abs(w[0]) < 1e-6, (lugar, w)
+        assert r["keys"]["shaft_d"] == ("neck_pin.shaft_d" if lugar == "cuello" else "waist_pin.shaft_d") and r["widest"]["d"] > 0
+        assert np.dot(np.array(r["u"]) * dd[0] + np.array(r["v"]) * dd[1], [0, 1, 0]) > 0      # d apunta hacia adelante (+Y)
+    d2 = demo_project().to_dict()
+    d2["head"] = None
+    with pytest.raises(ValueError, match="plano del cuello"):
+        s.joint_pin_editor(d2, "cuello")
+    with pytest.raises(ValueError, match="plano de la cintura"):
+        s.joint_pin_editor(demo_project().to_dict(), "cintura")
+    d3 = dict(d)
+    d3["limbs"] = [dict(m, polygon=[]) for m in d["limbs"]]
+    with pytest.raises(ValueError, match="silueta de cada miembro"):          # sin las siluetas no hay torso: error legible y no un fallo de numpy
+        s.joint_pin_editor(d3, "cintura")
+    with pytest.raises(ValueError):
+        s.joint_pin_editor(d, "mano")
+    # un centro elegido se devuelve sobre la recta y deja de ser automático
+    r = s.joint_pin_editor(d, "cuello")
+    t0 = np.array(r["center"]) + np.array(r["line"]["d"]) * 0.7
+    w = np.array(r["origin"]) + t0[0] * np.array(r["u"]) + t0[1] * np.array(r["v"])
+    d["head"]["pin_center"] = w.tolist()
+    r2 = s.joint_pin_editor(d, "cuello")
+    assert r2["auto"] is False and np.allclose(r2["center"], t0, atol=1e-6)
+    s.close()

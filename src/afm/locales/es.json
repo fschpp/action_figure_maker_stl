@@ -3292,6 +3292,7 @@
   "compat_no": "no se pudo guardar el resultado en compat.json: %{detail}",
   "color_no": "no se pudo preparar el color de las piezas: %{detail}",
   "color_omitida": "«%{pieza}» sin color propio: %{why}",
-  "mira_sin_catalogo": "la mira del pasador necesita un catálogo abierto y el pasador abierto con pin_editor"
+  "mira_sin_catalogo": "la mira del pasador necesita un catálogo abierto y el pasador abierto con pin_editor",
+  "cintura_sin_siluetas": "para ver la cara de la cintura hace falta la silueta de cada miembro (%{lista}): dibujala o proponela en «Miembros»"
  }
 }

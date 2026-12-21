@@ -333,6 +333,18 @@ json.dumps({"mano_std": float(_hand.volume()), "cuerpo": float(_hb.body.volume()
     && Object.values(aimH.puntos).flat().length > 0 && ["ok", "aviso", "no"].includes(aimZ.lectura.nivel) && rejects(() => eng.pinAim("zzz", aimE.center), /op tiene que ser/),
     `pin_aim: catálogo «${aimE.aim?.catalogo}», lectura ${aimE.aim?.lectura.nivel} «${aimE.aim?.lectura.contador}», imán ${aimS.lectura ? aimS.lectura.nivel : "sin punto"}, mapa de calor de ${Object.values(aimH.puntos).flat().length} puntos`);
 
+  // Pasador del cuello y de la cintura (PLA-11 / PLA-15): la cara se sirve con su recta x = 0; el imán y el mapa de calor miden sobre esa recta
+  const jwp = JSON.parse(demoProj); jwp.waist = eng.newWaist([[-5, -5, 60], [5, -5, 60], [0, 5, 60]]);
+  const jwText = JSON.stringify(jwp), jwE = {};
+  for (const lugar of ["cuello", "cintura"]) jwE[lugar] = eng.jointPinEditor(jwText, lugar, "otra");
+  const jwOn = (e, uv) => Math.abs(e.origin[0] + uv[0] * e.u[0] + uv[1] * e.v[0]) < 1e-6;
+  const jwH = eng.pinAim("heat"), jwS = eng.pinAim("snap", jwE.cintura.center), jwN = Object.values(jwH.puntos).flat();
+  check(Object.values(jwE).every((e) => e.face.length && e.auto === true && e.line && e.span[1] > e.span[0] && jwOn(e, e.center) && jwOn(e, e.widest.uv) && e.reach === null)
+    && jwE.cuello.keys.shaft_d === "neck_pin.shaft_d" && jwE.cintura.keys.shaft_d === "waist_pin.shaft_d" && /ejemplo/.test(jwE.cintura.aim?.catalogo)
+    && jwN.length > 0 && jwN.every((uv) => Math.abs((uv[0] - jwE.cintura.line.p0[0]) * jwE.cintura.line.d[1] - (uv[1] - jwE.cintura.line.p0[1]) * jwE.cintura.line.d[0]) < 1e-3)
+    && (jwS.lectura === null || jwOn(jwE.cintura, jwS.lectura.uv)) && rejects(() => eng.jointPinEditor(noPoly("leg"), "cintura"), /plano de la cintura/) && rejects(() => eng.jointPinEditor(JSON.stringify({ ...JSON.parse(noPoly("leg")), waist: jwp.waist }), "cintura"), /silueta de cada miembro/) && rejects(() => eng.jointPinEditor(jwText, "mano"), /./),
+    `joint_pin_editor: cuello (${jwE.cuello.area.toFixed(0)} mm²) y cintura (${jwE.cintura.area.toFixed(0)} mm²) sobre su recta x = 0; mapa de calor de ${jwN.length} puntos sobre la recta, imán ${jwS.lectura ? jwS.lectura.nivel : "sin punto"}`);
+
   // Editor de polígonos 2D (limb_editor): plano ortonormal, fondo, propuesta de la pierna y aviso legible del brazo.
   const ed = eng.limbEditor(noPoly("leg"), "pierna", true);
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];

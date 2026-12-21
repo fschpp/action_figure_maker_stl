@@ -531,5 +531,12 @@
  "js.pin_calor_visible": "Pin heat map: shown (green = almost every catalog piece accepts it, yellow = some, red = none).",
  "js.pin_calor_oculto": "Pin heat map: hidden.",
  "js.pin_calor_vacio": "The heat map has no point where the pin fits.",
- "js.pin_mira_falla": "The catalog aim could not measure: %{detail}"
+ "js.pin_mira_falla": "The catalog aim could not measure: %{detail}",
+ "js.pin_lugar_cuello": "Neck (head)",
+ "js.pin_lugar_cintura": "Waist",
+ "js.pin_adelante": "forward",
+ "js.pin_atras": "back",
+ "js.pin_pos_off": "Chosen position: %{off} mm %{v} from the automatic one",
+ "js.pin_pos_igual": "Chosen position, same as the automatic one",
+ "js.edit_pin_lugar": "%{n} pin"
 }

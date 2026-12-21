@@ -183,6 +183,11 @@ def _pack_pose(r):
       g.set("_proj", projectText); g.set("_arg", JSON.stringify({ name, figure }));
       return JSON.parse(py.runPython("json.dumps(_s.pin_editor(_proj, **json.loads(_arg)))"));
     },
+    // Pasador del cuello o de la cintura (afm.webapi.joint_pin_editor): la cara del plano y la recta x = 0 por la que se mueve.
+    jointPinEditor(projectText, lugar, figure = null) {
+      g.set("_proj", projectText); g.set("_arg", JSON.stringify({ lugar, figure }));
+      return JSON.parse(py.runPython("json.dumps(_s.joint_pin_editor(_proj, **json.loads(_arg)))"));
+    },
     // La mira del catálogo del pasador abierto (afm.webapi.pin_aim): op = "read" | "snap" (el imán) | "heat" (mapa de calor).
     pinAim(op, uv = null, shaftD = null, headD = null, pre = "") {
       g.set("_arg", JSON.stringify({ op, uv, shaft_d: shaftD, head_d: headD, pre }));

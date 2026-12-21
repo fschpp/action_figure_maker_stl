@@ -42,11 +42,21 @@ export const touchesFace = (fit, shaftD) => fit.margin > -shaftD;
 
 export const nudged = (uv, du, dv, big = false) => [uv[0] + du * NUDGE_MM * (big ? 10 : 1), uv[1] + dv * NUDGE_MM * (big ? 10 : 1)];
 
-// Lado de la celda del barrido del mapa de calor: la menor diferencia positiva entre las u (o las v) de los puntos; 1 mm si no se puede saber.
+// Pasador del cuello o de la cintura: solo se mueve por una recta de la cara, `line = {p0, d}` en (u, v) con `d` unitaria apuntando hacia adelante.
+export function snapLine(line, uv) {
+  const t = (uv[0] - line.p0[0]) * line.d[0] + (uv[1] - line.p0[1]) * line.d[1];
+  return [line.p0[0] + line.d[0] * t, line.p0[1] + line.d[1] * t];
+}
+// Flechas sobre la recta: derecha / arriba = adelante, izquierda / abajo = atrás (`Controller.nudge_head_pin`: du + dv pasos).
+export const nudgedLine = (line, uv, du, dv, big = false) => snapLine(line, nudged(uv, line.d[0] * (du + dv), line.d[1] * (du + dv), big));
+// Cuánto está `uv` corrido de `ref` sobre la recta (mm; + = adelante).
+export const offsetOnLine = (line, uv, ref) => (uv[0] - ref[0]) * line.d[0] + (uv[1] - ref[1]) * line.d[1];
+
+// Lado de la celda del barrido del mapa de calor (o paso sobre la recta): la menor distancia entre dos puntos distintos; 1 mm si no se puede saber.
 export function heatStep(puntos) {
-  const us = [...new Set(Object.values(puntos ?? {}).flat().map((p) => +p[0].toFixed(4)))].sort((a, b) => a - b);
+  const pts = Object.values(puntos ?? {}).flat();
   let best = Infinity;
-  for (let i = 1; i < us.length; i++) { const d = us[i] - us[i - 1]; if (d > 1e-6 && d < best) best = d; }
+  for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) { const d = Math.hypot(pts[i][0] - pts[j][0], pts[i][1] - pts[j][1]); if (d > 1e-6 && d < best) best = d; }
   return Number.isFinite(best) ? best : 1;
 }
 
@@ -57,7 +67,7 @@ export const uvToPoint = (plane, uv) => [0, 1, 2].map((k) => plane.origin[k] + u
 // Controlador del canvas (necesita DOM). `state` = { face, pin: {shaft_d, head_d}, clearance, min_wall, center, onChange(uv) }.
 export function createPinEditor(canvas, { onMove = () => {}, onSnap = () => {}, onHeat = () => {} } = {}) {
   const ctx = canvas.getContext("2d");
-  let heat = null, face = [], pin = { shaft_d: 3, head_d: 6 }, clearance = 0.3, minWall = 0.8, center = [0, 0], view = { s: 1, ox: 0, oy: canvas.height }, drag = null;
+  let span = null, line = null, heat = null, face = [], pin = { shaft_d: 3, head_d: 6 }, clearance = 0.3, minWall = 0.8, center = [0, 0], view = { s: 1, ox: 0, oy: canvas.height }, drag = null;
   const COLORS = { face: "#cfd6dd", line: "#8892a0", ok: "#2fbf4a", aviso: "#f2c230", no: "#e03a3a", cross: "#334" };
 
   const pos = (ev) => { const r = canvas.getBoundingClientRect(); return [(ev.clientX - r.left) * (canvas.width / r.width), (ev.clientY - r.top) * (canvas.height / r.height)]; };
@@ -80,6 +90,11 @@ export function createPinEditor(canvas, { onMove = () => {}, onSnap = () => {}, 
       const r = Math.max(2, Math.min(7, heat.step * view.s * 0.42));
       for (const nivel of ["no", "aviso", "ok"]) for (const p of heat.puntos[nivel] ?? []) { const [x, y] = toScreen(view, p); ctx.fillStyle = COLORS[nivel] + "8c"; ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI); ctx.fill(); }
     }
+    if (line && span) {                                                                  // la recta por la que se mueve el pasador (cuello, cintura)
+      ctx.strokeStyle = "#445"; ctx.lineWidth = 2; ctx.setLineDash([2, 5]); ctx.beginPath();
+      const a = toScreen(view, [line.p0[0] + line.d[0] * span[0], line.p0[1] + line.d[1] * span[0]]), b = toScreen(view, [line.p0[0] + line.d[0] * span[1], line.p0[1] + line.d[1] * span[1]]);
+      ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); ctx.setLineDash([]);
+    }
     const lvl = pinFit(face, center, pin.shaft_d, minWall).level, col = COLORS[lvl];
     circle(center, pin.head_d, null, "#667", [6, 4]);                                    // la cabeza (va del otro lado: contorno)
     circle(center, pin.shaft_d + 2 * clearance, null, col, [3, 3]);                      // el hueco del torso: vástago + holgura
@@ -93,7 +108,7 @@ export function createPinEditor(canvas, { onMove = () => {}, onSnap = () => {}, 
     if (box) view = fitView(box, canvas.width, canvas.height, 36);
     draw();
   }
-  const place = (uv, quiet = false) => { center = [uv[0], uv[1]]; draw(); if (!quiet) onMove(center); };
+  const place = (uv, quiet = false) => { center = line ? snapLine(line, uv) : [uv[0], uv[1]]; draw(); if (!quiet) onMove(center); };
 
   canvas.addEventListener("pointerdown", (ev) => {
     if (ev.button === 2) return;
@@ -120,17 +135,17 @@ export function createPinEditor(canvas, { onMove = () => {}, onSnap = () => {}, 
     if (ev.key === "m" || ev.key === "M") { ev.preventDefault(); onSnap(); return; }
     if (ev.key === "h" || ev.key === "H") { ev.preventDefault(); onHeat(); return; }
     const a = ARROWS[ev.key]; if (!a) return;
-    ev.preventDefault(); place(nudged(center, a[0], a[1], ev.shiftKey));
+    ev.preventDefault(); place(line ? nudgedLine(line, center, a[0], a[1], ev.shiftKey) : nudged(center, a[0], a[1], ev.shiftKey));
   });
 
   return {
-    load(d) { face = d.face; pin = { ...d.pin }; clearance = d.clearance; minWall = d.min_wall; center = [d.center[0], d.center[1]]; fit(); },
+    load(d) { line = d.line ?? null; span = d.span ?? null; face = d.face; pin = { ...d.pin }; clearance = d.clearance; minWall = d.min_wall; center = [d.center[0], d.center[1]]; fit(); },
     // Mapa de calor: `{puntos: {nivel: [[u, v], …]}}` del motor (o null para quitarlo); `step` = lado de la celda del barrido (mm), que se deduce de los mismos puntos.
     setHeat(h) { heat = h ? { puntos: h.puntos, step: heatStep(h.puntos) } : null; draw(); },
     setPin(p) { pin = { ...pin, ...p }; draw(); },
     setCenter: (uv, quiet = true) => place(uv, quiet),
     getCenter: () => [center[0], center[1]],
-    nudge(du, dv, big = false) { place(nudged(center, du, dv, big)); },
+    nudge(du, dv, big = false) { place(line ? nudgedLine(line, center, du, dv, big) : nudged(center, du, dv, big)); },
     fit,
   };
 }

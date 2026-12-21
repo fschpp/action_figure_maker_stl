@@ -531,5 +531,12 @@
  "js.pin_calor_visible": "Mapa de calor del pasador: visible (verde = lo aceptan casi todas las piezas del catálogo, amarillo = una parte, rojo = ninguna).",
  "js.pin_calor_oculto": "Mapa de calor del pasador: oculto.",
  "js.pin_calor_vacio": "El mapa de calor no tiene ningún punto donde entre el pasador.",
- "js.pin_mira_falla": "La mira del catálogo no pudo medir: %{detail}"
+ "js.pin_mira_falla": "La mira del catálogo no pudo medir: %{detail}",
+ "js.pin_lugar_cuello": "Cuello (cabeza)",
+ "js.pin_lugar_cintura": "Cintura",
+ "js.pin_adelante": "adelante",
+ "js.pin_atras": "atrás",
+ "js.pin_pos_off": "Posición elegida: %{off} mm %{v} de la automática",
+ "js.pin_pos_igual": "Posición elegida igual a la automática",
+ "js.edit_pin_lugar": "pasador de %{n}"
 }

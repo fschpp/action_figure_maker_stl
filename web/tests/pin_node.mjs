@@ -1,7 +1,7 @@
 import "./_es.mjs";
 // Lógica pura del editor del pasador (web/pin-editor.js): distancia al borde, ajuste del pasador, flechas y paso (u, v) → 3D.
 import assert from "node:assert/strict";
-import { faceDistance, pinFit, touchesFace, nudged, uvToPoint, heatStep, NUDGE_MM } from "../pin-editor.js";
+import { faceDistance, pinFit, touchesFace, nudged, uvToPoint, heatStep, snapLine, nudgedLine, offsetOnLine, NUDGE_MM } from "../pin-editor.js";
 
 const close = (a, b, e = 1e-9) => assert.ok(Math.abs(a - b) < e, `${a} ≉ ${b}`);
 const ring = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]];
@@ -45,4 +45,18 @@ assert.deepEqual(uvToPoint(pl, [2, 3]), [10, 2, 8]);
 close(heatStep({ ok: [[1.5, 2.5], [2.5, 2.5], [4.5, 3.5]], no: [[3.5, 1.5]] }), 1);
 close(heatStep({ ok: [[0.25, 0], [0.75, 0], [1.75, 0]] }), 0.5);
 assert.equal(heatStep({}), 1); assert.equal(heatStep({ ok: [[3, 3]] }), 1);
+// cuello / cintura: solo se mueve por la recta x = 0 de la cara (en (u, v) del cuello: u = −x, v = y, recta hacia adelante = (0, 1))
+const line = { p0: [0, 0], d: [0, 1] };
+let q = snapLine(line, [3, 2.5]); close(q[0], 0); close(q[1], 2.5);
+const diag = { p0: [0, 0], d: [Math.SQRT1_2, Math.SQRT1_2] };
+q = snapLine(diag, [4, 0]); close(q[0], 2); close(q[1], 2);                              // proyección ortogonal sobre la recta
+q = nudgedLine(line, [0, 1], 1, 0); close(q[0], 0); close(q[1], 1.1);                    // derecha = adelante
+q = nudgedLine(line, [0, 1], -1, 0); close(q[1], 0.9);                                   // izquierda = atrás
+q = nudgedLine(line, [0, 1], 0, 1); close(q[1], 1.1);                                    // arriba = adelante
+q = nudgedLine(line, [0, 1], 0, -1, true); close(q[1], 0);                               // Mayús: 1 mm
+q = nudgedLine(line, [0, 1], 1, -1); close(q[1], 1);                                     // las dos a la vez se compensan
+close(offsetOnLine(line, [0, 3], [0, 1]), 2); close(offsetOnLine(line, [0, -1], [0, 1]), -2);
+close(offsetOnLine(diag, [1, 1], [0, 0]), Math.SQRT2);
+// el paso del barrido también sirve para una recta (puntos separados 0,5 mm en v)
+close(heatStep({ ok: [[0, 0], [0, 0.5], [0, 1.5]], no: [[0, -1]] }), 0.5);
 console.log("pin_node: OK");

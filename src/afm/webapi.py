@@ -766,25 +766,96 @@ class EngineSession:
                 "keys": {"shaft_d": f"{pre}.shaft_d", "head_d": f"{pre}.head_d"},
                 "lo_shaft": float(lo[f"{pre}.shaft_d"]), "lo_head": float(lo[f"{pre}.head_d"])}
 
+    def joint_pin_editor(self, project: str | dict, lugar: str, figure: str | None = None) -> dict:
+        """Como `pin_editor` pero para el pasador del cuello (``lugar`` = ``"cuello"``) o de la cintura (``"cintura"``), que solo se mueve por la recta
+        x = 0 de la cara (adelante / atrás): `neck_waist_aid.neck_preview` / `waist_preview`. Trae lo mismo que `pin_editor` y además ``line`` =
+        ``{"p0": [u, v], "d": [du, dv]}`` (la recta en (u, v) de la cara; ``d`` apunta hacia adelante) y ``span`` (el tramo de la recta dentro de la cara,
+        mm sobre ``d`` desde ``p0``); ``widest`` es el punto de la recta donde cabe el vástago más grueso. ``center`` ya está sobre la recta."""
+        import numpy as np
+        from shapely.geometry import LineString, Point
+
+        from . import solids as S
+        from .gui.session import Session
+        from .neck_waist_aid import neck_preview, waist_preview, waist_torso
+        from .project import Project
+
+        if self._stl_path is None:
+            raise RuntimeError("primero hay que cargar un STL (load_stl)")
+        if lugar not in ("cuello", "cintura"):
+            raise ValueError("lugar tiene que ser cuello o cintura")
+        data = json.loads(project) if isinstance(project, (str, bytes)) else project
+        sess = Session(Project.from_dict(data))
+        sess.load(self._stl_path, crown_z=sess.project.crown_z)
+        spec = sess.project.head if lugar == "cuello" else sess.project.waist
+        if spec is None:
+            raise ValueError(tr("session.primero_defini_el_plano_del_cuello" if lugar == "cuello" else "session.primero_defini_el_plano_de_la"))
+        if lugar == "cintura":                                       # el torso de la cintura se obtiene restando los miembros: sin su silueta no se puede
+            sin = [str(m.name) for m in sess.project.limbs if len(m.polygon) < 3]
+            if sin:
+                raise ValueError(tr("web.cintura_sin_siluetas", lista=", ".join(sin)))
+        body = S.to_manifold(sess.work)
+        prev = neck_preview(body, spec) if lugar == "cuello" else waist_preview(waist_torso(body, sess.project), spec)
+        pl, prm = prev.plane, sess.project.params
+        pin = prm.neck_pin if lugar == "cuello" else prm.waist_pin
+        d = prev.line_dir_uv()
+        ux, vx = float(pl.u[0]), float(pl.v[0])                      # la recta x = 0 del plano de la cara: p0 es su punto más cercano al origen de (u, v)
+        den = ux * ux + vx * vx
+        p0 = np.zeros(2) if den < 1e-12 else -float(pl.origin[0]) * np.array([ux, vx]) / den
+        snap = lambda uv: p0 + d * float((np.asarray(uv, float) - p0) @ d)           # noqa: E731
+        span = None
+        hit = prev.shape.intersection(LineString([p0 - d * 1e3, p0 + d * 1e3]))
+        parts = [g for g in (list(hit.geoms) if hasattr(hit, "geoms") else [hit]) if g.geom_type == "LineString" and not g.is_empty]
+        if parts:
+            g = max(parts, key=lambda q: q.length)
+            ts = [float((np.asarray(c) - p0) @ d) for c in g.coords]
+            span = [min(ts), max(ts)]
+        best_t, best_d = 0.0, 0.0
+        if span is not None:
+            for t in np.arange(span[0], span[1] + 1e-9, 0.25):
+                q = p0 + d * float(t)
+                if prev.shape.contains(Point(*q)):
+                    dist = 2.0 * float(prev.shape.boundary.distance(Point(*q)))
+                    if dist > best_d:
+                        best_t, best_d = float(t), dist
+        geoms = list(prev.shape.geoms) if hasattr(prev.shape, "geoms") else [prev.shape]
+        face = [{"exterior": [list(map(float, c)) for c in g.exterior.coords],
+                 "holes": [[list(map(float, c)) for c in h.coords] for h in g.interiors]}
+                for g in geoms if g.geom_type == "Polygon" and not g.is_empty]
+        default = snap(prev.project(prev.default_center))
+        center = snap(prev.project(np.asarray(spec.pin_center, float))) if spec.pin_center is not None else default
+        pre = "neck_pin" if lugar == "cuello" else "waist_pin"
+        aim = self._aim_open(sess, prev, lugar, figure, center, line=True)
+        return {"nombre": lugar, "tipo": lugar, "aim": aim, "origin": pl.origin.tolist(), "u": pl.u.tolist(), "v": pl.v.tolist(), "normal": pl.normal.tolist(),
+                "outward": np.asarray(prev.face.outward, float).tolist(), "face": face, "area": float(prev.face.area), "auto": spec.pin_center is None,
+                "center": [float(x) for x in center], "default": [float(x) for x in default],
+                "pin": {"shaft_d": float(pin.shaft_d), "shaft_len": float(pin.shaft_len), "head_d": float(pin.head_d), "head_h": float(pin.head_h)},
+                "clearance": float(prm.clearance), "min_wall": float(prm.min_wall),
+                "widest": {"uv": [float(x) for x in p0 + d * best_t], "d": float(best_d)}, "reach": None,
+                "keys": {"shaft_d": f"{pre}.shaft_d", "head_d": f"{pre}.head_d"}, "lo_shaft": 0.0, "lo_head": 0.0,
+                "line": {"p0": [float(x) for x in p0], "d": [float(x) for x in d]}, "span": span}
+
     # ------------------------------------------------------------------ mira del catálogo para el pasador (imán y mapa de calor)
     def _aim_reading(self, r) -> dict:
         return {"uv": [float(r.uv[0]), float(r.uv[1])], "nivel": r.nivel, "contador": r.contador(), "motivo": r.peor_motivo()}
 
-    def _aim_open(self, sess, prev, kind: str, figure: str | None, center) -> dict | None:
-        """Arma la `PinAid` del miembro abierto (si hay catálogo) y la guarda para `pin_aim`. None si no hay catálogo o el miembro no lleva puerto."""
+    def _aim_open(self, sess, prev, kind: str, figure: str | None, center, line: bool = False) -> dict | None:
+        """Arma la `PinAid` del miembro abierto (si hay catálogo) y la guarda para `pin_aim`. None si no hay catálogo o el miembro no lleva puerto.
+        Con ``line`` es la del cuello o la cintura (`neck_waist_aid.LinePinAid`: el pasador solo recorre la recta x = 0 de la cara; ``kind`` = el lugar)."""
         self._aim = None
         if self._catalog_root() is None:
             return None
+        from .neck_waist_aid import LinePinAid
         from .pin_aid import PinAid
 
         sess.open_catalog(self._catalog_root())
         params = sess.project.params
         stl = (str(figure) + ".stl") if figure else None
+        cls = LinePinAid if line else PinAid
         try:
-            aid = PinAid(prev, kind, sess._catalog(), params, height_mm=params.ref_height, exclude_figure=stl)
+            aid = cls(prev, kind, sess._catalog(), params, height_mm=params.ref_height, exclude_figure=stl)
         except (ValueError, KeyError, OSError):
             return None
-        self._aim = {"aid": aid, "prev": prev, "kind": kind, "cat": sess._catalog(), "params": params, "stl": stl, "size": None}
+        self._aim = {"aid": aid, "prev": prev, "kind": kind, "cat": sess._catalog(), "params": params, "stl": stl, "size": None, "cls": cls}
         return {"catalogo": sess.catalog_name(), "lectura": self._aim_reading(aid.evaluate(center))}
 
     def pin_aim(self, op: str, uv=None, shaft_d: float | None = None, head_d: float | None = None, pre: str = "") -> dict:
@@ -792,8 +863,6 @@ class EngineSession:
         posición a ≤ 2 mm de ``uv``; ``reading`` None si ninguna cae en la cara) o ``"heat"`` (barre la cara: ``puntos`` = ``{nivel: [[u, v], …]}``).
         ``shaft_d`` / ``head_d`` (con ``pre`` = «hip_pin» o «shoulder_pin») miden con un pasador distinto al del proyecto (el «achicado» sin guardar)."""
         import copy
-
-        from .pin_aid import PinAid
 
         a = getattr(self, "_aim", None)
         if a is None:
@@ -806,7 +875,7 @@ class EngineSession:
                 pin.shaft_d = size[0]
                 if size[1] is not None:
                     pin.head_d = size[1]
-            a["aid"] = PinAid(a["prev"], a["kind"], a["cat"], params, height_mm=params.ref_height, exclude_figure=a["stl"])
+            a["aid"] = a["cls"](a["prev"], a["kind"], a["cat"], params, height_mm=params.ref_height, exclude_figure=a["stl"])
             a["size"] = size
         aid = a["aid"]
         if op == "heat":

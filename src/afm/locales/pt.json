@@ -3292,6 +3292,7 @@
   "compat_no": "não foi possível salvar o resultado em compat.json: %{detail}",
   "color_no": "não foi possível preparar a cor das peças: %{detail}",
   "color_omitida": "«%{pieza}» sem cor própria: %{why}",
-  "mira_sin_catalogo": "a mira do pino precisa de um catálogo aberto e do pino aberto com pin_editor"
+  "mira_sin_catalogo": "a mira do pino precisa de um catálogo aberto e do pino aberto com pin_editor",
+  "cintura_sin_siluetas": "para ver a face da cintura cada membro precisa da sua silhueta (%{lista}): desenhe-a ou proponha-a em «Membros»"
  }
 }
