@@ -1,3 +1,24 @@
+## Current Focus — Paridad web ↔ escritorio, entrega H4c: pasador del cuello y de la cintura (2026-12-20, rama `web_ah`, sobre origin/main 9f9f261; verificado 2026-12-21: browser_dom 66 ✓, pytest 75, `*_node` ✓ (i18n 1988), engine_node real 64 ✓ sin ✗)
+**Objetivo inmediato.** Completar PLA-11 y PLA-15: el editor del pasador también sirve para el cuello (cabeza) y la cintura, donde el pasador solo se mueve adelante / atrás por la recta x = 0 de la cara de corte, con imán y mapa de calor medidos sobre esa recta.
+
+### Todo List
+- [x] Done: origin/main = 9f9f261 (H4b ya mergeada)
+- [x] Done: motor: `EngineSession.joint_pin_editor(project, lugar, figure)` (cuello / cintura; cara de canto, recta `line {p0, d}`, tramo `span`, punto más ancho sobre la recta, `aim` con `LinePinAid`); `_aim_open(..., line=True)` y `pin_aim` sirven también para la recta; `engine.js` / `worker.js`
+- [x] Done: `pin-editor.js`: `snapLine`, `nudgedLine`, `offsetOnLine`, recta punteada en el lienzo, clic y flechas pegados a la recta, `heatStep` por distancia euclídea
+- [x] Done: `app.js`: opciones «Cuello (cabeza)» y «Cintura» en `#pin-limb` (claves `#cuello` / `#cintura` en `edits.pins` con `sig` = plano), estado «N mm adelante / atrás de la automática», sin «Achicar» para la recta, el centro viaja en `head.pin_center` / `waist.pin_center` (x = 0) y caduca si cambia el plano o el marco; volver a marcar el plano lo borra
+- [x] Done: 7 claves nuevas en es/en/pt (`js.pin_lugar_*`, `js.pin_adelante/atras`, `js.pin_pos_off/igual`, `js.edit_pin_lugar`)
+- [x] Done: la cintura con miembros sin silueta da un aviso legible («hace falta la silueta de cada miembro (…)») en vez de un error de numpy (lo encontró `engine_node` real con un proyecto sin polígonos)
+- [x] Done: pruebas: pytest (`joint_pin_editor`), `pin_node` (recta), paso de navegador nuevo (clic, flechas, el más ancho, guardar, restablecer y plano nuevo), `engine_node` (cuello y cintura bajo Pyodide, mapa de calor sobre la recta), `i18n_node`
+- [x] Done: plan v2.3 (PLA-11 y PLA-15 ✔; totales 45 ✔ / 33 ◐ / 71 ✘) y guía de la web
+- [ ] Todo: que el dueño pruebe en su Firefox el pasador del cuello y de la cintura de una figura real
+- [ ] Todo: H4d: MIE-10 (simulación del pasador); pendientes de MIE-9 (recuadro de la mira, motivos de «no entra»)
+
+### Latest Blockers/Discoveries
+- La cara del cuello / de la cintura tiene `u = −x`, `v = +y` en el plano; la recta es x = 0 y «adelante» es +Y (como `along` del escritorio). Una cintura a z = 40 de la figura de prueba da una cara de dos trozos que no toca x = 0 (`span` nulo): las pruebas usan z = 60.
+- `neck_pin` no tiene campos en `PARAM_FIELDS`: no hay mínimos para «Achicar», que no se ofrece en la recta (como el escritorio, que solo desplaza).
+- El pasador elegido se guarda con `sig` (el plano del cuello o de la cintura): si el plano cambia, se descarta con aviso en el registro.
+- Stop hook pide push; no se hace (el dueño recibe parches `git am`).
+
 ## Current Focus — Paridad web ↔ escritorio, entrega H4b: imán y mapa de calor del pasador (2026-12-20, rama `web_ag`, sobre origin/main 77768ec)
 **Objetivo inmediato.** Completar MIE-9: con un catálogo abierto, el editor del pasador muestra cuántas piezas del catálogo aceptan el corte en cada punto, tiene el imán (`M`) y el mapa de calor (`H`), como el modo PIN del escritorio.
 
