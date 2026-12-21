@@ -1,5 +1,5 @@
 // Web Worker: carga Pyodide y atiende mensajes {id, type, ...}.
-// Protocolo: init, bench, load_stl, add_file, project_files, decimate_stl, frame, new_project, new_limb, new_limb_sym, new_head, new_waist, new_joint, joint_profile, limb_editor, apply_limb_cut, pin_editor, joint_pin_editor, pin_aim, pin_fix, trim_editor, preview_pose, make_test_coupons, build, demo, add_catalog, new_catalog, catalog_add_options, catalog_add, catalog_changed, catalog_read, catalog_zip, armar → progress / result / error.
+// Protocolo: init, bench, load_stl, add_file, project_files, decimate_stl, frame, new_project, new_limb, new_limb_sym, new_head, new_waist, new_joint, joint_profile, limb_editor, apply_limb_cut, pin_editor, joint_pin_editor, pin_aim, pin_fix, pivot_preview, pivot_flex, trim_editor, preview_pose, make_test_coupons, build, demo, add_catalog, new_catalog, catalog_add_options, catalog_add, catalog_changed, catalog_read, catalog_zip, armar → progress / result / error.
 import { PYODIDE_BASE, PYODIDE_PACKAGES, MICROPIP_PACKAGES, WHEELS_MANIFEST } from "./config.js";
 import { createEngine } from "./engine.js";
 import { loadLang } from "./i18n.js";
@@ -79,6 +79,11 @@ self.onmessage = async (ev) => {
     else if (type === "trim_editor") { post({ id, type: "result", value: engine.trimEditor(ev.data.project, ev.data.plane) }); }
     else if (type === "preview_pose") {
       const v = engine.previewPose(ev.data.angle, ev.data.collisions !== false);
+      post({ id, type: "result", value: v }, Object.values(v.piezas).flatMap((p) => [p.v.buffer, p.i.buffer]));
+    }
+    else if (type === "pivot_preview" || type === "pivot_flex") {
+      const v = type === "pivot_flex" ? engine.pivotFlex(ev.data.flex)
+        : engine.pivotPreview(ev.data.project, ev.data.name, { flex: ev.data.flex, figure: ev.data.figure, onMessage: (m) => post({ type: "progress", stage: String(m), pct: null }) });
       post({ id, type: "result", value: v }, Object.values(v.piezas).flatMap((p) => [p.v.buffer, p.i.buffer]));
     }
     else if (type === "make_test_coupons") {

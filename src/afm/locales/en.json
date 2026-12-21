@@ -3293,6 +3293,9 @@
   "color_no": "could not prepare the color of the parts: %{detail}",
   "color_omitida": "“%{pieza}” has no color of its own: %{why}",
   "mira_sin_catalogo": "the pin aim needs an open catalog and the pin opened with pin_editor",
-  "cintura_sin_siluetas": "to see the waist face every limb needs its silhouette (%{lista}): draw it or propose it under “Limbs”"
+  "cintura_sin_siluetas": "to see the waist face every limb needs its silhouette (%{lista}): draw it or propose it under “Limbs”",
+  "miembro_no_existe": "limb “%{name}” is not in the project",
+  "solo_pierna_o_brazo": "“%{name}”: the turn simulation is for an arm’s shoulder or a leg’s hip",
+  "sin_simulacion": "simulate the turn first (pivot_preview)"
  }
 }

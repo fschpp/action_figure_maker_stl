@@ -860,3 +860,25 @@ def test_joint_pin_editor_serves_the_neck_and_waist_faces_on_their_line():
     r2 = s.joint_pin_editor(d, "cuello")
     assert r2["auto"] is False and np.allclose(r2["center"], t0, atol=1e-6)
     s.close()
+
+
+def test_pivot_preview_simulates_the_hip_and_the_shoulder_turn():
+    from afm.project import demo_project
+
+    s = _doll_session()
+    d = demo_project().to_dict()
+    with pytest.raises(RuntimeError, match="simular el giro"):
+        s.pivot_flex(10)
+    msgs = []
+    r = s.pivot_preview(d, "pierna", progress_cb=msgs.append)
+    assert r["tipo"] == "leg" and r["mecanismo"] in ("hongo", "clic") and r["tallado_mm3"] > 0 and msgs
+    lo, hi = r["rango"]
+    assert hi > lo and r["flex"] == hi and set(r["piezas"]) == {"torso", "pierna"}
+    assert len(r["piezas"]["torso"]["v"]) % 12 == 0 and len(r["piezas"]["pierna"]["i"]) % 12 == 0
+    g = s.pivot_flex(lo)                                              # girar es barato y solo trae el miembro
+    assert g["flex"] == lo and set(g["piezas"]) == {"pierna"} and g["colision_mm3"] == 0
+    assert s.pivot_flex(hi + 500)["flex"] == hi                       # el ángulo se encierra en el barrido
+    a = s.pivot_preview(d, "brazo")                                   # el brazo cuelga: barrido 0…0
+    assert a["tipo"] == "arm" and a["rango"] == [0.0, 0.0] and set(a["piezas"]) == {"torso", "brazo"} and a["margen"] is not None
+    with pytest.raises(ValueError, match="no existe"):
+        s.pivot_preview(d, "cola")

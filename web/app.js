@@ -74,7 +74,7 @@ const send = (type, extra = {}, transfer = []) => new Promise((resolve, reject) 
 });
 // Tras «Cancelar» el worker nuevo arranca vacío: antes de la primera acción que necesita el STL se vuelve a cargar el que tiene
 // la página (`stlBytes`, que ya incluye una reducción si se hizo). Los adjuntos se reenvían al generar (`sendRefs`).
-const NEEDS_STL = new Set(["build", "catalog_add", "catalog_add_options", "decimate_stl", "preview_pose", "frame", "new_limb", "new_limb_sym", "new_head", "new_waist", "limb_editor", "apply_limb_cut", "pin_editor", "joint_pin_editor", "trim_editor"]);
+const NEEDS_STL = new Set(["build", "pivot_preview", "catalog_add", "catalog_add_options", "decimate_stl", "preview_pose", "frame", "new_limb", "new_limb_sym", "new_head", "new_waist", "limb_editor", "apply_limb_cut", "pin_editor", "joint_pin_editor", "trim_editor"]);
 let stlStale = false;
 const call = async (type, extra = {}, transfer = []) => {
   if (stlStale && stlBytes && NEEDS_STL.has(type)) {
@@ -1395,6 +1395,7 @@ function pinStatus() {
 }
 async function pinRefresh(prefix = "", suffix = "") {            // estado y, si no entra, la oferta de achicarlo (el motor calcula `propose_smaller_pin` solo con la cara)
   if (!pinCur) return;
+  pinSimOld();
   const seq = ++pinSeq, { d, center, shaft, head } = pinCur;
   let text = prefix + pinStatus() + suffix;
   const f0 = pinFit(d.face, center, shaft, d.min_wall);
@@ -1453,6 +1454,7 @@ function pinMoved(uv) {
   if (!touchesFace(pinFit(d.face, uv, shaft, d.min_wall), shaft)) { pinEditor.setCenter(pinCur.center); pinInfo(t("js.pin_no_toca")); return; }      // el vástago ni roza la cara
   pinCur.center = uv; pinCur.auto = false; pinRefresh();
 }
+function pinSimOld() { if (simData && !$("#pin-sim-panel").hidden) { simStale = true; $("#pin-sim-info").textContent = t("js.sim_vieja"); } }
 $("#pin-open").addEventListener("click", () => {
   if (!stlBytes || !projText) { silInfo(t("js.sil_cargar")); pinInfo(t("js.sil_cargar")); return; }
   const name = $("#pin-limb").value;
@@ -1468,11 +1470,59 @@ $("#pin-open").addEventListener("click", () => {
     pinEditor.setHeat(null);
     pinCur = { name, d, sig: spec ? JSON.stringify(spec.plane) : null, key: frameKey(JSON.parse(projText)), center: d.center, auto: d.auto, shaft: d.pin.shaft_d, head: d.pin.head_d, proposal: null, heat: null, heatOn: false };
     $("#pin-heat").setAttribute("aria-pressed", "false");
+    $("#pin-sim").hidden = joint; $("#pin-sim-panel").hidden = true; simData = null; simStale = false;       // la simulación es del giro del hombro o la cadera: el cuello y la cintura no giran
     pinEditor.load(d);
     $("#pin-editor").hidden = false; $("#pin-canvas").focus();
     pinRefresh(t("js.pin_abierto", { name: pinWho(name), area: +d.area.toFixed(1) }) + " ", d.reach != null && d.reach < 0 ? " " + t("js.pin_cruza", { v: +(-d.reach).toFixed(1) }) : "");
   });
 });
+// --- Simular el giro (MIE-10): el torso o la pelvis tallados por el barrido y el miembro girando alrededor del pasador, al costado ---
+let simViewer = null, simData = null, simBusy = false, simNext = null;
+const simText = (r) => {
+  const leg = r.tipo === "leg", f = +r.flex.toFixed(0), mm3 = Math.round(r.colision_mm3);
+  const head = { mec: r.mecanismo, mm3: +r.tallado_mm3.toFixed(0), pct: +r.tallado_pct.toFixed(0), lo: +r.rango[0].toFixed(0), hi: +r.rango[1].toFixed(0) };
+  return (leg ? t("js.sim_leg", head) : t("js.sim_arm", head))
+    + (r.margen != null ? t("js.sim_margen", { m: r.margen.toFixed(1) }) : "")
+    + (r.colision_mm3 < 1 ? (leg ? t("js.sim_libre_leg", { f }) : t("js.sim_libre_arm", { f })) : (leg ? t("js.sim_choca_leg", { f, mm3 }) : t("js.sim_choca_arm", { f, mm3 })))
+    + r.avisos.map((w) => "\n · " + w).join("");
+};
+function simShow(r) {
+  const piece = r.tipo === "leg" ? "pierna" : "brazo";
+  simData = { ...r, piezas: { ...simData?.piezas, ...r.piezas } };
+  simViewer.showPieces(simData.piezas, r.colision_mm3 >= 1 ? [piece] : []);
+  $("#pin-sim-out").textContent = `${r.flex.toFixed(0)}°`;
+  $("#pin-sim-info").textContent = simText(r);
+}
+async function pinSimFlex(flex) {
+  if (simBusy) { simNext = flex; return; }          // si el motor está ocupado, solo cuenta el último valor
+  simBusy = true;
+  try { simShow(await call("pivot_flex", { flex })); }
+  catch (e) { $("#pin-sim-info").textContent = t("js.sim_error", { detail: e.message }); }
+  finally { simBusy = false; if (simNext != null) { const n = simNext; simNext = null; pinSimFlex(n); } }
+}
+$("#pin-sim").addEventListener("click", () => {
+  if (!pinCur || pinCur.name.startsWith("#")) return;
+  const { name, d } = pinCur, k = pinCur.center, auto = pinCur.auto;
+  run(async () => {
+    $("#pin-sim-panel").hidden = false;
+    const proj = JSON.parse(await projectWithPicks());
+    const l = proj.limbs.find((x) => x.name === name);
+    $("#pin-sim-info").textContent = t("js.sim_simulando", { lugar: l?.kind === "leg" ? t("js.sim_lugar_leg") : t("js.sim_lugar_arm") });
+    if (l) l.pin_center = auto ? null : uvToPoint(d, k);                 // el pasador que se está colocando, guardado o no
+    try {
+      const r = await call("pivot_preview", { project: JSON.stringify(proj), name, figure: figureName(stlFileName) });
+      const { createViewer } = await import("./viewer.js");
+      simViewer ??= createViewer($("#pin-sim-canvas"));
+      simData = null; simViewer.resetFit();
+      simShow(r);
+      const rng = $("#pin-sim-flex");
+      rng.min = Math.min(...r.rango); rng.max = Math.max(...r.rango); rng.value = r.flex; rng.disabled = r.rango[0] === r.rango[1];
+      simStale = false;
+    } catch (e) { $("#pin-sim-info").textContent = t("js.sim_error", { detail: e.message }); }
+  });
+});
+let simStale = false;
+$("#pin-sim-flex").addEventListener("input", (e) => { if (simData && !simStale) pinSimFlex(+e.target.value); });
 $("#pin-widest").addEventListener("click", () => {
   if (!pinCur) return;
   pinEditor.setCenter(pinCur.d.widest.uv); pinCur.center = pinCur.d.widest.uv; pinCur.auto = false;

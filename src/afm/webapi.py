@@ -475,7 +475,7 @@ class EngineSession:
             raise ValueError(str(exc)) from exc
         return self.catalog_info()
 
-    def _catalog_session(self, project: str | dict, name: str, progress_cb: ProgressCb | None = None):
+    def _catalog_session(self, project: str | dict, name: str, progress_cb: ProgressCb | None = None, need_catalog: bool = True):
         """El `Session` del escritorio con la figura cargada, el proyecto de la página y el catálogo abierto: lo que usa «Catalogar esta figura»."""
         from .gui.session import Session
         from .project import Project
@@ -483,7 +483,7 @@ class EngineSession:
         if self._stl_path is None:
             raise RuntimeError("primero hay que cargar un STL (load_stl)")
         root = self._catalog_root()
-        if root is None:
+        if root is None and need_catalog:
             raise ValueError(tr("web.catalogo_primero"))
         progress = _progress(progress_cb)
         data = json.loads(project) if isinstance(project, (str, bytes)) else project
@@ -498,7 +498,8 @@ class EngineSession:
                 sess.propose_silhouette(limb)
             except ValueError as exc:
                 raise ValueError(tr("web.silueta_no", limb=limb, detail=exc)) from exc
-        sess.open_catalog(root)
+        if root is not None:
+            sess.open_catalog(root)
         sess.stl_path = str(name or "figura") + ".stl"       # el prefijo de los ids y el origen de las piezas salen del nombre (no de figura.stl)
         return sess, avisos
 
@@ -891,6 +892,51 @@ class EngineSession:
         if op == "read":
             return {"lectura": self._aim_reading(aid.evaluate((float(uv[0]), float(uv[1]))))}
         raise ValueError("op tiene que ser read, snap o heat")
+
+    @staticmethod
+    def _mesh_bytes(m) -> dict:
+        import numpy as np
+
+        return {"v": np.asarray(m.vertices, np.float32).tobytes(), "i": np.asarray(m.faces, np.uint32).tobytes()}
+
+    def _pivot_info(self, prev, flex: float) -> dict:
+        lo, hi = prev.flex_range
+        flex = float(min(max(flex, min(lo, hi)), max(lo, hi)))
+        return {"limb": prev.limb, "tipo": prev.kind, "mecanismo": prev.mechanism, "tallado_mm3": float(prev.carved_mm3),
+                "tallado_pct": float(prev.carved_pct), "rango": [float(lo), float(hi)], "margen": None if prev.pin_margin_mm is None else float(prev.pin_margin_mm),
+                "avisos": [str(w) for w in prev.warnings], "flex": flex, "colision_mm3": float(prev.collision_mm3(flex))}
+
+    def pivot_preview(self, project: str | dict, name: str, flex: float | None = None, figure: str | None = None,
+                      progress_cb: ProgressCb | None = None) -> dict:
+        """«Simular el giro» del pasador del hombro (brazo) o de la cadera (pierna) del miembro ``name`` (MIE-10): `Session.joint_preview_job`
+        del escritorio, o sea `preview_hip` / `preview_shoulder` (el torso o la pelvis tallados por el barrido y el miembro con su pasador,
+        recortados a una caja alrededor del pasador), con el miembro girado ``flex`` grados (por omisión, el tope del barrido).
+
+        Es lo caro (corta el miembro y talla el hueco) y deja el resultado para `pivot_flex`, que solo gira el miembro. Devuelve ``tallado_mm3`` / ``tallado_pct``
+        (lo que el hueco le saca al torso), ``rango`` del barrido, ``margen`` del vástago al borde de la cara, ``avisos``, ``flex``, ``colision_mm3``
+        (lo que el miembro girado se mete en el torso: 0 = gira libre) y ``piezas``: el torso tallado y el miembro (``{v, i}`` en bytes)."""
+        from .joint_preview import pivot_preview_name
+
+        self._piv = None
+        sess, _avisos = self._catalog_session(project, figure or "figura", progress_cb, need_catalog=False)
+        spec = sess.limb(name)
+        if spec is None:
+            raise ValueError(tr("web.miembro_no_existe", name=name))
+        if spec.kind not in ("leg", "arm"):
+            raise ValueError(tr("web.solo_pierna_o_brazo", name=name))
+        prev = sess.joint_preview_job(pivot_preview_name(spec))({}, progress=_progress(progress_cb))
+        self._piv = {"prev": prev, "limb": name}
+        lo, hi = prev.flex_range
+        info = self._pivot_info(prev, float(hi if flex is None else flex))
+        return {**info, "piezas": {"torso": self._mesh_bytes(prev.proximal_mesh()), spec.kind == "leg" and "pierna" or "brazo": self._mesh_bytes(prev.distal_mesh(info["flex"]))}}
+
+    def pivot_flex(self, flex: float) -> dict:
+        """Gira el miembro de la simulación abierta (`pivot_preview`) a ``flex`` grados: solo el miembro y los números (``colision_mm3``)."""
+        if not getattr(self, "_piv", None):
+            raise RuntimeError(tr("web.sin_simulacion"))
+        prev = self._piv["prev"]
+        info = self._pivot_info(prev, float(flex))
+        return {**info, "piezas": {prev.kind == "leg" and "pierna" or "brazo": self._mesh_bytes(prev.distal_mesh(info["flex"]))}}
 
     def pin_fix(self, face: list, uv, shaft_d: float, head_d: float, min_wall: float, lo_shaft: float = 0.0, lo_head: float = 0.0) -> dict:
         """«Achicar»: qué pasador más chico entraría cerca de ``uv`` de la cara ``face`` (la de `pin_editor`), con `pin_ghost.propose_smaller_pin`.

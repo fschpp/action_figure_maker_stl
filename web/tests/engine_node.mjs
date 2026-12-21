@@ -345,6 +345,16 @@ json.dumps({"mano_std": float(_hand.volume()), "cuerpo": float(_hb.body.volume()
     && (jwS.lectura === null || jwOn(jwE.cintura, jwS.lectura.uv)) && rejects(() => eng.jointPinEditor(noPoly("leg"), "cintura"), /plano de la cintura/) && rejects(() => eng.jointPinEditor(JSON.stringify({ ...JSON.parse(noPoly("leg")), waist: jwp.waist }), "cintura"), /silueta de cada miembro/) && rejects(() => eng.jointPinEditor(jwText, "mano"), /./),
     `joint_pin_editor: cuello (${jwE.cuello.area.toFixed(0)} mm²) y cintura (${jwE.cintura.area.toFixed(0)} mm²) sobre su recta x = 0; mapa de calor de ${jwN.length} puntos sobre la recta, imán ${jwS.lectura ? jwS.lectura.nivel : "sin punto"}`);
 
+  // Simular el giro (MIE-10): el torso o la pelvis tallados y el miembro girando alrededor del pasador, con los números del escritorio
+  const pvMsgs = [], pvT0 = Date.now();
+  const pvP = eng.pivotPreview(demoProj, "pierna", { figure: "otra", onMessage: (m) => pvMsgs.push(m) }), pvS = ((Date.now() - pvT0) / 1000).toFixed(1);
+  const pvF = eng.pivotFlex(pvP.rango[0]), pvA = eng.pivotPreview(demoProj, "brazo");
+  check(pvP.tipo === "leg" && pvP.tallado_mm3 > 100 && pvP.rango[1] > pvP.rango[0] && pvP.flex === pvP.rango[1] && pvMsgs.length > 0
+    && pvP.piezas.torso.v instanceof Float32Array && pvP.piezas.torso.v.length > 30 && pvP.piezas.pierna.i instanceof Uint32Array
+    && pvF.flex === pvP.rango[0] && pvF.colision_mm3 === 0 && Object.keys(pvF.piezas).join() === "pierna"
+    && pvA.tipo === "arm" && pvA.margen != null && Object.keys(pvA.piezas).sort().join() === "brazo,torso" && rejects(() => eng.pivotPreview(demoProj, "cola"), /no existe/),
+    `pivot_preview: cadera ${pvP.mecanismo} (${pvS} s; el hueco se lleva ${pvP.tallado_mm3.toFixed(0)} mm³ = ${pvP.tallado_pct.toFixed(0)} %, barrido ${pvP.rango.join("…")}°, choque ${pvP.colision_mm3.toFixed(1)} mm³), pivot_flex y hombro (margen ${pvA.margen.toFixed(1)} mm)`);
+
   // Editor de polígonos 2D (limb_editor): plano ortonormal, fondo, propuesta de la pierna y aviso legible del brazo.
   const ed = eng.limbEditor(noPoly("leg"), "pierna", true);
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];

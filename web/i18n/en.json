@@ -538,5 +538,19 @@
  "js.pin_atras": "back",
  "js.pin_pos_off": "Chosen position: %{off} mm %{v} from the automatic one",
  "js.pin_pos_igual": "Chosen position, same as the automatic one",
- "js.edit_pin_lugar": "%{n} pin"
+ "js.edit_pin_lugar": "%{n} pin",
+ "pagina.simular_el_giro": "Simulate the turn",
+ "pagina.flexion_mostrada": "Angle shown",
+ "js.sim_simulando": "Simulating the turn of the %{lugar}…",
+ "js.sim_lugar_leg": "hip",
+ "js.sim_lugar_arm": "shoulder",
+ "js.sim_error": "Could not simulate the turn: %{detail}",
+ "js.sim_leg": "Hip (%{mec}): the hole takes %{mm3} mm³ from the pelvis (%{pct} %) · sweep %{lo}° … %{hi}°",
+ "js.sim_arm": "Shoulder (%{mec}): the hole takes %{mm3} mm³ from the torso (%{pct} %) · sweep %{lo}° … %{hi}°",
+ "js.sim_margen": " · margin from the shaft to the face edge %{m} mm",
+ "js.sim_libre_leg": " · at %{f}° the thigh turns freely",
+ "js.sim_libre_arm": " · at %{f}° the arm turns freely",
+ "js.sim_choca_leg": " · at %{f}° the thigh digs %{mm3} mm³ into the pelvis (widen the sweep)",
+ "js.sim_choca_arm": " · at %{f}° the arm digs %{mm3} mm³ into the torso (widen the sweep)",
+ "js.sim_vieja": "The simulation is for the previous pin: press “Simulate the turn” to see it with the current one."
 }

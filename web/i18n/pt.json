@@ -538,5 +538,19 @@
  "js.pin_atras": "para trás",
  "js.pin_pos_off": "Posição escolhida: %{off} mm %{v} da automática",
  "js.pin_pos_igual": "Posição escolhida igual à automática",
- "js.edit_pin_lugar": "pino de %{n}"
+ "js.edit_pin_lugar": "pino de %{n}",
+ "pagina.simular_el_giro": "Simular o giro",
+ "pagina.flexion_mostrada": "Flexão mostrada",
+ "js.sim_simulando": "Simulando o giro do %{lugar}…",
+ "js.sim_lugar_leg": "quadril",
+ "js.sim_lugar_arm": "ombro",
+ "js.sim_error": "Não foi possível simular o giro: %{detail}",
+ "js.sim_leg": "Quadril (%{mec}): o furo leva %{mm3} mm³ da pelve (%{pct} %) · varredura %{lo}° … %{hi}°",
+ "js.sim_arm": "Ombro (%{mec}): o furo leva %{mm3} mm³ do torso (%{pct} %) · varredura %{lo}° … %{hi}°",
+ "js.sim_margen": " · margem do eixo até a borda da face %{m} mm",
+ "js.sim_libre_leg": " · a %{f}° a coxa gira livre",
+ "js.sim_libre_arm": " · a %{f}° o braço gira livre",
+ "js.sim_choca_leg": " · a %{f}° a coxa entra %{mm3} mm³ na pelve (amplie a varredura)",
+ "js.sim_choca_arm": " · a %{f}° o braço entra %{mm3} mm³ no torso (amplie a varredura)",
+ "js.sim_vieja": "A simulação é do pino anterior: toque em «Simular o giro» para vê-la com o atual."
 }

@@ -58,10 +58,18 @@
           <button id="pin-snap" data-i18n="pagina.iman">Imán</button>
           <button id="pin-heat" data-i18n="pagina.mapa_de_calor" aria-pressed="false">Mapa de calor</button>
           <button id="pin-shrink" data-i18n="pagina.achicar_el_pasador" hidden>Achicar el pasador</button>
+          <button id="pin-sim" data-i18n="pagina.simular_el_giro">Simular el giro</button>
           <button id="pin-fit" data-i18n="pagina.encuadrar">Encuadrar</button>
           <button id="pin-save" data-i18n="pagina.usar_este_pasador">Usar este pasador</button>
           <button id="pin-discard" data-i18n="pagina.descartar_los_cambios">Descartar los cambios</button>
         </div>
+      </div>
+      <div id="pin-sim-panel" class="editor2d" hidden>
+        <canvas id="pin-sim-canvas" width="640" height="360"></canvas>
+        <div class="barra">
+          <label><span data-i18n="pagina.flexion_mostrada">Flexión mostrada</span> <input id="pin-sim-flex" type="range" min="0" max="0" step="1" value="0"> <output id="pin-sim-out">0°</output></label>
+        </div>
+        <p id="pin-sim-info" aria-live="polite"></p>
       </div>
       <div id="sil-editor" class="editor2d" hidden>
         <canvas id="sil-canvas" width="640" height="480"></canvas>

@@ -188,5 +188,6 @@ export function createViewer(canvas, { onPick = () => {}, onPickChange = () => {
     scene.add(ghost);
   }
 
-  return { loadStl, showPieces, setView, fit, cameraBasis, onCamera, startPicking, cancelPicking, pickState, undoPick, isPicking, showPlane, setPlaneVisible, isPlaneVisible, setHalf, clearMarkers, addMarker };
+  const resetFit = () => { fitted = false; };       // la próxima vez que se muestren piezas se vuelve a encuadrar
+  return { loadStl, showPieces, resetFit, setView, fit, cameraBasis, onCamera, startPicking, cancelPicking, pickState, undoPick, isPicking, showPlane, setPlaneVisible, isPlaneVisible, setHalf, clearMarkers, addMarker };
 }

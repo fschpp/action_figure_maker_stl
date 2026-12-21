@@ -57,6 +57,10 @@ def _build(proj, cb, name, every=40.0, **opts):
 def _set_language(code):
     from afm.i18n import set_language
     return set_language(code)
+def _pack_pv(r):
+    return to_js({"info": json.dumps({k: v for k, v in r.items() if k != "piezas"}),
+                  "piezas": {k: {"v": to_js(v["v"]), "i": to_js(v["i"])} for k, v in r["piezas"].items()}},
+                 dict_converter=__import__("js").Object.fromEntries)
 def _pack_pose(r):
     return to_js({"angulo": r["angulo"], "colisiones": json.dumps(r["colisiones"]),
                   "piezas": {k: {"v": to_js(v["v"]), "i": to_js(v["i"])} for k, v in r["piezas"].items()}},
@@ -65,6 +69,11 @@ def _pack_pose(r):
   progress(t("js.etapa_listo"), 100);
 
   const g = py.globals;
+  const unmesh = (r) => {         // {info, piezas: {nombre: {v: bytes, i: bytes}}} de Python → números + arrays tipados propios (copias)
+    const f32 = (u8) => new Float32Array(u8.slice().buffer), u32 = (u8) => new Uint32Array(u8.slice().buffer), piezas = {};
+    for (const [n, p] of Object.entries(r.piezas)) piezas[n] = { v: f32(p.v), i: u32(p.i) };
+    return { ...JSON.parse(r.info), piezas };
+  };
   const setLanguage = (code) => { g.set("_arg", String(code ?? "es")); return py.runPython("_set_language(_arg)"); };
   setLanguage(lang);
   const withProgress = (cb) => { g.set("_pcb", cb ?? (() => {})); };
@@ -218,6 +227,16 @@ def _pack_pose(r):
       const piezas = {};
       for (const [n, p] of Object.entries(r.piezas)) piezas[n] = { v: f32(p.v), i: u32(p.i) };
       return { angulo: r.angulo, colisiones: JSON.parse(r.colisiones), piezas };
+    },
+    // «Simular el giro» del hombro o la cadera (afm.webapi.pivot_preview, MIE-10): lo caro; deja el resultado para pivotFlex. Devuelve {…números, piezas: {torso, brazo | pierna}}.
+    pivotPreview(projectText, name, { flex = null, figure = null, onMessage } = {}) {
+      g.set("_proj", projectText); g.set("_arg", JSON.stringify({ name, flex, figure })); withProgress(onMessage);
+      return unmesh(py.runPython("_pack_pv(_s.pivot_preview(_proj, progress_cb=_pcb, **json.loads(_arg)))"));
+    },
+    // Gira el miembro de la simulación abierta (afm.webapi.pivot_flex): barato; solo trae el miembro.
+    pivotFlex(flex) {
+      g.set("_arg", JSON.stringify({ flex }));
+      return unmesh(py.runPython("_pack_pv(_s.pivot_flex(**json.loads(_arg)))"));
     },
     // Probetas de calibración (afm.webapi.make_test_coupons): ZIP con STL + tabla de lo que lleva cada celda.
     makeTestCoupons(opts) {

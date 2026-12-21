@@ -88,6 +88,13 @@ self.onmessage = (ev) => {
   if (type === "pin_fix") return post({ proposal: { uv: [6, 15], shaft_d: 2, head_d: 4, room: 12, moved_mm: 0 }, reason: "", room: 12 });
   if (type === "trim_editor") return post({ plano: ev.data.plane, name: "simetría", origin: [0, 0, 0], u: [0, 1, 0], v: [0, 0, 1], normal: [1, 0, 0],
     silueta: [{ exterior: [[-10, 0], [40, 0], [40, 100], [-10, 100]], holes: [] }] });
+  if (type === "pivot_preview" || type === "pivot_flex") {
+    const f = Math.min(95, Math.max(0, ev.data.flex ?? 95)), pc = type === "pivot_preview" ? JSON.parse(ev.data.project).limbs.find((l) => l.name === ev.data.name)?.pin_center : undefined;
+    const mk = (dx) => ({ v: new Float32Array([dx, 0, 0, dx, 10, 0, dx, 0, 30]), i: new Uint32Array([0, 1, 2]) });
+    const piezas = type === "pivot_preview" ? { torso: mk(0), brazo: mk(15) } : { brazo: mk(15 + f / 10) };
+    return post({ limb: "brazo", tipo: "arm", mecanismo: "hongo", tallado_mm3: 244.6, tallado_pct: 1.4, rango: [0, 95], margen: 0.57, flex: f, colision_mm3: f > 90 ? 3.2 : 0,
+      avisos: ["pared de 0.57 mm" + (pc !== undefined ? " pin_center=" + JSON.stringify(pc) : "")], piezas }, Object.values(piezas).flatMap((p) => [p.v.buffer, p.i.buffer]));
+  }
   if (type === "preview_pose") {
     const a = ev.data.angle;
     const mk = (dx) => ({ v: new Float32Array([dx, 0, 0, dx, 10, 0, dx, 0, 30])   /* plano x = dx: se ve desde «Costado» */, i: new Uint32Array([0, 1, 2]) });
@@ -1213,6 +1220,44 @@ try {
     // deshacer: el miembro vuelve a «sin pasador elegido» paso a paso
     for (let i = 0; i < 6 && /pasador elegido|automática/.test(await pg.locator("#pin-limb option").first().innerText()) && /elegido/.test(await pg.locator("#pin-limb option").first().innerText()); i++) { await pg.waitForTimeout(350); await pg.click("#undo"); }
     assert.doesNotMatch(await pg.locator("#pin-limb option").first().innerText(), /elegido/);
+    assert.deepEqual(pg.errs, []);
+    await pg.close();
+  });
+
+  await step("simular el giro del hombro (MIE-10): el visor al costado, el deslizador de la flexión, el choque en rojo y la simulación vieja", async () => {
+    const pg = await pageWith(STUB_WORKER);
+    const sim = () => pg.locator("#pin-sim-info").innerText();
+    const clickCanvas = async (fx, fy) => { const b = await pg.locator("#canvas").boundingBox(); await pg.mouse.click(b.x + b.width * fx, b.y + b.height * fy); };
+    await pg.locator("#stl").setInputFiles({ name: "caja.stl", mimeType: "model/stl", buffer: boxStl() });
+    await pg.waitForFunction(() => !document.querySelector("#build").disabled && document.querySelector("#pickinfo").textContent.includes("triángulos"));
+    await pg.click("#pick-arm");
+    for (const [fx, fy] of [[0.4, 0.3], [0.6, 0.3], [0.5, 0.6]]) await clickCanvas(fx, fy);
+    await pg.waitForFunction(() => document.querySelector("#pickinfo").textContent.includes("Plano del brazo definido"));
+    await pg.click("#pin-open");
+    await pg.locator("#pin-editor").waitFor({ state: "visible" });
+    await pg.waitForFunction(() => document.querySelector("#pin-info").textContent.includes("Posición automática: entra"));
+    assert.equal(await pg.locator("#pin-sim-panel").isHidden(), true);
+    await pg.click("#pin-sim");
+    await pg.locator("#pin-sim-panel").waitFor({ state: "visible" });
+    await pg.waitForFunction(() => document.querySelector("#pin-sim-info").textContent.includes("Hombro (hongo)"));
+    assert.match(await sim(), /el hueco se lleva 245 mm³ del torso \(1 %\) · barrido 0° … 95°.*margen del vástago al borde de la cara 0\.6 mm.*a 95° el brazo se mete 3 mm³ en el torso \(ampliá el barrido\)/s);
+    assert.match(await sim(), /pared de 0\.57 mm pin_center=null/, "pasador automático: el proyecto va sin pin_center");
+    assert.equal(await pg.locator("#pin-sim-flex").getAttribute("max"), "95");
+    await pg.locator("#pin-sim-flex").evaluate((el) => { el.value = 40; el.dispatchEvent(new Event("input", { bubbles: true })); });
+    await pg.waitForFunction(() => document.querySelector("#pin-sim-out").textContent === "40°");
+    assert.match(await sim(), /a 40° el brazo gira libre/);
+    // al mover el pasador la simulación queda vieja; simular de nuevo manda el centro elegido
+    await pg.locator("#pin-canvas").focus(); await pg.keyboard.press("ArrowRight");
+    await pg.waitForFunction(() => document.querySelector("#pin-sim-info").textContent.includes("La simulación es del pasador anterior"));
+    await pg.click("#pin-sim");
+    await pg.waitForFunction(() => /pin_center=\[/.test(document.querySelector("#pin-sim-info").textContent));
+    assert.match(await sim(), /pin_center=\[[-\d.]+,[-\d.]+,[-\d.]+\]/);
+    await pg.click("#pin-discard");
+    await pg.locator("#pin-editor").waitFor({ state: "hidden" });
+    await pg.click("#pin-open");                                       // al volver a abrir el editor no queda la simulación anterior
+    await pg.locator("#pin-editor").waitFor({ state: "visible" });
+    assert.equal(await pg.locator("#pin-sim-panel").isHidden(), true);
+    assert.equal(await pg.locator("#pin-sim").isHidden(), false);
     assert.deepEqual(pg.errs, []);
     await pg.close();
   });

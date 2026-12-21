@@ -538,5 +538,19 @@
  "js.pin_atras": "atrás",
  "js.pin_pos_off": "Posición elegida: %{off} mm %{v} de la automática",
  "js.pin_pos_igual": "Posición elegida igual a la automática",
- "js.edit_pin_lugar": "pasador de %{n}"
+ "js.edit_pin_lugar": "pasador de %{n}",
+ "pagina.simular_el_giro": "Simular el giro",
+ "pagina.flexion_mostrada": "Flexión mostrada",
+ "js.sim_simulando": "Simulando el giro del %{lugar}…",
+ "js.sim_lugar_leg": "cadera",
+ "js.sim_lugar_arm": "hombro",
+ "js.sim_error": "No se pudo simular el giro: %{detail}",
+ "js.sim_leg": "Cadera (%{mec}): el hueco se lleva %{mm3} mm³ de la pelvis (%{pct} %) · barrido %{lo}° … %{hi}°",
+ "js.sim_arm": "Hombro (%{mec}): el hueco se lleva %{mm3} mm³ del torso (%{pct} %) · barrido %{lo}° … %{hi}°",
+ "js.sim_margen": " · margen del vástago al borde de la cara %{m} mm",
+ "js.sim_libre_leg": " · a %{f}° el muslo gira libre",
+ "js.sim_libre_arm": " · a %{f}° el brazo gira libre",
+ "js.sim_choca_leg": " · a %{f}° el muslo se mete %{mm3} mm³ en la pelvis (ampliá el barrido)",
+ "js.sim_choca_arm": " · a %{f}° el brazo se mete %{mm3} mm³ en el torso (ampliá el barrido)",
+ "js.sim_vieja": "La simulación es del pasador anterior: tocá «Simular el giro» para verla con el de ahora."
 }

@@ -3293,6 +3293,9 @@
   "color_no": "no se pudo preparar el color de las piezas: %{detail}",
   "color_omitida": "«%{pieza}» sin color propio: %{why}",
   "mira_sin_catalogo": "la mira del pasador necesita un catálogo abierto y el pasador abierto con pin_editor",
-  "cintura_sin_siluetas": "para ver la cara de la cintura hace falta la silueta de cada miembro (%{lista}): dibujala o proponela en «Miembros»"
+  "cintura_sin_siluetas": "para ver la cara de la cintura hace falta la silueta de cada miembro (%{lista}): dibujala o proponela en «Miembros»",
+  "miembro_no_existe": "el miembro «%{name}» no existe en el proyecto",
+  "solo_pierna_o_brazo": "«%{name}»: la simulación del giro es del hombro de un brazo o de la cadera de una pierna",
+  "sin_simulacion": "primero hay que simular el giro (pivot_preview)"
  }
 }
