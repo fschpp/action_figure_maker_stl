@@ -1,3 +1,22 @@
+## Current Focus — Paridad web ↔ escritorio, entrega H4d: simulación del giro del hombro y la cadera (2026-12-21, rama `web_ai`, sobre origin/main 100bd05; verificado 2026-12-21: browser_dom 67 ✓, pytest 76, `*_node` ✓ (i18n 2043), engine_node real 65 ✓ sin ✗, cadera simulada en 10,6 s bajo Pyodide)
+**Objetivo inmediato.** Completar MIE-10: desde el editor del pasador de un brazo o una pierna, «Simular el giro» talla el hueco del barrido y muestra el torso o la pelvis tallados y el miembro girando alrededor del pasador, con los números del escritorio.
+
+### Todo List
+- [x] Done: origin/main = 100bd05 (H4c ya mergeada)
+- [x] Done: motor: `EngineSession.pivot_preview(project, name, flex, figure, progress_cb)` (`Session.joint_preview_job` → `preview_hip` / `preview_shoulder`; propone la silueta de los miembros que no la tengan, como al generar; el catálogo es opcional) y `pivot_flex(flex)` (solo gira el miembro); `_catalog_session(..., need_catalog=False)`; `engine.js` (`pivotPreview`, `pivotFlex`, `unmesh`), `worker.js`
+- [x] Done: pantalla: botón «Simular el giro» (solo en miembros, no en cuello/cintura), visor al costado (`createViewer` + `showPieces`, nuevo `resetFit`), deslizador «Flexión mostrada» dentro del barrido, rojo si el miembro se mete en el torso, texto con lo que se lleva el hueco, el margen y los avisos; usa el pasador que se está colocando (guardado o no) y queda marcada como vieja si se lo mueve
+- [x] Done: 14 claves nuevas en es/en/pt (web) y 3 en los idiomas del motor (`web.miembro_no_existe`, `web.solo_pierna_o_brazo`, `web.sin_simulacion`)
+- [x] Done: pruebas: pytest (`pivot_preview`), paso de navegador nuevo (con stub), `engine_node` (cadera y hombro bajo Pyodide), `i18n_node`
+- [x] Done: plan v2.4 (MIE-10 ✔; totales 46 ✔ / 33 ◐ / 70 ✘; H4 completa salvo el recuadro de la mira y los motivos de «no entra») y guía de la web
+- [ ] Todo: que el dueño pruebe en su Firefox la simulación con una figura real (tiempo bajo Pyodide con una figura grande)
+- [ ] Todo: siguiente entrega: MIE-3 (subir el borde superior), PLA-9/10, PAR-4, VIS-5, recuadro de la mira de MIE-9
+
+### Latest Blockers/Discoveries
+- La simulación del escritorio recalcula con la figura viva; en la web cada «Simular el giro» corta de nuevo el miembro (en nativo con la figura de prueba: cadera 1,9 s, hombro 1,1 s); girar con el deslizador usa lo ya calculado y es instantáneo.
+- Por omisión el brazo no tiene barrido (0°…0°): el deslizador queda quieto, como el escritorio, y el valor útil es el margen del vástago y lo que se lleva el hueco.
+- Los avisos de `joint_preview` (p. ej. «pared de … mm») están escritos en español en el motor; se muestran tal cual.
+- Stop hook pide push; no se hace (el dueño recibe parches `git am`).
+
 ## Current Focus — Paridad web ↔ escritorio, entrega H4c: pasador del cuello y de la cintura (2026-12-20, rama `web_ah`, sobre origin/main 9f9f261; verificado 2026-12-21: browser_dom 66 ✓, pytest 75, `*_node` ✓ (i18n 1988), engine_node real 64 ✓ sin ✗)
 **Objetivo inmediato.** Completar PLA-11 y PLA-15: el editor del pasador también sirve para el cuello (cabeza) y la cintura, donde el pasador solo se mueve adelante / atrás por la recta x = 0 de la cara de corte, con imán y mapa de calor medidos sobre esa recta.
 
