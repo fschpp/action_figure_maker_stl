@@ -2364,7 +2364,9 @@
   "guardar_pie_estandar": "Salvar pé padrão",
   "tobillo_del_modelo_v_mm_de": "Tornozelo do modelo Ø%{v} mm · do pé Ø%{v2} mm (degrau %{escalon_mm} mm)",
   "coloreando_la_pose": "Colorindo a pose",
-  "pose_coloreada": "Pose colorida"
+  "pose_coloreada": "Pose colorida",
+  "vehiculo_menu": "Veículo…",
+  "vehiculo_menu_tip": "Separar e articular rodas e hélices de um STL"
  },
  "color": {
   "ayuda_desde": "FBX com a textura de cor da mesma figura (modo B): além dos STL, grava piezas_color/ (OBJ+MTL+PNG por peça) e <nome>_ensamblada.glb. Os STL não mudam",
@@ -3297,5 +3299,41 @@
   "miembro_no_existe": "o membro «%{name}» não existe no projeto",
   "solo_pierna_o_brazo": "«%{name}»: a simulação do giro é do ombro de um braço ou do quadril de uma perna",
   "sin_simulacion": "primeiro é preciso simular o giro (pivot_preview)"
+ },
+ "vehicle_window": {
+  "titulo": "Veículo",
+  "abrir_stl": "Abrir STL",
+  "abrir_json": "Abrir JSON",
+  "guardar_json": "Salvar JSON",
+  "largo": "Comprimento impresso (mm)",
+  "piezas": "Peças móveis",
+  "nueva_pieza": "Nova peça",
+  "ayuda": "Clique no modelo para escolher ou soltar cascas. Arraste para girar; Shift + arrastar para mover.",
+  "elegidas": "Cascas escolhidas: %{n}",
+  "sumar_adentro": "Somar o de dentro",
+  "limpiar": "Limpar",
+  "tipo_rueda": "Roda",
+  "tipo_helice": "Hélice",
+  "tipo_volante": "Volante",
+  "eje_auto": "Eixo: auto",
+  "crear_pieza": "Criar peça",
+  "eje_a_presion": "Eixo de encaixe",
+  "axle_d": "Diâmetro do eixo (mm)",
+  "slot_w": "Fenda (mm)",
+  "lip": "Trava da cabeça (mm)",
+  "bore_clearance": "Folga do furo (mm)",
+  "armar": "Montar",
+  "ver_resultado": "Ver o resultado",
+  "exportar": "Exportar STL…",
+  "quitar": "Remover a peça",
+  "fila": "%{nombre} · %{n} cascas · eixo %{eje}",
+  "analizando": "Analisando o modelo…",
+  "armando": "Montando…",
+  "exportando": "Exportando…",
+  "abierto": "%{cascaras} cascas, %{n} peças móveis.",
+  "armado": "Veículo montado.",
+  "guardado": "Salvo em %{ruta}",
+  "exportado": "%{n} arquivos em %{ruta}",
+  "error": "Erro: %{error}"
  }
 }

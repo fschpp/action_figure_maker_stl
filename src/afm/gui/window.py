@@ -110,6 +110,7 @@ class _SwitchValue:
 
 class MainWindow(Gtk.ApplicationWindow):
     _catalog_win = None                                # ventana «Administrar catálogo» abierta (una sola)
+    _vehicle_win = None                                # ventana «Vehículo» abierta (una sola)
     _online_win = None                                 # ventana «Explorar catálogos en línea…» abierta (una sola)
     _prop_win = None                                   # ventana «Comparar proporciones con un patrón» abierta (una sola)
     _build_win = None                                  # ventana «Armar figura desde catálogo» abierta (una sola)
@@ -209,6 +210,7 @@ class MainWindow(Gtk.ApplicationWindow):
         self.btn_build_cat = entry(tr("window.armar_desde_catalogo"),
                                    tr("window.figura_nueva_solo_con_piezas_del"),
                                    lambda: self._on_catalog_build())
+        self.btn_vehicle = entry(tr("window.vehiculo_menu"), tr("window.vehiculo_menu_tip"), lambda: self._on_vehicle())
         self.menu_open = Gtk.MenuButton(popover=popover)
         self.menu_open.set_child(self._menu_content("document-open-symbolic", tr("window.abrir")))
         self.menu_open.set_tooltip_text(tr("window.abrir_un_stl_un_proyecto_o"))
@@ -2216,6 +2218,19 @@ class MainWindow(Gtk.ApplicationWindow):
             if last:
                 self.ctrl.open_catalog(last)            # el último que se usó, si todavía existe; si no, la ventana abre vacía
         self._open_catalog_manager()
+
+    def _on_vehicle(self) -> None:
+        """«Vehículo…»: una ventana aparte; no toca la figura abierta."""
+        if self._vehicle_win is None:
+            from .vehicle_window import VehicleWindow
+
+            self._vehicle_win = VehicleWindow(self)
+            self._vehicle_win.connect("close-request", self._on_vehicle_closed)
+        self._vehicle_win.present()
+
+    def _on_vehicle_closed(self, *_) -> bool:
+        self._vehicle_win = None
+        return False
 
     def _on_catalog_online(self, *_) -> None:
         """«Explorar catálogos en línea…» (D18): una sola ventana; el catálogo abierto (si hay) es el destino de lo que se instale."""

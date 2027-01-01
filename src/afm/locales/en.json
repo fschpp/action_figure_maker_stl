@@ -2364,7 +2364,9 @@
   "guardar_pie_estandar": "Save standard foot",
   "tobillo_del_modelo_v_mm_de": "Model ankle Ø%{v} mm · foot Ø%{v2} mm (step %{escalon_mm} mm)",
   "coloreando_la_pose": "Colouring the pose",
-  "pose_coloreada": "Pose coloured"
+  "pose_coloreada": "Pose coloured",
+  "vehiculo_menu": "Vehicle…",
+  "vehiculo_menu_tip": "Separate and articulate wheels and propellers from an STL"
  },
  "color": {
   "ayuda_desde": "FBX with the colour texture of the same figure (mode B): besides the STLs it writes piezas_color/ (OBJ+MTL+PNG per part) and <name>_ensamblada.glb. The STLs do not change",
@@ -3297,5 +3299,41 @@
   "miembro_no_existe": "limb “%{name}” is not in the project",
   "solo_pierna_o_brazo": "“%{name}”: the turn simulation is for an arm’s shoulder or a leg’s hip",
   "sin_simulacion": "simulate the turn first (pivot_preview)"
+ },
+ "vehicle_window": {
+  "titulo": "Vehicle",
+  "abrir_stl": "Open STL",
+  "abrir_json": "Open JSON",
+  "guardar_json": "Save JSON",
+  "largo": "Printed length (mm)",
+  "piezas": "Moving parts",
+  "nueva_pieza": "New part",
+  "ayuda": "Click the model to select or unselect shells. Drag to orbit; Shift + drag to pan.",
+  "elegidas": "Selected shells: %{n}",
+  "sumar_adentro": "Add what's inside",
+  "limpiar": "Clear",
+  "tipo_rueda": "Wheel",
+  "tipo_helice": "Propeller",
+  "tipo_volante": "Steering wheel",
+  "eje_auto": "Axis: auto",
+  "crear_pieza": "Create part",
+  "eje_a_presion": "Snap-fit axle",
+  "axle_d": "Axle diameter (mm)",
+  "slot_w": "Slot (mm)",
+  "lip": "Head catch (mm)",
+  "bore_clearance": "Bore clearance (mm)",
+  "armar": "Build",
+  "ver_resultado": "Show the result",
+  "exportar": "Export STL…",
+  "quitar": "Remove the part",
+  "fila": "%{nombre} · %{n} shells · axis %{eje}",
+  "analizando": "Analyzing the model…",
+  "armando": "Building…",
+  "exportando": "Exporting…",
+  "abierto": "%{cascaras} shells, %{n} moving parts.",
+  "armado": "Vehicle built.",
+  "guardado": "Saved to %{ruta}",
+  "exportado": "%{n} files in %{ruta}",
+  "error": "Error: %{error}"
  }
 }

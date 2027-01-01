@@ -2364,7 +2364,9 @@
   "guardar_pie_estandar": "Guardar pie estándar",
   "tobillo_del_modelo_v_mm_de": "Tobillo del modelo Ø%{v} mm · del pie Ø%{v2} mm (escalón %{escalon_mm} mm)",
   "coloreando_la_pose": "Coloreando la pose",
-  "pose_coloreada": "Pose coloreada"
+  "pose_coloreada": "Pose coloreada",
+  "vehiculo_menu": "Vehículo…",
+  "vehiculo_menu_tip": "Separar ruedas y hélices de un STL y articularlas"
  },
  "color": {
   "ayuda_desde": "FBX con la textura de color de la misma figura (modo B): además de los STL, deja piezas_color/ (OBJ+MTL+PNG por pieza) y <nombre>_ensamblada.glb. Los STL no cambian",
@@ -3297,5 +3299,41 @@
   "miembro_no_existe": "el miembro «%{name}» no existe en el proyecto",
   "solo_pierna_o_brazo": "«%{name}»: la simulación del giro es del hombro de un brazo o de la cadera de una pierna",
   "sin_simulacion": "primero hay que simular el giro (pivot_preview)"
+ },
+ "vehicle_window": {
+  "titulo": "Vehículo",
+  "abrir_stl": "Abrir STL",
+  "abrir_json": "Abrir JSON",
+  "guardar_json": "Guardar JSON",
+  "largo": "Largo impreso (mm)",
+  "piezas": "Piezas móviles",
+  "nueva_pieza": "Nueva pieza",
+  "ayuda": "Hacé clic en el modelo para elegir o soltar cáscaras. Arrastrar gira la vista; Mayús + arrastrar la desplaza.",
+  "elegidas": "Cáscaras elegidas: %{n}",
+  "sumar_adentro": "Sumar lo de adentro",
+  "limpiar": "Soltar todo",
+  "tipo_rueda": "Rueda",
+  "tipo_helice": "Hélice",
+  "tipo_volante": "Volante",
+  "eje_auto": "Eje: auto",
+  "crear_pieza": "Crear pieza",
+  "eje_a_presion": "Eje a presión",
+  "axle_d": "Diámetro del eje (mm)",
+  "slot_w": "Ranura (mm)",
+  "lip": "Agarre de la cabeza (mm)",
+  "bore_clearance": "Holgura del agujero (mm)",
+  "armar": "Armar",
+  "ver_resultado": "Ver el resultado",
+  "exportar": "Exportar STL…",
+  "quitar": "Quitar la pieza",
+  "fila": "%{nombre} · %{n} cáscaras · eje %{eje}",
+  "analizando": "Analizando el modelo…",
+  "armando": "Armando…",
+  "exportando": "Exportando…",
+  "abierto": "%{cascaras} cáscaras, %{n} piezas móviles.",
+  "armado": "Vehículo armado.",
+  "guardado": "Guardado en %{ruta}",
+  "exportado": "%{n} archivos en %{ruta}",
+  "error": "Error: %{error}"
  }
 }

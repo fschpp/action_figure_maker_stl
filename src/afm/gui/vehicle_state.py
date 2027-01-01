@@ -1,0 +1,202 @@
+"""Estado de la ventana «Vehículo» (sin GTK): cáscaras, piezas, selección, medidas del eje, armado y exportación.
+
+Usa el mismo motor y el mismo JSON que `afm vehiculo` (`afm.vehicle`).
+"""
+from __future__ import annotations
+
+import colorsys
+import json
+import os
+
+import numpy as np
+import trimesh
+
+from .. import vehicle as V
+from ..joint_types.split_axle import SplitAxleSpec
+from .picking import ray_first_hit
+
+AXLE_FIELDS = (("axle_d", 3.0, 12.0, 0.5), ("slot_w", 0.8, 4.0, 0.1), ("lip", 0.2, 1.0, 0.05), ("bore_clearance", 0.1, 0.6, 0.05))
+CHASSIS_COLOR = (0.62, 0.64, 0.68, 1.0)
+SELECTION_COLOR = (1.0, 0.95, 0.35, 1.0)
+
+
+def part_color(n: int) -> tuple:
+    return (*colorsys.hsv_to_rgb((n * 0.618) % 1.0, 0.75, 0.95), 1.0)
+
+
+class VehicleState:
+    def __init__(self):
+        self.stl = ""
+        self.largo = 150.0
+        self.shells: list[trimesh.Trimesh] = []
+        self.parts: list[dict] = []           # las entradas «piezas» del JSON
+        self.selection: set[int] = set()
+        self.result: dict | None = None
+        self.axle = {name: getattr(SplitAxleSpec(), name) for name, *_ in AXLE_FIELDS}
+        self._tris = self._owner = None
+
+    # ------------------------------------------------------------------ abrir y guardar
+    def _set_shells(self, shells) -> None:
+        self.shells = shells
+        self._tris = np.concatenate([np.asarray(s.triangles, float) for s in shells])
+        self._owner = np.concatenate([np.full(len(s.faces), i) for i, s in enumerate(shells)])
+        self.selection.clear()
+        self.result = None
+
+    def load_stl(self, path: str, largo: float | None = None) -> None:
+        largo = float(largo or self.largo)
+        cfg, shells = V.analyze(path, largo)
+        self.stl, self.largo, self.parts = os.path.abspath(path), largo, cfg["piezas"]
+        self._set_shells(shells)
+
+    def load_json(self, path: str) -> None:
+        with open(path, encoding="utf-8") as f:
+            cfg = json.load(f)
+        if cfg.get("formato") != V.FORMAT:
+            raise ValueError(f"no es un vehículo {V.FORMAT}")
+        stl = os.path.join(os.path.dirname(os.path.abspath(path)), cfg["origen"])
+        shells = V.load_shells(stl, cfg["largo_mm"])
+        parts = cfg.get("piezas", [])
+        for p in parts:                       # `caja` pasa a lista de cáscaras: la ventana trabaja con números
+            p["cascaras"] = V.resolve_shells(p, shells)
+            p.pop("caja", None)
+        self.stl, self.largo, self.parts = os.path.abspath(stl), float(cfg["largo_mm"]), parts
+        self._set_shells(shells)
+        for name in self.axle:
+            values = [p.get("articulacion", {}).get(name) for p in parts]
+            if values and values[0] is not None:
+                self.axle[name] = float(values[0])
+
+    def set_length(self, largo: float) -> None:
+        """Reescala sin perder las piezas: los números de cáscara no cambian con la escala; `centro` sí se escala."""
+        largo = float(largo)
+        if not self.stl or abs(largo - self.largo) < 1e-6:
+            return
+        shells = V.load_shells(self.stl, largo)
+        ratio = largo / self.largo
+        for p in self.parts:
+            if p.get("centro"):
+                p["centro"] = [round(x * ratio, 3) for x in p["centro"]]
+        self.largo = largo
+        self._set_shells(shells)
+
+    def set_axle(self, name: str, value: float) -> None:
+        if abs(self.axle[name] - value) > 1e-9:
+            self.axle[name] = float(value)
+            self.result = None
+
+    def config(self) -> dict:
+        defaults = SplitAxleSpec()
+        parts = []
+        for p in self.parts:
+            joint = dict(p.get("articulacion") or {"tipo": "split_axle"})
+            for name, value in self.axle.items():
+                if abs(value - getattr(defaults, name)) > 1e-9:
+                    joint[name] = round(value, 3)
+                else:
+                    joint.pop(name, None)
+            parts.append({**p, "articulacion": joint})
+        return {"formato": V.FORMAT, "origen": self.stl, "largo_mm": self.largo, "piezas": parts}
+
+    def save_json(self, path: str) -> None:
+        cfg = self.config()
+        cfg["origen"] = os.path.relpath(self.stl, os.path.dirname(os.path.abspath(path)))
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(cfg, f, ensure_ascii=False, indent=1)
+
+    # ------------------------------------------------------------------ selección y piezas
+    def shell_at(self, origin, direction) -> int | None:
+        if self._tris is None:
+            return None
+        hit = ray_first_hit(self._tris, origin, direction)
+        return None if hit is None else int(self._owner[hit[0]])
+
+    def toggle(self, shell: int) -> None:
+        self.selection ^= {shell}
+
+    def select_inside(self) -> None:
+        """Suma las cáscaras que caben enteras en la caja de lo elegido (rayos de una rueda, tornillos de una hélice)."""
+        if not self.selection:
+            return
+        lo = np.min([self.shells[i].bounds[0] for i in self.selection], axis=0) - 0.3
+        hi = np.max([self.shells[i].bounds[1] for i in self.selection], axis=0) + 0.3
+        self.selection |= {i for i, s in enumerate(self.shells) if (s.bounds[0] >= lo).all() and (s.bounds[1] <= hi).all()}
+
+    def guess_axis(self) -> str:
+        """El eje es la normal del buje o aro redondo más grande de lo elegido; sin ninguno, el lado más fino de la caja (un disco).
+
+        Solo el lado más fino no alcanza: en una hélice de dos palas lo más fino es el ancho de la pala, no el eje."""
+        best = None
+        for i in self.selection:
+            e = np.ptp(self.shells[i].bounds, axis=0)
+            for k in range(3):
+                across = np.delete(e, k)
+                if across.min() >= 0.92 * across.max() and abs(e[k] - across.max()) > 0.1 * across.max():
+                    if best is None or across.max() > best[0]:
+                        best = (float(across.max()), k)
+        if best is not None:
+            return "xyz"[best[1]]
+        lo = np.min([self.shells[i].bounds[0] for i in self.selection], axis=0)
+        hi = np.max([self.shells[i].bounds[1] for i in self.selection], axis=0)
+        return "xyz"[int(np.argmin(hi - lo))]
+
+    def add_part(self, kind: str, axis: str | None = None) -> str:
+        if kind not in V.TYPES:
+            raise ValueError(f"tipo desconocido: {kind}")
+        if not self.selection:
+            raise ValueError("no hay cáscaras elegidas")
+        axis = axis or self.guess_axis()
+        taken = set(self.selection)
+        for p in self.parts:                  # una cáscara es de una sola pieza
+            p["cascaras"] = [i for i in p["cascaras"] if i not in taken]
+        self.parts = [p for p in self.parts if p["cascaras"]]
+        names = {p["nombre"] for p in self.parts}
+        n = 1
+        while f"{kind}_{n}" in names:
+            n += 1
+        name = f"{kind}_{n}"
+        part = {"nombre": name, "tipo": kind, "cascaras": sorted(taken), "eje": axis, "articulacion": {"tipo": "split_axle"}}
+        centre = self._hub_centre(taken, "xyz".index(axis)) if kind != "rueda" else None
+        if centre:
+            part["centro"] = centre
+        self.parts.append(part)
+        self.selection.clear()
+        self.result = None
+        return name
+
+    def _hub_centre(self, ids, k: int) -> list | None:
+        """Centro del eje de una hélice o un volante: el de la cáscara redonda (buje, aro) más grande vista a lo largo del eje."""
+        best = None
+        for i in ids:
+            lo, hi = self.shells[i].bounds
+            e = np.delete(hi - lo, k)
+            if e.min() >= 0.92 * e.max() and (best is None or e.max() > best[0]):
+                best = (float(e.max()), (lo + hi) / 2)
+        return None if best is None else [round(float(x), 3) for x in best[1]]
+
+    def remove_part(self, index: int) -> None:
+        del self.parts[index]
+        self.result = None
+
+    # ------------------------------------------------------------------ armado y vista
+    def build(self, progress=None) -> dict:
+        self.result = V.build(self.config(), self.shells, progress=progress)
+        return self.result
+
+    def export(self, outdir: str) -> list[str]:
+        if self.result is None:
+            raise ValueError("primero hay que armar")
+        return V.export(self.result, outdir)
+
+    def scene(self, show_result: bool) -> list[tuple[str, trimesh.Trimesh, tuple]]:
+        """`[(nombre, malla, color)]` de lo que se dibuja."""
+        if show_result and self.result is not None:
+            out = [("chasis", V.S.to_trimesh(self.result["chasis"]), CHASSIS_COLOR)]
+            return out + [(k, V.S.to_trimesh(m), part_color(n)) for n, (k, m) in enumerate(self.result["piezas"].items())]
+        owner = {i: n for n, p in enumerate(self.parts) for i in p["cascaras"]}
+        groups: dict = {}
+        for i, s in enumerate(self.shells):
+            key = "sel" if i in self.selection else owner.get(i, "chasis")
+            groups.setdefault(key, []).append(s)
+        color = lambda k: SELECTION_COLOR if k == "sel" else CHASSIS_COLOR if k == "chasis" else part_color(k)
+        return [(f"g{k}", trimesh.util.concatenate(v), color(k)) for k, v in groups.items()]
