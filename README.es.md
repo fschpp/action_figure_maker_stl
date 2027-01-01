@@ -52,3 +52,9 @@ La interfaz está en español, inglés y portugués. Se cambia con el botón de 
 ## Licencia
 
 GPL-3.0-or-later (ver `LICENSE`). Usa manifold3d (Apache-2.0), three.js (MIT) y Pyodide (MPL-2.0).
+
+## Vehículos (en desarrollo)
+
+Separa las ruedas de un STL armado en varias cáscaras y las une al chasis con un eje partido a presión:
+`afm vehiculo analizar auto.stl -o auto.json` y `afm vehiculo armar auto.json -o salida/`. Detalles en
+[`docs/PLAN_vehiculos.md`](docs/PLAN_vehiculos.md).

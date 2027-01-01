@@ -860,6 +860,8 @@ def main(argv=None) -> int:
     from .catalog_cli import add_guia_parser, add_parsers
     from .horse_cli import add_parsers as add_horse_parsers
     add_parsers(sub)
+    from .vehicle_cli import add_parsers as add_vehicle_parsers
+    add_vehicle_parsers(sub)
     add_guia_parser(sub)
     add_horse_parsers(sub)
     args = ap.parse_args(argv)
@@ -871,6 +873,9 @@ def main(argv=None) -> int:
             elif r.status == "cambiado":
                 print(f"plugin {r.key}: el código cambió desde que lo aprobaste; no se cargó (afm joint-type plugins aprobar {r.key})", file=sys.stderr)
     logging.basicConfig(level=logging.INFO)
+    if args.cmd == "vehiculo":
+        from .vehicle_cli import run as run_vehicle
+        return run_vehicle(args)
     if args.cmd == "joint-type":
         return _joint_type_cmd(args)
     if args.cmd == "catalogo":

@@ -3,7 +3,7 @@
 Un tipo es una clase en `src/afm/joint_types/` (internos) o en un plugin de terceros (§5); `ball.py` es el ejemplo más completo y `mushroom.py` el más corto.
 
 ## 1. Qué tiene que tener la clase
-- `id`, `labels` (es/en/pt), `api_version = API_VERSION`, `slots` (lugares donde se ofrece: `hombro`, `cadera`, `brazo`, `pierna`, `biceps`, `muslo`, `canilla`, `codo`, `rodilla`).
+- `id`, `labels` (es/en/pt), `api_version = API_VERSION`, `slots` (lugares donde se ofrece: `hombro`, `cadera`, `brazo`, `pierna`, `biceps`, `muslo`, `canilla`, `codo`, `rodilla`; `rueda` para vehículos, ver `PLAN_vehiculos.md`).
 - `params_cls`: un `@dataclass(frozen=True)` con sus medidas, todas con valor por defecto, en mm absolutos de impresión.
 - `default_params(params, slot)`, `requires(jp, params, slot)` → `FaceRequirements` (cuerpo necesario detrás de la cara; la guía de cortes lo usa para ofrecer o descartar el tipo) o `None`, `pin_shift(...)`.
 - `build(site: JointSite) -> JointResult`:

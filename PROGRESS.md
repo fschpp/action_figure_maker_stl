@@ -17,6 +17,10 @@
 - Los avisos de `joint_preview` (p. ej. «pared de … mm») están escritos en español en el motor; se muestran tal cual.
 - Stop hook pide push; no se hace (el dueño recibe parches `git am`).
 
+## Vehículos — etapa V1 (docs/PLAN_vehiculos.md)
+- [x] Tipo `split_axle` (eje partido chasis/rueda), `afm vehiculo analizar|armar`, ejemplo `examples/avion.stl`.
+- [ ] Probeta física del eje partido (V1.1) · [ ] puertas (V2) · [ ] GUI (V3) · [ ] surcos cola de milano (V4).
+
 ## Current Focus — Paridad web ↔ escritorio, entrega H4c: pasador del cuello y de la cintura (2026-12-20, rama `web_ah`, sobre origin/main 9f9f261; verificado 2026-12-21: browser_dom 66 ✓, pytest 75, `*_node` ✓ (i18n 1988), engine_node real 64 ✓ sin ✗)
 **Objetivo inmediato.** Completar PLA-11 y PLA-15: el editor del pasador también sirve para el cuello (cabeza) y la cintura, donde el pasador solo se mueve adelante / atrás por la recta x = 0 de la cara de corte, con imán y mapa de calor medidos sobre esa recta.
 
