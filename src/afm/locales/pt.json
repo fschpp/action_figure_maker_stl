@@ -3301,6 +3301,18 @@
   "sin_simulacion": "primeiro é preciso simular o giro (pivot_preview)"
  },
  "vehicle_window": {
+  "corte": "Separar com um corte",
+  "corte_ayuda": "Toque em “Cortar” e marque 3 pontos na mesma parte: o plano a separa. Depois clique para mover o pino.",
+  "cortar": "Cortar (3 pontos)",
+  "mover_pasador": "Mover pino",
+  "deshacer_corte": "Desfazer corte",
+  "punto": "Ponto %{n} de 3.",
+  "cortado": "“%{nombre}” separada. Clique para mover o pino.",
+  "editar_pasador": "Ajustar o pino",
+  "pin_shaft_d": "Diâmetro da haste (mm)",
+  "pin_shaft_len": "Comprimento da haste (mm)",
+  "pin_head_d": "Diâmetro da cabeça (mm)",
+  "pin_head_h": "Altura da cabeça (mm)",
   "titulo": "Veículo",
   "abrir_stl": "Abrir STL",
   "abrir_json": "Abrir JSON",

@@ -3301,6 +3301,18 @@
   "sin_simulacion": "simulate the turn first (pivot_preview)"
  },
  "vehicle_window": {
+  "corte": "Separate with a cut",
+  "corte_ayuda": "Press “Cut” and mark 3 points on the same part: the plane splits it. Then click to move the pin.",
+  "cortar": "Cut (3 points)",
+  "mover_pasador": "Move pin",
+  "deshacer_corte": "Undo cut",
+  "punto": "Point %{n} of 3.",
+  "cortado": "“%{nombre}” separated. Click to move the pin.",
+  "editar_pasador": "Adjust the pin",
+  "pin_shaft_d": "Shaft diameter (mm)",
+  "pin_shaft_len": "Shaft length (mm)",
+  "pin_head_d": "Head diameter (mm)",
+  "pin_head_h": "Head height (mm)",
   "titulo": "Vehicle",
   "abrir_stl": "Open STL",
   "abrir_json": "Open JSON",

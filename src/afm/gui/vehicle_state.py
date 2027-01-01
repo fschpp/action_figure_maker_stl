@@ -7,17 +7,25 @@ from __future__ import annotations
 import colorsys
 import json
 import os
+from dataclasses import replace
 
 import numpy as np
 import trimesh
 
 from .. import vehicle as V
 from ..joint_types.split_axle import SplitAxleSpec
+from ..params import Params
+from ..pins import mushroom_pin
 from .picking import ray_first_hit
 
 AXLE_FIELDS = (("axle_d", 3.0, 12.0, 0.5), ("slot_w", 0.8, 4.0, 0.1), ("lip", 0.2, 1.0, 0.05), ("bore_clearance", 0.1, 0.6, 0.05))
 CHASSIS_COLOR = (0.62, 0.64, 0.68, 1.0)
 SELECTION_COLOR = (1.0, 0.95, 0.35, 1.0)
+
+
+PIN_FIELDS = (("shaft_d", 2.0, 20.0, 0.1), ("shaft_len", 1.0, 10.0, 0.1), ("head_d", 3.0, 30.0, 0.1), ("head_h", 0.8, 6.0, 0.05))
+PIN_COLOR = (1.0, 0.25, 0.8, 1.0)
+GHOST_ALPHA = 0.28
 
 
 def part_color(n: int) -> tuple:
@@ -32,6 +40,9 @@ class VehicleState:
         self.parts: list[dict] = []           # las entradas «piezas» del JSON
         self.selection: set[int] = set()
         self.result: dict | None = None
+        self.cuts: list[dict] = []            # las entradas «cortes» del JSON
+        self.points: list = []                # puntos marcados del corte en curso: (cáscara, xyz)
+        self.active: int | None = None        # pieza cuyo pasador se está ajustando
         self.axle = {name: getattr(SplitAxleSpec(), name) for name, *_ in AXLE_FIELDS}
         self._tris = self._owner = None
 
@@ -41,12 +52,15 @@ class VehicleState:
         self._tris = np.concatenate([np.asarray(s.triangles, float) for s in shells])
         self._owner = np.concatenate([np.full(len(s.faces), i) for i, s in enumerate(shells)])
         self.selection.clear()
+        self.points = []
+        self.active = None
         self.result = None
 
     def load_stl(self, path: str, largo: float | None = None) -> None:
         largo = float(largo or self.largo)
         cfg, shells = V.analyze(path, largo)
         self.stl, self.largo, self.parts = os.path.abspath(path), largo, cfg["piezas"]
+        self.cuts = []
         self._set_shells(shells)
 
     def load_json(self, path: str) -> None:
@@ -55,7 +69,9 @@ class VehicleState:
         if cfg.get("formato") != V.FORMAT:
             raise ValueError(f"no es un vehículo {V.FORMAT}")
         stl = os.path.join(os.path.dirname(os.path.abspath(path)), cfg["origen"])
-        shells = V.load_shells(stl, cfg["largo_mm"])
+        cuts = cfg.get("cortes", [])
+        shells = V.apply_cuts(V.load_shells(stl, cfg["largo_mm"]), cuts)
+        self.cuts = cuts
         parts = cfg.get("piezas", [])
         for p in parts:                       # `caja` pasa a lista de cáscaras: la ventana trabaja con números
             p["cascaras"] = V.resolve_shells(p, shells)
@@ -72,11 +88,15 @@ class VehicleState:
         largo = float(largo)
         if not self.stl or abs(largo - self.largo) < 1e-6:
             return
-        shells = V.load_shells(self.stl, largo)
         ratio = largo / self.largo
+        cuts = [{**c, "puntos": [[x * ratio for x in q] for q in c["puntos"]]} for c in self.cuts]
+        shells = V.apply_cuts(V.load_shells(self.stl, largo), cuts)
+        self.cuts = cuts
         for p in self.parts:
             if p.get("centro"):
                 p["centro"] = [round(x * ratio, 3) for x in p["centro"]]
+            if p["tipo"] == V.PINNED:
+                p["articulacion"]["punto"] = [x * ratio for x in p["articulacion"]["punto"]]
         self.largo = largo
         self._set_shells(shells)
 
@@ -89,6 +109,9 @@ class VehicleState:
         defaults = SplitAxleSpec()
         parts = []
         for p in self.parts:
+            if p["tipo"] == V.PINNED:
+                parts.append(p)
+                continue
             joint = dict(p.get("articulacion") or {"tipo": "split_axle"})
             for name, value in self.axle.items():
                 if abs(value - getattr(defaults, name)) > 1e-9:
@@ -96,7 +119,7 @@ class VehicleState:
                 else:
                     joint.pop(name, None)
             parts.append({**p, "articulacion": joint})
-        return {"formato": V.FORMAT, "origen": self.stl, "largo_mm": self.largo, "piezas": parts}
+        return {"formato": V.FORMAT, "origen": self.stl, "largo_mm": self.largo, "cortes": self.cuts, "piezas": parts}
 
     def save_json(self, path: str) -> None:
         cfg = self.config()
@@ -110,6 +133,82 @@ class VehicleState:
             return None
         hit = ray_first_hit(self._tris, origin, direction)
         return None if hit is None else int(self._owner[hit[0]])
+
+    # ------------------------------------------------------------------ corte y pasador
+    def add_cut_point(self, origin, direction) -> str | None:
+        """Suma un punto del corte sobre la superficie; con el tercero corta y devuelve el nombre de la pieza nueva."""
+        if self._tris is None:
+            return None
+        hit = ray_first_hit(self._tris, origin, direction)
+        if hit is None:
+            return None
+        shell = int(self._owner[hit[0]])
+        if self.points and shell != self.points[0][0]:
+            raise ValueError("los 3 puntos tienen que estar sobre la misma parte")
+        self.points.append((shell, np.asarray(origin, float) + np.asarray(direction, float) * hit[1]))
+        self.result = None
+        if len(self.points) < 3:
+            return None
+        cut = {"cascara": shell, "puntos": [[float(x) for x in q] for _s, q in self.points]}
+        self.points = []
+        return self.cut(cut)
+
+    def cut(self, cut: dict) -> str:
+        owner = next((p for p in self.parts if cut["cascara"] in p["cascaras"]), None)
+        if owner is not None:
+            raise ValueError(f"esa parte ya es de «{owner['nombre']}»: quitá la pieza antes de cortarla")
+        shells, centre, into = V.cut_shell(self.shells, cut)
+        self.cuts.append(cut)
+        parts = self.parts
+        self._set_shells(shells)
+        pin = Params().shoulder_pin
+        names = {p["nombre"] for p in parts}
+        n = 1
+        while f"pieza_{n}" in names:
+            n += 1
+        joint = {"tipo": "mushroom", "punto": [float(x) for x in centre], "normal": [float(x) for x in into],
+                 **{f: getattr(pin, f) for f, *_ in PIN_FIELDS}}
+        parts.append({"nombre": f"pieza_{n}", "tipo": V.PINNED, "cascaras": [len(shells) - 1],
+                      "eje": "xyz"[int(np.argmax(np.abs(into)))], "articulacion": joint})
+        self.active = len(parts) - 1
+        return f"pieza_{n}"
+
+    def undo_cut(self) -> None:
+        """Deshace el último corte y quita las piezas que usaban la parte separada."""
+        if not self.cuts:
+            return
+        gone = len(self.shells) - 1
+        cuts = self.cuts[:-1]
+        shells = V.apply_cuts(V.load_shells(self.stl, self.largo), cuts)
+        for p in self.parts:
+            p["cascaras"] = [i for i in p["cascaras"] if i != gone]
+        self.parts = [p for p in self.parts if p["cascaras"]]
+        self.cuts = cuts
+        self._set_shells(shells)
+
+    def active_joint(self) -> dict | None:
+        if self.active is None or not 0 <= self.active < len(self.parts) or self.parts[self.active]["tipo"] != V.PINNED:
+            return None
+        return self.parts[self.active]["articulacion"]
+
+    def move_pin(self, origin, direction) -> bool:
+        """Lleva el pasador activo adonde el rayo cruza el plano de corte."""
+        j = self.active_joint()
+        if j is None:
+            return False
+        o, d, n, c = (np.asarray(x, float) for x in (origin, direction, j["normal"], j["punto"]))
+        den = float(d @ n)
+        if abs(den) < 0.05:                   # plano visto casi de canto: el clic no dice dónde
+            return False
+        j["punto"] = [float(x) for x in o + d * float((c - o) @ n) / den]
+        self.result = None
+        return True
+
+    def set_pin(self, name: str, value: float) -> None:
+        j = self.active_joint()
+        if j is not None and abs(j[name] - value) > 1e-9:
+            j[name] = float(value)
+            self.result = None
 
     def toggle(self, shell: int) -> None:
         self.selection ^= {shell}
@@ -160,6 +259,7 @@ class VehicleState:
         if centre:
             part["centro"] = centre
         self.parts.append(part)
+        self.active = None
         self.selection.clear()
         self.result = None
         return name
@@ -176,6 +276,7 @@ class VehicleState:
 
     def remove_part(self, index: int) -> None:
         del self.parts[index]
+        self.active = None
         self.result = None
 
     # ------------------------------------------------------------------ armado y vista
@@ -188,7 +289,7 @@ class VehicleState:
             raise ValueError("primero hay que armar")
         return V.export(self.result, outdir)
 
-    def scene(self, show_result: bool) -> list[tuple[str, trimesh.Trimesh, tuple]]:
+    def scene(self, show_result: bool, pin_view: bool = False) -> list[tuple[str, trimesh.Trimesh, tuple]]:
         """`[(nombre, malla, color)]` de lo que se dibuja."""
         if show_result and self.result is not None:
             out = [("chasis", V.S.to_trimesh(self.result["chasis"]), CHASSIS_COLOR)]
@@ -199,4 +300,14 @@ class VehicleState:
             key = "sel" if i in self.selection else owner.get(i, "chasis")
             groups.setdefault(key, []).append(s)
         color = lambda k: SELECTION_COLOR if k == "sel" else CHASSIS_COLOR if k == "chasis" else part_color(k)
-        return [(f"g{k}", trimesh.util.concatenate(v), color(k)) for k, v in groups.items()]
+        out = [(f"g{k}", trimesh.util.concatenate(v), color(k)) for k, v in groups.items()]
+        for n, (_s, q) in enumerate(self.points):
+            dot = trimesh.creation.icosphere(subdivisions=2, radius=1.2)
+            dot.apply_translation(q)
+            out.append((f"punto{n}", dot, PIN_COLOR))
+        j = self.active_joint()
+        if pin_view and j is not None:        # todo translúcido para ver el pasador, que queda adentro
+            out = [(k, m, (*c[:3], GHOST_ALPHA) if k.startswith("g") else c) for k, m, c in out]
+            spec = replace(Params().shoulder_pin, **{f: j[f] for f, *_ in PIN_FIELDS})
+            out.append(("pin", V.S.to_trimesh(mushroom_pin(np.asarray(j["punto"]), np.asarray(j["normal"]), spec)), PIN_COLOR))
+        return out

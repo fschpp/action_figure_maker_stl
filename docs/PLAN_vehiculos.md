@@ -30,6 +30,7 @@ volantes se agregan a mano (`examples/avion_vehiculo.json` trae la hélice).
 Bisagra de pasador vertical para piezas `puerta`; incluye separar una puerta que no es una cáscara aparte (corte por plano o contorno).
 
 ## V3 — interfaz gráfica (hecho, antes que V2)
+Incluye el corte por 3 puntos con pasador hongo (`cortes` en el JSON, piezas de tipo `pieza`), que se imprimen armadas.
 `afm-gui` → Abrir → «Vehículo…»: abrir STL o JSON, largo impreso, elegir cáscaras con clic, crear ruedas, hélices y volantes,
 medidas del eje, armar, ver el resultado y exportar (`gui/vehicle_state.py` sin GTK + `gui/vehicle_window.py`).
 Falta: animar el giro y traducir los avisos del motor (hoy salen en español).

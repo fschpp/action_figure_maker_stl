@@ -16,7 +16,7 @@ from gi.repository import Gdk, Gio, GLib, Gtk  # noqa: E402
 from ..i18n import tr  # noqa: E402
 from .camera import OrbitCamera  # noqa: E402
 from .render import SceneRenderer  # noqa: E402
-from .vehicle_state import AXLE_FIELDS, VehicleState, part_color  # noqa: E402
+from .vehicle_state import AXLE_FIELDS, PIN_FIELDS, VehicleState, part_color  # noqa: E402
 
 KINDS = ("rueda", "helice", "volante")
 AXES = (None, "x", "y", "z")
@@ -72,6 +72,23 @@ class VehicleWindow(Gtk.Window):
         side.append(Gtk.Label(label=tr("vehicle_window.piezas"), xalign=0, css_classes=["heading"]))
         self.list_parts = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, css_classes=["boxed-list"])
         side.append(self.list_parts)
+
+        side.append(Gtk.Label(label=tr("vehicle_window.corte"), xalign=0, css_classes=["heading"]))
+        side.append(Gtk.Label(label=tr("vehicle_window.corte_ayuda"), xalign=0, wrap=True, max_width_chars=40, css_classes=["dim-label"]))
+        row = Gtk.Box(spacing=6, homogeneous=True)
+        self.btn_cut = Gtk.ToggleButton(label=tr("vehicle_window.cortar"))
+        self.btn_cut.connect("toggled", self._on_mode)
+        self.btn_pin = Gtk.ToggleButton(label=tr("vehicle_window.mover_pasador"))
+        self.btn_pin.connect("toggled", self._on_mode)
+        self.btn_undo = _button(tr("vehicle_window.deshacer_corte"), self._on_undo_cut)
+        for b in (self.btn_cut, self.btn_pin, self.btn_undo):
+            row.append(b)
+        side.append(row)
+        self.pin_spins = {}
+        for name, lo, hi, step in PIN_FIELDS:
+            spin = self._spin(side, tr(f"vehicle_window.pin_{name}"), lo, hi, step, lo, 2)
+            spin.connect("value-changed", lambda s, n=name: (self.st.set_pin(n, s.get_value()), self._after_param(), self._redraw()))
+            self.pin_spins[name] = spin
 
         side.append(Gtk.Label(label=tr("vehicle_window.nueva_pieza"), xalign=0, css_classes=["heading"]))
         side.append(Gtk.Label(label=tr("vehicle_window.ayuda"), xalign=0, wrap=True, max_width_chars=40, css_classes=["dim-label"]))
@@ -153,8 +170,8 @@ class VehicleWindow(Gtk.Window):
             self._dirty = True
         if self._dirty:
             self.scene.clear()
-            for name, mesh, color in self.st.scene(self.chk_result.get_active()):
-                self.scene.set_mesh(name, mesh, color)
+            for name, mesh, color in self.st.scene(self.chk_result.get_active(), self.btn_pin.get_active()):
+                self.scene.set_mesh(name, mesh, color, ghost=color[3] < 1.0)
             self._dirty = False
         scale = area.get_scale_factor()
         w, h = area.get_width() * scale, area.get_height() * scale
@@ -207,10 +224,54 @@ class VehicleWindow(Gtk.Window):
     def pick(self, x: float, y: float) -> None:
         if self.busy or self.chk_result.get_active():
             return
-        shell = self.st.shell_at(*self.camera.ray(x, y, max(self.gl.get_width(), 1), max(self.gl.get_height(), 1)))
+        ray = self.camera.ray(x, y, max(self.gl.get_width(), 1), max(self.gl.get_height(), 1))
+        if self.btn_cut.get_active():
+            self._cut_click(ray)
+            return
+        if self.btn_pin.get_active():
+            if self.st.move_pin(*ray):
+                self._after_param()
+                self._redraw()
+            return
+        shell = self.st.shell_at(*ray)
         if shell is not None:
             self.st.toggle(shell)
             self.refresh()
+
+    # ------------------------------------------------------------------ corte y pasador
+    def _cut_click(self, ray) -> None:
+        def show(name):
+            if name:
+                self.btn_pin.set_active(True)      # apaga «Cortar»: lo que sigue es ubicar el pasador
+                self.lbl_status.set_text(tr("vehicle_window.cortado", nombre=name))
+            elif self.st.points:
+                self.lbl_status.set_text(tr("vehicle_window.punto", n=len(self.st.points)))
+            self.refresh()
+
+        try:
+            show(self.st.add_cut_point(*ray))
+        except ValueError as e:
+            self.st.points = []
+            self.lbl_status.set_text(tr("vehicle_window.error", error=e))
+            self.refresh()
+
+    def _on_mode(self, button) -> None:
+        if button.get_active():
+            other = self.btn_pin if button is self.btn_cut else self.btn_cut
+            other.set_active(False)
+            self.chk_result.set_active(False)
+        if not self.btn_cut.get_active():
+            self.st.points = []
+        self._redraw()
+
+    def _on_undo_cut(self) -> None:
+        self.st.undo_cut()
+        self.refresh()
+
+    def _activate_pin(self, index: int) -> None:
+        self.st.active = index
+        self.refresh()
+        self.btn_pin.set_active(True)
 
     # ------------------------------------------------------------------ estado → widgets
     def refresh(self) -> None:
@@ -222,11 +283,25 @@ class VehicleWindow(Gtk.Window):
             row.append(Gtk.Label(use_markup=True, label=f'<span foreground="{color}">●</span>'))
             row.append(Gtk.Label(label=tr("vehicle_window.fila", nombre=p["nombre"], n=len(p["cascaras"]), eje=p["eje"].upper()),
                                  xalign=0, hexpand=True))
+            if p["tipo"] == "pieza":
+                e = Gtk.Button(icon_name="document-edit-symbolic", tooltip_text=tr("vehicle_window.editar_pasador"), css_classes=["flat"])
+                e.connect("clicked", lambda _b, i=n: self._activate_pin(i))
+                row.append(e)
             b = Gtk.Button(icon_name="user-trash-symbolic", tooltip_text=tr("vehicle_window.quitar"), css_classes=["flat"])
             b.connect("clicked", lambda _b, i=n: (self.st.remove_part(i), self.refresh()))
             row.append(b)
             self.list_parts.append(row)
         self.lbl_sel.set_text(tr("vehicle_window.elegidas", n=len(self.st.selection)))
+        joint = self.st.active_joint()
+        if joint is None:
+            self.btn_pin.set_active(False)
+        for name, spin in self.pin_spins.items():
+            spin.set_sensitive(joint is not None)
+            if joint is not None:
+                spin.set_value(joint[name])
+        self.btn_pin.set_sensitive(joint is not None)
+        self.btn_undo.set_sensitive(bool(self.st.cuts))
+        self.btn_cut.set_sensitive(bool(self.st.shells))
         self._after_param()
         self._redraw()
 

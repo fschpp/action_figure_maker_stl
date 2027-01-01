@@ -3301,6 +3301,18 @@
   "sin_simulacion": "primero hay que simular el giro (pivot_preview)"
  },
  "vehicle_window": {
+  "corte": "Separar con un corte",
+  "corte_ayuda": "Tocá «Cortar» y marcá 3 puntos sobre una misma parte: el plano la separa. Después hacé clic para mover el pasador.",
+  "cortar": "Cortar (3 puntos)",
+  "mover_pasador": "Mover pasador",
+  "deshacer_corte": "Deshacer corte",
+  "punto": "Punto %{n} de 3.",
+  "cortado": "Separada «%{nombre}». Hacé clic para mover el pasador.",
+  "editar_pasador": "Ajustar el pasador",
+  "pin_shaft_d": "Diámetro del vástago (mm)",
+  "pin_shaft_len": "Largo del vástago (mm)",
+  "pin_head_d": "Diámetro de la cabeza (mm)",
+  "pin_head_h": "Alto de la cabeza (mm)",
   "titulo": "Vehículo",
   "abrir_stl": "Abrir STL",
   "abrir_json": "Abrir JSON",

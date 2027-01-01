@@ -23,6 +23,7 @@ from .params import Params
 
 FORMAT = "afm-vehiculo-1"
 TYPES = ("rueda", "volante", "helice")       # las puertas (bisagra) son la etapa V2
+PINNED = "pieza"                             # parte separada con un corte, articulada con pasador
 AXES = {"x": 0, "y": 1, "z": 2}
 MIN_LOOSE_RATIO = 0.01                       # una parte suelta del chasis más chica que esto (vs. la mayor) se descarta
 
@@ -218,6 +219,48 @@ def solidify(shell: trimesh.Trimesh) -> "S.Manifold | None":
     return None
 
 
+def cut_shell(shells: list, cut: dict) -> tuple[list, np.ndarray, np.ndarray]:
+    """Corta la cáscara `cut["cascara"]` con el plano de `cut["puntos"]` (3 puntos, mm).
+
+    Devuelve `(cáscaras, centro de la cara, normal)`: la parte separada (la más chica) queda AL FINAL de la lista, el resto
+    conserva el número de la cáscara original. `normal` va de la parte separada hacia la que queda (hacia donde entra el pasador).
+    """
+    i = int(cut["cascara"])
+    p = np.asarray(cut["puntos"], float)
+    n = np.cross(p[1] - p[0], p[2] - p[0])
+    if np.linalg.norm(n) < 1e-6:
+        raise ValueError("los 3 puntos del corte están en línea")
+    n /= np.linalg.norm(n)
+    mf = solidify(shells[i])
+    if mf is None:
+        raise ValueError("esa cáscara no encierra volumen: no se puede cortar")
+    offset = float(n @ p[0])
+    plus, minus = mf.split_by_plane(tuple(n), offset)
+    if plus.is_empty() or minus.is_empty():
+        raise ValueError("el plano no atraviesa la cáscara")
+    child_side, parent_side, into = (plus, minus, -n) if plus.volume() <= minus.volume() else (minus, plus, n)
+    # el plano es infinito: de lo que quede del lado chico, se separa solo el cuerpo más cercano a los puntos marcados
+    bodies = child_side.decompose()
+    mark = p.mean(0)
+    child = min(bodies, key=lambda b: float(np.linalg.norm(S.to_trimesh(b).vertices - mark, axis=1).min()))
+    parent = S.union(parent_side, *[b for b in bodies if b is not child])
+    tm = S.to_trimesh(child)
+    on = np.abs(tm.triangles @ n - offset).max(axis=1) < 1e-3
+    if not on.any():
+        raise ValueError("no quedó una cara de corte")
+    centre = np.average(tm.triangles_center[on], axis=0, weights=tm.area_faces[on])
+    out = list(shells)
+    out[i] = S.to_trimesh(parent)
+    out.append(tm)
+    return out, centre, into
+
+
+def apply_cuts(shells: list, cuts: list) -> list:
+    for c in cuts:
+        shells = cut_shell(shells, c)[0]
+    return shells
+
+
 def _swell(mf: "S.Manifold", by: float = 0.01) -> "S.Manifold":
     """Agranda la cáscara `by` mm por lado: dos cáscaras que apenas se tocan en una arista pasan a solaparse (sin esto el STL sale
     con aristas de 4 caras, «non-manifold» en el laminador)."""
@@ -246,7 +289,7 @@ def build(cfg: dict, shells: list[trimesh.Trimesh] | None = None, params: Params
     params = params or Params()
     if cfg.get("formato") != FORMAT:
         raise ValueError(f"no es un vehículo {FORMAT}")
-    shells = shells if shells is not None else load_shells(cfg["origen"], cfg["largo_mm"])
+    shells = shells if shells is not None else apply_cuts(load_shells(cfg["origen"], cfg["largo_mm"]), cfg.get("cortes", []))
     if not cfg.get("piezas"):
         raise ValueError("el vehículo no tiene piezas móviles")
     warnings: list[str] = []
@@ -261,7 +304,7 @@ def build(cfg: dict, shells: list[trimesh.Trimesh] | None = None, params: Params
     entries = []
     for p in cfg["piezas"]:
         name, kind = p["nombre"], p["tipo"]
-        if kind not in TYPES:
+        if kind not in TYPES + (PINNED,):
             raise ValueError(f"{name}: tipo «{kind}» no disponible todavía (válidos: {', '.join(TYPES)})")
         ids = resolve_shells(p, shells)
         for i in ids:
@@ -281,11 +324,14 @@ def build(cfg: dict, shells: list[trimesh.Trimesh] | None = None, params: Params
     mid = (lo + hi) / 2
 
     # 1) geometría de cada pieza móvil: centro, dirección hacia afuera y sólido con un cubo macizo donde va el agujero
-    wheels = []
+    wheels, pinned = [], []
     for name, p, ids in entries:
         members = [solids[i] for i in ids if solids[i] is not None]
         if not members:
             raise ValueError(f"{name}: ninguna de sus cáscaras encierra volumen")
+        if p["tipo"] == PINNED:
+            pinned.append((name, dict(p["articulacion"]), _clean(S.union(*members), name, warnings)))
+            continue
         k = AXES[p["eje"]]
         joint = dict(p.get("articulacion") or {"tipo": "split_axle"})
         t = JT.get(joint.pop("tipo", "split_axle"))
@@ -348,6 +394,25 @@ def build(cfg: dict, shells: list[trimesh.Trimesh] | None = None, params: Params
                        "centro_mm": [round(float(x), 2) for x in c], **res.report})
     chassis = _clean(S.difference(chassis, *cutters), "chasis", warnings)
     chassis = S.union(chassis, *adds)
+
+    # 4) piezas cortadas: pasador hongo en la pieza y cavidad en el chasis (se imprimen armadas, como en las figuras)
+    for name, joint, solid in pinned:
+        say(f"Articulando {name}…")
+        t = JT.get(joint.pop("tipo", "mushroom"))
+        centre = np.asarray(joint.pop("punto"), float)
+        into = np.asarray(joint.pop("normal"), float)
+        jp = replace(t.default_params(params, "hombro"), **joint)
+        c = params.clearance
+        probe = S.cylinder_along(centre, into, jp.head_d / 2 + c + params.min_wall, jp.head_h + c + params.min_wall, 48,
+                                 start=jp.shaft_len)
+        if (probe ^ chassis).volume() < 0.97 * probe.volume():
+            warnings.append(f"{name}: la cabeza del pasador no queda rodeada de material; movelo o achicalo")
+        face = ContactFace(center=centre, outward=into, area=float(np.pi * jp.head_d ** 2 / 4))
+        res = t.build(JT.JointSite(slot="hombro", side="izq", child=solid, face=face, params=params, jp=jp))
+        chassis = _clean(S.difference(chassis, *res.cutters["parent"]), "chasis", warnings)
+        pieces[name] = res.pieces["child"]
+        report.append({"nombre": name, "articulacion": t.id, "atrapada": True, "eje": [round(float(x), 3) for x in into],
+                       "centro_mm": [round(float(x), 2) for x in centre]})
     for i, a in enumerate(report):
         a["interferencia_mm3"] = round(float((pieces[a["nombre"]] ^ chassis).volume()), 3)
         for b in report[i + 1:]:
@@ -379,8 +444,13 @@ def export(result: dict, outdir: str) -> list[str]:
     bad = int((np.unique(chassis.edges_sorted, axis=0, return_counts=True)[1] != 2).sum())
     if bad:
         result["informe"]["avisos"].append(f"chasis: {bad} aristas no-variedad (cáscaras que se rozan); revisalas en el laminador")
-    save(chassis, "chasis.stl")
+    trapped = [a["nombre"] for a in result["informe"]["piezas"] if a.get("atrapada")]
+    # las piezas con pasador van dentro de chasis.stl, en su lugar: se imprimen armadas
+    whole = trimesh.util.concatenate([chassis] + [S.to_printable_trimesh(result["piezas"][n]) for n in trapped])
+    save(whole, "chasis.stl")
     for a in result["informe"]["piezas"]:
+        if a.get("atrapada"):
+            continue
         save(print_ready(result["piezas"][a["nombre"]], a["eje"]), f"{a['nombre']}.stl")
     save(trimesh.util.concatenate([S.to_printable_trimesh(m) for m in (result["chasis"], *result["piezas"].values())]),
          "armado_vista.stl")
